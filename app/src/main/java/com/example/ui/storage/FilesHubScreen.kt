@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +66,9 @@ import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeListRow
 import com.example.ui.components.NativeSectionHeader
 import com.example.ui.components.NativeTopBar
+import com.example.ui.components.SegmentedStorageBar
+import com.example.ui.components.StorageBarSegment
+import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -218,17 +224,14 @@ fun FilesHubScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Pill-shaped Material 3 Search Bar (Files by Google pattern)
+                // Pill-shaped Material 3 Search Bar (Unified M3 / Liquid Glass surface)
                 item {
-                    val shape = RoundedCornerShape(100.dp)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
-                            .clip(shape)
-                            .background(palette.glassSurface)
-                            .border(1.dp, palette.glassBorder, shape)
+                            .nativeSurfaceTile(cornerRadius = 100.dp)
                             .clickable(onClick = onOpenSearch)
                             .padding(horizontal = 16.dp)
                             .testTag("files_hub_search_btn")
@@ -247,6 +250,60 @@ fun FilesHubScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+
+                // Pattern 3: Visual Storage Distribution Strip (CCleaner Storage Analyzer clarity)
+                if (scanned) {
+                    item {
+                        val mediaBytes = remember(images, videos) {
+                            images.sumOf { it.sizeBytes } + videos.sumOf { it.sizeBytes }
+                        }
+                        val docsBytes = remember(documents, downloads, archives) {
+                            documents.sumOf { it.sizeBytes } + downloads.sumOf { it.sizeBytes } + archives.sumOf { it.sizeBytes }
+                        }
+                        val audioBytes = remember(audio) { audio.sumOf { it.sizeBytes } }
+                        val otherBytes = (storageSummary.usedBytes - mediaBytes - docsBytes - audioBytes).coerceAtLeast(0L)
+                        val segments = remember(mediaBytes, docsBytes, audioBytes, otherBytes, palette) {
+                            listOf(
+                                StorageBarSegment("Media", mediaBytes, palette.secondary),
+                                StorageBarSegment("Docs", docsBytes, palette.warning),
+                                StorageBarSegment("Audio", audioBytes, palette.primary),
+                                StorageBarSegment("Other", otherBytes, palette.textMuted.copy(alpha = 0.45f))
+                            )
+                        }
+                        NativeGroupedSection(modifier = Modifier.testTag("files_storage_distribution_card")) {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "${FormatUtils.formatBytes(storageSummary.usedBytes)} used of ${FormatUtils.formatBytes(storageSummary.totalBytes)}",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = "${storageSummary.usedPercent}%",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = if (storageSummary.usedPercent >= 85) palette.warning else palette.primary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                SegmentedStorageBar(
+                                    segments = segments,
+                                    usedFraction = storageSummary.usedPercent / 100f,
+                                    height = 8.dp
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -365,36 +422,45 @@ fun FilesHubScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         pair.forEach { tile ->
-                            val shape = RoundedCornerShape(14.dp)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(shape)
-                                    .background(palette.glassSurface)
-                                    .border(1.dp, palette.glassBorder, shape)
+                                    .minimumInteractiveComponentSize()
+                                    .nativeSurfaceTile(cornerRadius = 16.dp)
                                     .clickable(onClick = tile.onClick)
                                     .padding(horizontal = 14.dp, vertical = 14.dp)
                                     .testTag(tile.testTag)
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = "${tile.title}, ${tile.subtitle}"
+                                    }
                             ) {
-                                Icon(
-                                    imageVector = tile.icon,
-                                    contentDescription = null,
-                                    tint = tile.tint,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(tile.tint.copy(alpha = if (palette.isDark) 0.16f else 0.11f))
+                                ) {
+                                    Icon(
+                                        imageVector = tile.icon,
+                                        contentDescription = null,
+                                        tint = tile.tint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = tile.title,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = tile.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                         color = palette.textMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis

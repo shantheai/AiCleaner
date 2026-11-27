@@ -259,7 +259,19 @@ fun GlassMetricCard(
 ) {
     val palette = LocalGlassPalette.current
     LiquidGlassCard(
-        modifier = modifier,
+        modifier = modifier
+            .then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier)
+            .semantics(mergeDescendants = true) {
+                contentDescription = buildString {
+                    append(label)
+                    append(": ")
+                    append(value)
+                    if (!subtitle.isNullOrBlank()) {
+                        append(", ")
+                        append(subtitle)
+                    }
+                }
+            },
         cornerRadius = 14.dp,
         contentPadding = 12.dp,
         accentBorder = null,
@@ -275,7 +287,7 @@ fun GlassMetricCard(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
             color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -284,7 +296,7 @@ fun GlassMetricCard(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = accentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -446,7 +458,9 @@ fun GlassCTA(
     testTagName: String = "glass_cta"
 ) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency && enabled && !isDanger
+    val shape = RoundedCornerShape(14.dp)
     val bgColor = when {
         !enabled -> palette.glassElevated
         isDanger -> palette.danger
@@ -462,10 +476,31 @@ fun GlassCTA(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(52.dp)
             .testTag(testTagName)
             .clip(shape)
-            .background(bgColor)
+            .then(
+                if (useGlass) {
+                    Modifier
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(palette.primary, palette.primaryEnd)
+                            )
+                        )
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.55f),
+                                    Color.White.copy(alpha = 0.12f)
+                                )
+                            ),
+                            shape = shape
+                        )
+                } else {
+                    Modifier.background(bgColor)
+                }
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -910,10 +945,15 @@ fun GlassBottomBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(thickness = 1.dp, color = palette.glassBorder)
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = if (useGlass) Color.White.copy(alpha = 0.90f) else palette.glassBorder
+        )
         NavigationBar(
-            containerColor = palette.navBarSurface,
+            containerColor = if (useGlass) Color(0xD8FFFFFF) else palette.navBarSurface,
             tonalElevation = 0.dp
         ) {
             destinations.forEach { dest ->

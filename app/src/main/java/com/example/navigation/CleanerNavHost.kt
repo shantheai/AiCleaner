@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -114,6 +115,7 @@ import com.example.ui.storage.FilesHubScreen
 import com.example.ui.storage.FolderExplorerScreen
 import com.example.ui.storage.StorageAgingScreen
 import com.example.ui.storage.StorageScreen
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.tools.PrivacyToolkitScreen
 import com.example.ui.tools.ToolsScreen
@@ -563,8 +565,10 @@ fun CleanerAppRoot(
         LiquidGlassBackground {
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useNavigationRail && showMainNav) {
+                    val config = LocalGlassConfig.current
+                    val useGlassRail = palette.isLiquidGlass && !config.effectiveReducedTransparency
                     NavigationRail(
-                        containerColor = palette.navBarSurface,
+                        containerColor = if (useGlassRail) Color(0xD8FFFFFF) else palette.navBarSurface,
                         modifier = Modifier.fillMaxHeight().statusBarsPadding()
                     ) {
                         Spacer(modifier = Modifier.height(16.dp))
@@ -579,7 +583,14 @@ fun CleanerAppRoot(
                                         contentDescription = dest.labelEn
                                     )
                                 },
-                                label = { Text(if (preferences.hindiEnabled) dest.labelHi else dest.labelEn) }
+                                label = { Text(if (preferences.hindiEnabled) dest.labelHi else dest.labelEn) },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = palette.onPrimaryContainer,
+                                    selectedTextColor = palette.primary,
+                                    indicatorColor = palette.primaryContainer,
+                                    unselectedIconColor = palette.textMuted,
+                                    unselectedTextColor = palette.textMuted
+                                )
                             )
                         }
                     }

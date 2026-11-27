@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Swipe
@@ -42,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,6 +52,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +71,8 @@ import com.example.ui.components.CircularGaugeMeter
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.GlassStatusChip
+import com.example.ui.components.HonestStatusPill
+import com.example.ui.components.HonestStatusTone
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeListRow
@@ -74,6 +80,7 @@ import com.example.ui.components.NativeSectionHeader
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.SegmentedStorageBar
 import com.example.ui.components.StorageBarSegment
+import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -232,8 +239,49 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 16.dp)
+                                .padding(horizontal = 16.dp, vertical = 16.dp)
                         ) {
+                            // Pattern 1: Calm Honest Status State Machine Header
+                            val (statusLabel, statusTone) = when {
+                                storageSummary.usedPercent >= 88 ->
+                                    FormatUtils.bilingual("Storage running low", "स्टोरेज कम है", hindi) to HonestStatusTone.ATTENTION
+                                scanResult.hasCompletedScan && scanResult.potentiallyRecoverableBytes > 0L ->
+                                    "${FormatUtils.formatBytes(scanResult.potentiallyRecoverableBytes)} ${FormatUtils.bilingual("reclaimable", "समीक्षा योग्य", hindi)}" to HonestStatusTone.OPTIMIZATION_READY
+                                scanResult.hasCompletedScan ->
+                                    FormatUtils.bilingual("Storage verified clean", "स्टोरेज साफ़ है", hindi) to HonestStatusTone.HEALTHY
+                                else ->
+                                    FormatUtils.bilingual("Storage healthy", "स्टोरेज स्वस्थ है", hindi) to HonestStatusTone.HEALTHY
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp)
+                            ) {
+                                HonestStatusPill(
+                                    label = statusLabel,
+                                    tone = statusTone,
+                                    modifier = Modifier.testTag("home_honest_status_pill")
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = palette.textMuted,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = FormatUtils.bilingual("Offline", "ऑफ़लाइन", hindi),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textMuted
+                                    )
+                                }
+                            }
+
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -283,23 +331,22 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    StorageLegendDot("Media", palette.secondary)
-                                    StorageLegendDot("Docs", palette.warning)
+                                    StorageLegendDot("Media ${FormatUtils.formatBytes(mediaBytes)}", palette.secondary)
+                                    StorageLegendDot("Docs ${FormatUtils.formatBytes(docsAndDownloadsBytes)}", palette.warning)
                                     StorageLegendDot("Audio", palette.primary)
-                                    StorageLegendDot("Other", palette.textMuted.copy(alpha = 0.50f))
                                 }
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = if (latestScan != null) {
-                                    "Live Android StatFs & ActivityManager • Last scan ${FormatUtils.formatTimestamp(latestScan.timestampMs)}"
+                                    "Last scan ${FormatUtils.formatTimestamp(latestScan.timestampMs)} • Tap either gauge for live diagnostics"
                                 } else {
-                                    "Live Android StatFs & ActivityManager • Tap either gauge for details"
+                                    "Real on-device StatFs & RAM telemetry • Tap either gauge for details"
                                 },
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = palette.textMuted,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -678,22 +725,31 @@ private fun HomeHubTile(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(palette.glassSurface)
-            .border(1.dp, palette.glassBorder, shape)
+            .minimumInteractiveComponentSize()
+            .nativeSurfaceTile(cornerRadius = 16.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp)
             .testTag(testTagName)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$title, $metric"
+            }
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(24.dp)
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconTint.copy(alpha = if (palette.isDark) 0.16f else 0.11f))
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = title,
@@ -705,7 +761,7 @@ private fun HomeHubTile(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = metric,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             color = palette.textMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

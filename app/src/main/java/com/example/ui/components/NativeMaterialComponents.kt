@@ -24,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -196,6 +199,100 @@ fun NativeGroupedSection(
         modifier = sectionModifier,
         content = content
     )
+}
+
+/**
+ * Unified surface modifier for hub tiles, category cards, and search pills so every
+ * card honors both clean Material 3 hairlines and Android 17 Liquid Glass frosted reflections.
+ */
+@Composable
+fun Modifier.nativeSurfaceTile(
+    cornerRadius: Dp = 16.dp,
+    accentBorder: Color? = null
+): Modifier {
+    val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
+    val shape = RoundedCornerShape(cornerRadius)
+    return if (useGlass) {
+        this
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.84f),
+                        Color.White.copy(alpha = 0.64f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.96f),
+                        (accentBorder ?: Color(0xFFCBDCEB)).copy(alpha = 0.58f)
+                    )
+                ),
+                shape = shape
+            )
+    } else {
+        this
+            .clip(shape)
+            .background(palette.glassSurface)
+            .border(1.dp, accentBorder?.copy(alpha = 0.45f) ?: palette.glassBorder, shape)
+    }
+}
+
+/**
+ * Universal Design Library — Honest Status State Machine (Pattern 1).
+ * Strictly separates Healthy, Actionable Optimization (neutral/info), and Genuine Attention
+ * so optional cleanup suggestions never trigger anxiety-inducing error alarms.
+ */
+enum class HonestStatusTone {
+    HEALTHY,
+    OPTIMIZATION_READY,
+    ATTENTION
+}
+
+@Composable
+fun HonestStatusPill(
+    label: String,
+    tone: HonestStatusTone,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalGlassPalette.current
+    val (color, icon) = when (tone) {
+        HonestStatusTone.HEALTHY -> palette.success to Icons.Rounded.CheckCircle
+        HonestStatusTone.OPTIMIZATION_READY -> palette.secondary to Icons.Rounded.AutoAwesome
+        HonestStatusTone.ATTENTION -> palette.warning to Icons.Rounded.Info
+    }
+    val shape = RoundedCornerShape(100.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .clip(shape)
+            .background(color.copy(alpha = if (palette.isDark) 0.18f else 0.11f))
+            .border(1.dp, color.copy(alpha = if (palette.isDark) 0.35f else 0.22f), shape)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+            }
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 /**
@@ -496,6 +593,7 @@ fun CircularGaugeMeter(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(cardShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -542,7 +640,10 @@ fun CircularGaugeMeter(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "$clampedPercent%",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = palette.textPrimary,
                     maxLines = 1
                 )
@@ -595,13 +696,18 @@ fun StickyCleanBottomBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Surface(
-        color = palette.glassSurface,
+        color = if (useGlass) Color(0xD8FFFFFF) else palette.glassSurface,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 1.dp, color = palette.glassBorder)
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = if (useGlass) Color.White.copy(alpha = 0.90f) else palette.glassBorder
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -609,14 +715,21 @@ fun StickyCleanBottomBar(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) {}
+                ) {
                     Text(
                         text = if (selectedCount > 0) {
                             FormatUtils.formatBytes(selectedBytes)
                         } else {
                             "0 B selected"
                         },
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = palette.textPrimary
                     )
                     Text(
@@ -635,7 +748,7 @@ fun StickyCleanBottomBar(
                 Button(
                     onClick = onCleanClick,
                     enabled = enabled,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (useSafeTrash) palette.primary else palette.danger,
                         contentColor = if (useSafeTrash) palette.onPrimaryButton else Color.White

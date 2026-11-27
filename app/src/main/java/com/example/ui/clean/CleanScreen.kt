@@ -73,6 +73,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -344,12 +347,17 @@ fun CleanScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .semantics { liveRegion = LiveRegionMode.Polite }
+                                ) {
                                     Text(
                                         text = when {
                                             scanProgress.isScanning -> FormatUtils.bilingual("Analyzing storage…", "फ़ाइलें जाँची जा रही हैं…", hindi)
                                             cleanProgress.isCleaning -> FormatUtils.bilingual("Finishing cleanup…", "चुनी गई फ़ाइलें साफ़ हो रही हैं…", hindi)
                                             lastCleanResult != null -> FormatUtils.bilingual("Cleaning complete", "क्लीनिंग पूरी हुई", hindi)
+                                            scanResult.hasCompletedScan && scanResult.potentiallyRecoverableBytes == 0L -> FormatUtils.bilingual("All clear — 0 B clutter", "स्टोरेज बिल्कुल साफ़ है", hindi)
                                             scanResult.hasCompletedScan -> "${FormatUtils.formatBytes(scanResult.potentiallyRecoverableBytes)} ${FormatUtils.bilingual("reclaimable", "समीक्षा योग्य", hindi)}"
                                             else -> FormatUtils.bilingual("Ready to analyze", "स्कैन के लिए तैयार", hindi)
                                         },
@@ -599,6 +607,41 @@ fun CleanScreen(
                                             )
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1B. Pattern 3: Calm Zero-Clutter Confirmation Card (Never fabricate minor cache alarms)
+                if (scanResult.hasCompletedScan && !scanProgress.isScanning && !cleanProgress.isCleaning && lastCleanResult == null && scanResult.potentiallyRecoverableBytes == 0L) {
+                    item {
+                        NativeGroupedSection(modifier = Modifier.testTag("clean_zero_clutter_card")) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "No clutter found",
+                                    tint = palette.success,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = FormatUtils.bilingual("No duplicate or junk clutter found", "कोई अनावश्यक या डुप्लिकेट फ़ाइल नहीं मिली", hindi),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.textPrimary
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Your accessible folders look tidy. Try Swipe Studio or Video Compressor to reclaim space from personal media voluntarily.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textMuted
+                                    )
                                 }
                             }
                         }

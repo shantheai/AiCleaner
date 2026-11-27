@@ -40,12 +40,16 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -59,7 +63,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DeviceHealthReport
@@ -67,13 +75,14 @@ import com.example.domain.model.HardwareBenchmarkProgress
 import com.example.ui.components.BatteryGlowRing
 import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
-import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassMetricCard
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.NativeTopBar
 import com.example.ui.components.liquidGlass
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
+import kotlin.math.roundToInt
 
 /**
  * SCREEN 5: ADVANCED BATTERY & HARDWARE HEALTH
@@ -101,7 +110,9 @@ fun DeviceHealthScreen(
     onOpenDeveloperSettings: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val haptic = LocalHapticFeedback.current
     var showMethodologyNotes by rememberSaveable { mutableStateOf(false) }
+    var chargeTargetPercent by rememberSaveable { mutableFloatStateOf(80f) }
     val usedRam = (report.totalRamBytes - report.availableRamBytes).coerceAtLeast(0L)
     val ramPercent = if (report.totalRamBytes > 0L) {
         ((usedRam.toDouble() / report.totalRamBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100)
@@ -109,51 +120,33 @@ fun DeviceHealthScreen(
     val isHot = report.batteryTempCelsius > 40f
     val tempColor = if (isHot) palette.danger else palette.success
 
-    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 640.dp)
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Header
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+    Column(modifier = Modifier.fillMaxSize()) {
+        NativeTopBar(
+            title = FormatUtils.bilingual("Battery & Hardware Health", "बैटरी और हार्डवेयर हेल्थ", hindi),
+            subtitle = "Live BatteryManager & PowerManager telemetry",
+            onBack = onBack,
+            actions = {
+                IconButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.testTag("health_refresh_btn")
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        GlassIconButton(
-                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            onClick = onBack,
-                            testTagName = "health_back_btn"
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
-                            Text(
-                                text = FormatUtils.bilingual("Battery & Hardware Health", "बैटरी और हार्डवेयर हेल्थ", hindi),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                text = "Live BatteryManager & PowerManager telemetry — zero fake boosters",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.success
-                            )
-                        }
-                    }
-                    GlassIconButton(
-                        icon = Icons.Rounded.Refresh,
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Refresh sensors",
-                        onClick = onRefresh,
-                        testTagName = "health_refresh_btn"
+                        tint = palette.primary
                     )
                 }
             }
+        )
+
+        Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.weight(1f)) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 680.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
 
             // Thermal Throttling Warning Banner (PowerManager.getCurrentThermalStatus)
             if (report.isThermalThrottling || isHot) {
@@ -313,44 +306,114 @@ fun DeviceHealthScreen(
                 }
             }
 
-            // Notify me at 80% Toggle Card (Honest notification-only wording)
+            // Pattern 2 (AccuBattery-Inspired): Charge Alarm Toggle + Direct-Manipulation Wear Preview Slider
             item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .liquidGlass(cornerRadius = 20.dp)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                val targetInt = (chargeTargetPercent / 5f).roundToInt() * 5
+                val wearCyclesPerCharge = when (targetInt) {
+                    in 60..65 -> 0.12f
+                    70 -> 0.15f
+                    75 -> 0.18f
+                    80 -> 0.22f
+                    85 -> 0.34f
+                    90 -> 0.54f
+                    else -> 0.78f
+                }
+                val longevityGain = (1.0f / wearCyclesPerCharge).coerceIn(1.1f, 5.0f)
+
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    modifier = Modifier.testTag("battery_charge_wear_card")
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Glass3DIcon(
-                            icon = Icons.Rounded.NotificationsActive,
-                            tint = palette.primary,
-                            contentDescription = null,
-                            containerSize = 40.dp,
-                            iconSize = 20.dp
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Glass3DIcon(
+                                icon = Icons.Rounded.NotificationsActive,
+                                tint = palette.primary,
+                                contentDescription = null,
+                                containerSize = 40.dp,
+                                iconSize = 20.dp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Notify me at 80%",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "Notification reminder only — Android apps cannot physically stop charging.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textMuted
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = batteryLimit80AlertEnabled,
+                            onCheckedChange = onToggleBattery80LimitAlert,
+                            modifier = Modifier.testTag("battery_80_limit_switch")
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Interactive Consequence Preview (AccuBattery Pattern)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.glassElevated.copy(alpha = 0.75f))
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(
-                                text = "Notify me at 80%",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                text = "Charge target explorer",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.textPrimary
                             )
                             Text(
-                                text = "Notification reminder only — Android apps cannot physically stop charging.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted
+                                text = "$targetInt% • ~${"%.2f".format(wearCyclesPerCharge)} cycles/charge",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (targetInt <= 80) palette.success else palette.warning
                             )
                         }
+                        Slider(
+                            value = chargeTargetPercent,
+                            onValueChange = { raw ->
+                                val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(60, 95).toFloat()
+                                if (snapped != chargeTargetPercent) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    chargeTargetPercent = snapped
+                                }
+                            },
+                            valueRange = 60f..95f,
+                            steps = 6,
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.secondary,
+                                activeTrackColor = palette.secondary,
+                                inactiveTrackColor = palette.glassBorder
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("battery_wear_explorer_slider")
+                        )
+                        Text(
+                            text = "Model estimate: unplugging at $targetInt% can reduce high-voltage cell wear by up to ${"%.1f".format(longevityGain)}× vs. charging to 100%.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textMuted
+                        )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
-                        checked = batteryLimit80AlertEnabled,
-                        onCheckedChange = onToggleBattery80LimitAlert,
-                        modifier = Modifier.testTag("battery_80_limit_switch")
-                    )
                 }
             }
 
@@ -728,6 +791,7 @@ fun DeviceHealthScreen(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -739,7 +803,13 @@ private fun BenchmarkThroughputChart(
     gridColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier) {
+    val latestPct = ((samples.lastOrNull() ?: 0f) * 100f).roundToInt()
+    val peakPct = ((samples.maxOrNull() ?: 0f) * 100f).roundToInt()
+    Canvas(
+        modifier = modifier.semantics {
+            contentDescription = "Live hardware throughput graph across ${samples.size} samples. Current normalized rate $latestPct percent, peak $peakPct percent."
+        }
+    ) {
         if (samples.size < 2 || size.width <= 0f || size.height <= 0f) return@Canvas
 
         val padTop = 6.dp.toPx()
