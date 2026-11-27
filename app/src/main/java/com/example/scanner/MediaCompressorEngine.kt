@@ -11,16 +11,37 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.StatFs
+import androidx.annotation.OptIn
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.example.domain.model.BatchCompressionSummary
 import com.example.domain.model.CompressionResult
 import com.example.domain.model.ScannedFile
+import com.example.domain.model.VideoCompressionPreset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 /**
@@ -173,6 +194,215 @@ class MediaCompressorEngine(private val context: Context) {
             VideoInspectInfo(width, height, duration, bitrate, size)
         } catch (_: Exception) {
             null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * Genuine Hardware-Accelerated Video Transcoding powered by Jetpack Media3 Transformer.
+     * Supports 1080p H.264, 720p H.264, and 1080p HEVC (H.265) with real bitrate targets,
+     * resolution downscaling via OpenGL [Presentation.createForHeight], optional audio removal,
+     * live 0..100% progress callbacks, and clean cancellation with partial temp file cleanup.
+     */
+    @OptIn(UnstableApi::class)
+    suspend fun transcodeVideoWithMedia3(
+        sourceUri: Uri,
+        sourcePath: String?,
+        displayName: String,
+        preset: VideoCompressionPreset,
+        stripAudio: Boolean = false,
+        onProgress: (percent: Int, elapsedSec: Double) -> Unit = { _, _ -> }
+    ): CompressionResult? {
+        if (preset.isLosslessRemux) {
+            onProgress(15, 0.1)
+            val remuxed = remuxCleanVideo(
+                sourceUri = sourceUri,
+                sourcePath = sourcePath,
+                displayName = displayName,
+                stripAudio = stripAudio
+            )
+            onProgress(100, 0.5)
+            return remuxed
+        }
+
+        val originalBytes = withContext(Dispatchers.IO) { resolveSizeBytes(sourceUri, sourcePath) }
+        val outDir = withContext(Dispatchers.IO) { resolveVideoOutputDir() }
+
+        // Guard against starting a transcode when device free storage is critically low
+        val freeBytes = try {
+            StatFs(outDir.absolutePath).availableBytes
+        } catch (_: Exception) {
+            Long.MAX_VALUE
+        }
+        val minNeededBytes = (originalBytes / 2L).coerceAtLeast(32L * 1024L * 1024L)
+        if (freeBytes < minNeededBytes) {
+            throw IllegalStateException("Not enough free storage space to safely transcode this video.")
+        }
+
+        val inputHeight = withContext(Dispatchers.IO) {
+            inspectVideoHeight(sourceUri, sourcePath)
+        }
+        val baseName = displayName.substringBeforeLast('.').ifBlank { "video_${System.currentTimeMillis()}" }
+        val stamp = System.currentTimeMillis() % 10000L
+        val outFile = File(outDir, "${baseName}_${preset.id}_$stamp.mp4")
+        if (outFile.exists()) outFile.delete()
+
+        val inputUri = if (!sourcePath.isNullOrBlank() && File(sourcePath).exists()) {
+            Uri.fromFile(File(sourcePath))
+        } else {
+            sourceUri
+        }
+
+        val startTimeNs = System.nanoTime()
+
+        // Media3 Transformer requires creation, start(), and getProgress() on a Looper thread (Main)
+        return withContext(Dispatchers.Main.immediate) {
+            suspendCancellableCoroutine { continuation ->
+                val mainHandler = Handler(Looper.getMainLooper())
+                val progressHolder = ProgressHolder()
+
+                val videoEffects = mutableListOf<Effect>()
+                if (preset.targetHeightPx > 0 && (inputHeight <= 0 || inputHeight > preset.targetHeightPx)) {
+                    videoEffects.add(Presentation.createForHeight(preset.targetHeightPx))
+                }
+
+                val editedMediaItem = EditedMediaItem.Builder(MediaItem.fromUri(inputUri))
+                    .setRemoveAudio(stripAudio)
+                    .setEffects(Effects(emptyList(), videoEffects))
+                    .build()
+
+                val encoderFactory = DefaultEncoderFactory.Builder(context)
+                    .setRequestedVideoEncoderSettings(
+                        VideoEncoderSettings.Builder()
+                            .setBitrate(preset.targetBitrateBps)
+                            .build()
+                    )
+                    .setEnableFallback(true)
+                    .build()
+
+                val targetMime = if (preset.preferHevc && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    MimeTypes.VIDEO_H265
+                } else {
+                    MimeTypes.VIDEO_H264
+                }
+
+                var pollRunnable: Runnable? = null
+                var finished = false
+
+                val transformer = Transformer.Builder(context)
+                    .setVideoMimeType(targetMime)
+                    .setEncoderFactory(encoderFactory)
+                    .addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                            if (finished) return
+                            finished = true
+                            pollRunnable?.let { mainHandler.removeCallbacks(it) }
+                            val elapsedSec = (System.nanoTime() - startTimeNs) / 1_000_000_000.0
+                            onProgress(100, elapsedSec)
+
+                            val outputBytes = outFile.length()
+                            val baseline = originalBytes.coerceAtLeast(outputBytes)
+                            val saved = (baseline - outputBytes).coerceAtLeast(0L)
+                            val percent = if (baseline > 0L) ((saved * 100.0) / baseline).roundToInt() else 0
+                            val codecTag = if (targetMime == MimeTypes.VIDEO_H265) "HEVC" else "H.264"
+                            val audioNote = if (stripAudio) " • Muted" else ""
+
+                            if (continuation.isActive) {
+                                continuation.resume(
+                                    CompressionResult(
+                                        originalBytes = baseline,
+                                        compressedBytes = outputBytes,
+                                        outputPath = outFile.absolutePath,
+                                        savedBytes = saved,
+                                        savedPercent = percent,
+                                        operationLabel = "${preset.title} ($codecTag$audioNote)"
+                                    )
+                                )
+                            }
+                        }
+
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException
+                        ) {
+                            if (finished) return
+                            finished = true
+                            pollRunnable?.let { mainHandler.removeCallbacks(it) }
+                            if (outFile.exists()) outFile.delete()
+                            if (continuation.isActive) {
+                                continuation.resume(null)
+                            }
+                        }
+                    })
+                    .build()
+
+                pollRunnable = object : Runnable {
+                    override fun run() {
+                        if (finished || !continuation.isActive) return
+                        val elapsedSec = (System.nanoTime() - startTimeNs) / 1_000_000_000.0
+                        val state = transformer.getProgress(progressHolder)
+                        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                            onProgress(progressHolder.progress.coerceIn(1, 99), elapsedSec)
+                        } else {
+                            onProgress(1, elapsedSec)
+                        }
+                        mainHandler.postDelayed(this, 250L)
+                    }
+                }
+
+                continuation.invokeOnCancellation {
+                    finished = true
+                    pollRunnable?.let { mainHandler.removeCallbacks(it) }
+                    mainHandler.post {
+                        try {
+                            transformer.cancel()
+                        } catch (_: Exception) {
+                        }
+                        if (outFile.exists()) outFile.delete()
+                    }
+                }
+
+                try {
+                    transformer.start(editedMediaItem, outFile.absolutePath)
+                    mainHandler.postDelayed(pollRunnable, 200L)
+                } catch (_: Exception) {
+                    finished = true
+                    pollRunnable?.let { mainHandler.removeCallbacks(it) }
+                    if (outFile.exists()) outFile.delete()
+                    if (continuation.isActive) continuation.resume(null)
+                }
+            }
+        }
+    }
+
+    private fun resolveVideoOutputDir(): File {
+        return File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+            "AICleaner_Compressed"
+        ).let { publicDir ->
+            if (publicDir.exists() || publicDir.mkdirs()) publicDir
+            else File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "AICleaner_Compressed").apply { mkdirs() }
+        }
+    }
+
+    private fun inspectVideoHeight(sourceUri: Uri, sourcePath: String?): Int {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            if (!sourcePath.isNullOrBlank() && File(sourcePath).exists()) {
+                retriever.setDataSource(sourcePath)
+            } else {
+                retriever.setDataSource(context, sourceUri)
+            }
+            val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            minOf(rawW, rawH).takeIf { it > 0 } ?: maxOf(rawW, rawH)
+        } catch (_: Exception) {
+            0
         } finally {
             try {
                 retriever.release()

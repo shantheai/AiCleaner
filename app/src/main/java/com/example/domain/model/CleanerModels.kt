@@ -699,5 +699,114 @@ data class UserPreferences(
     val deadManSwitchDays: Int = 0,
     val intruderLogEnabled: Boolean = true,
     val taskerIntentsEnabled: Boolean = false,
-    val batteryLimit80AlertEnabled: Boolean = false
+    val batteryLimit80AlertEnabled: Boolean = false,
+    val storageDisclosureAccepted: Boolean = false
 )
+
+enum class VideoCompressionPreset(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val targetHeightPx: Int,
+    val targetBitrateBps: Int,
+    val preferHevc: Boolean,
+    val isLosslessRemux: Boolean = false
+) {
+    BALANCED_1080P(
+        id = "balanced_1080p",
+        title = "Balanced 1080p",
+        subtitle = "Crisp Full HD H.264 • ~45–60% smaller",
+        targetHeightPx = 1080,
+        targetBitrateBps = 4_500_000,
+        preferHevc = false
+    ),
+    COMPACT_720P(
+        id = "compact_720p",
+        title = "Compact 720p",
+        subtitle = "Great for WhatsApp & sharing • ~65–80% smaller",
+        targetHeightPx = 720,
+        targetBitrateBps = 2_200_000,
+        preferHevc = false
+    ),
+    EFFICIENCY_HEVC(
+        id = "efficiency_hevc",
+        title = "High Efficiency HEVC",
+        subtitle = "Modern H.265 codec • maximum quality per MB",
+        targetHeightPx = 1080,
+        targetBitrateBps = 3_000_000,
+        preferHevc = true
+    ),
+    LOSSLESS_REMUX(
+        id = "lossless_remux",
+        title = "Lossless Remux",
+        subtitle = "0% pixel re-encode • strips metadata & optional audio",
+        targetHeightPx = 0,
+        targetBitrateBps = 0,
+        preferHevc = false,
+        isLosslessRemux = true
+    )
+}
+
+@Immutable
+data class VideoTranscodeProgress(
+    val isRunning: Boolean = false,
+    val progressPercent: Int = 0,
+    val elapsedSeconds: Double = 0.0,
+    val fileName: String = "",
+    val presetLabel: String = ""
+)
+
+@Immutable
+data class CleanupMilestone(
+    val id: String,
+    val title: String,
+    val thresholdBytes: Long,
+    val badgeLabel: String
+) {
+    companion object {
+        val TIERS: List<CleanupMilestone> = listOf(
+            CleanupMilestone("starter", "Fresh Start", 0L, "Starter"),
+            CleanupMilestone("tidy_100m", "Tidy Saver", 100L * 1024L * 1024L, "100 MB"),
+            CleanupMilestone("gb_club", "Gigabyte Club", 1024L * 1024L * 1024L, "1 GB"),
+            CleanupMilestone("vault_master", "Storage Master", 5L * 1024L * 1024L * 1024L, "5 GB"),
+            CleanupMilestone("pro_25g", "Space Architect", 25L * 1024L * 1024L * 1024L, "25 GB"),
+            CleanupMilestone("legend_100g", "Storage Legend", 100L * 1024L * 1024L * 1024L, "100 GB")
+        )
+    }
+}
+
+@Immutable
+data class RetentionStats(
+    val lifetimeBytesReclaimed: Long = 0L,
+    val currentWeeklyStreak: Int = 0,
+    val longestWeeklyStreak: Int = 0,
+    val totalSessionsCompleted: Int = 0,
+    val lastCleanEpochDay: Long = 0L
+) {
+    val currentMilestone: CleanupMilestone
+        get() = CleanupMilestone.TIERS.lastOrNull { lifetimeBytesReclaimed >= it.thresholdBytes }
+            ?: CleanupMilestone.TIERS.first()
+
+    val nextMilestone: CleanupMilestone?
+        get() = CleanupMilestone.TIERS.firstOrNull { lifetimeBytesReclaimed < it.thresholdBytes }
+
+    val progressToNextMilestone: Float
+        get() {
+            val next = nextMilestone ?: return 1f
+            val prevThreshold = currentMilestone.thresholdBytes
+            val span = (next.thresholdBytes - prevThreshold).coerceAtLeast(1L)
+            return ((lifetimeBytesReclaimed - prevThreshold).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+        }
+}
+
+@Immutable
+data class PlayComplianceAudit(
+    val zeroNetworkManifest: Boolean = true,
+    val noProhibitedMediaPermissions: Boolean = true,
+    val recoverableTrashEnabled: Boolean = true,
+    val hardwareKeystoreReady: Boolean = true,
+    val r8ReleaseShrinkingEnabled: Boolean = true,
+    val prominentDisclosureReady: Boolean = true,
+    val cloudSyncBoundaryLabel: String = "Local-Only (Cloud-Ready Adapter)"
+)
+

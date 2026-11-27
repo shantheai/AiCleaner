@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AppThemeMode
+import com.example.domain.model.RetentionStats
 import com.example.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -46,6 +48,12 @@ class UserPreferencesRepository(private val context: Context) {
         val BATTERY_LIMIT_80_ALERT = booleanPreferencesKey("battery_limit_80_alert")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val CHARGING_ANIM_STYLE = stringPreferencesKey("charging_anim_style")
+        val STORAGE_DISCLOSURE_ACCEPTED = booleanPreferencesKey("storage_disclosure_accepted")
+        val LIFETIME_BYTES_RECLAIMED = longPreferencesKey("lifetime_bytes_reclaimed")
+        val CURRENT_WEEKLY_STREAK = intPreferencesKey("current_weekly_streak")
+        val LONGEST_WEEKLY_STREAK = intPreferencesKey("longest_weekly_streak")
+        val LAST_CLEAN_EPOCH_DAY = longPreferencesKey("last_clean_epoch_day")
+        val TOTAL_CLEAN_SESSIONS = intPreferencesKey("total_clean_sessions")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.cleanerDataStore.data.map { prefs ->
@@ -83,8 +91,65 @@ class UserPreferencesRepository(private val context: Context) {
             deadManSwitchDays = prefs[Keys.DEAD_MAN_SWITCH_DAYS] ?: 0,
             intruderLogEnabled = prefs[Keys.INTRUDER_LOG_ENABLED] ?: true,
             taskerIntentsEnabled = prefs[Keys.TASKER_INTENTS_ENABLED] ?: false,
-            batteryLimit80AlertEnabled = prefs[Keys.BATTERY_LIMIT_80_ALERT] ?: false
+            batteryLimit80AlertEnabled = prefs[Keys.BATTERY_LIMIT_80_ALERT] ?: false,
+            storageDisclosureAccepted = prefs[Keys.STORAGE_DISCLOSURE_ACCEPTED] ?: false
         )
+    }
+
+    val retentionStatsFlow: Flow<RetentionStats> = context.cleanerDataStore.data.map { prefs ->
+        RetentionStats(
+            lifetimeBytesReclaimed = (prefs[Keys.LIFETIME_BYTES_RECLAIMED] ?: 0L).coerceAtLeast(0L),
+            currentWeeklyStreak = (prefs[Keys.CURRENT_WEEKLY_STREAK] ?: 0).coerceAtLeast(0),
+            longestWeeklyStreak = (prefs[Keys.LONGEST_WEEKLY_STREAK] ?: 0).coerceAtLeast(0),
+            totalSessionsCompleted = (prefs[Keys.TOTAL_CLEAN_SESSIONS] ?: 0).coerceAtLeast(0),
+            lastCleanEpochDay = prefs[Keys.LAST_CLEAN_EPOCH_DAY] ?: 0L
+        )
+    }
+
+    suspend fun getRetentionSnapshotOnce(): RetentionStats = retentionStatsFlow.first()
+
+    suspend fun recordCleanupActivity(bytesFreed: Long): RetentionStats {
+        val safeBytes = bytesFreed.coerceAtLeast(0L)
+        val todayEpochDay = System.currentTimeMillis() / 86_400_000L
+        val currentWeekBucket = todayEpochDay / 7L
+        var updated = RetentionStats()
+        context.cleanerDataStore.edit { store ->
+            val prevBytes = (store[Keys.LIFETIME_BYTES_RECLAIMED] ?: 0L).coerceAtLeast(0L)
+            val prevDay = store[Keys.LAST_CLEAN_EPOCH_DAY] ?: 0L
+            val prevStreak = (store[Keys.CURRENT_WEEKLY_STREAK] ?: 0).coerceAtLeast(0)
+            val prevLongest = (store[Keys.LONGEST_WEEKLY_STREAK] ?: 0).coerceAtLeast(0)
+            val prevSessions = (store[Keys.TOTAL_CLEAN_SESSIONS] ?: 0).coerceAtLeast(0)
+
+            val prevWeekBucket = if (prevDay > 0L) prevDay / 7L else -1L
+            val nextStreak = when {
+                prevWeekBucket < 0L -> 1
+                currentWeekBucket == prevWeekBucket -> prevStreak.coerceAtLeast(1)
+                currentWeekBucket == prevWeekBucket + 1L -> prevStreak + 1
+                else -> 1
+            }
+            val nextLongest = maxOf(prevLongest, nextStreak)
+            val nextBytes = prevBytes + safeBytes
+            val nextSessions = prevSessions + 1
+
+            store[Keys.LIFETIME_BYTES_RECLAIMED] = nextBytes
+            store[Keys.CURRENT_WEEKLY_STREAK] = nextStreak
+            store[Keys.LONGEST_WEEKLY_STREAK] = nextLongest
+            store[Keys.LAST_CLEAN_EPOCH_DAY] = todayEpochDay
+            store[Keys.TOTAL_CLEAN_SESSIONS] = nextSessions
+
+            updated = RetentionStats(
+                lifetimeBytesReclaimed = nextBytes,
+                currentWeeklyStreak = nextStreak,
+                longestWeeklyStreak = nextLongest,
+                totalSessionsCompleted = nextSessions,
+                lastCleanEpochDay = todayEpochDay
+            )
+        }
+        return updated
+    }
+
+    suspend fun setStorageDisclosureAccepted(accepted: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.STORAGE_DISCLOSURE_ACCEPTED] = accepted }
     }
 
     suspend fun getPreferencesOnce(): UserPreferences = preferencesFlow.first()

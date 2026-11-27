@@ -43,7 +43,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -134,6 +135,10 @@ dependencies {
   implementation("org.tensorflow:tensorflow-lite:2.16.1")
   // 100% Offline EXIF GPS Map Engine (OSMDroid)
   implementation("org.osmdroid:osmdroid-android:6.1.20")
+  // Hardware-Accelerated On-Device Video Transcoding (Jetpack Media3 Transformer)
+  implementation(libs.androidx.media3.transformer)
+  implementation(libs.androidx.media3.effect)
+  implementation(libs.androidx.media3.common)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)

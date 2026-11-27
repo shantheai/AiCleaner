@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -233,6 +234,8 @@ fun CleanerAppRoot(
     val storageSnapshots by viewModel.storageSnapshots.collectAsStateWithLifecycle()
     val totalBytesFreed by viewModel.totalBytesFreed.collectAsStateWithLifecycle()
     val totalFilesRemoved by viewModel.totalFilesRemoved.collectAsStateWithLifecycle()
+    val retentionStats by viewModel.retentionStats.collectAsStateWithLifecycle()
+    val playComplianceAudit by viewModel.playComplianceAudit.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val hasStorageAccess by viewModel.hasStorageAccess.collectAsStateWithLifecycle()
     val hasUsageAccess by viewModel.hasUsageAccess.collectAsStateWithLifecycle()
@@ -241,6 +244,7 @@ fun CleanerAppRoot(
     val benchmarkProgress by viewModel.benchmarkProgress.collectAsStateWithLifecycle()
     val compressionRunning by viewModel.compressionRunning.collectAsStateWithLifecycle()
     val batchCompressionLabel by viewModel.batchCompressionLabel.collectAsStateWithLifecycle()
+    val videoTranscodeProgress by viewModel.videoTranscodeProgress.collectAsStateWithLifecycle()
     val lastCompressionResult by viewModel.lastCompressionResult.collectAsStateWithLifecycle()
     val lastBatchCompressionResult by viewModel.lastBatchCompressionResult.collectAsStateWithLifecycle()
     val pendingMediaDeleteRequest by viewModel.pendingMediaDeleteRequest.collectAsStateWithLifecycle()
@@ -626,6 +630,7 @@ fun CleanerAppRoot(
                                 latestClean = cleanHistory.firstOrNull(),
                                 totalBytesFreed = totalBytesFreed,
                                 totalFilesRemoved = totalFilesRemoved,
+                                retentionStats = retentionStats,
                                 trashItemCount = trashItems.size,
                                 vaultItemCount = vaultItems.size,
                                 totalAppCacheBytes = totalAppCacheBytes,
@@ -640,6 +645,7 @@ fun CleanerAppRoot(
                                         triggerSmartScanWithPermissionCheck()
                                     }
                                 },
+                                onOpenSwipeReview = { navController.navigate(CleanerRoutes.SWIPE_REVIEW) },
                                 onOpenCategory = { cat -> navController.navigate(CleanerRoutes.categoryRoute(cat)) },
                                 onOpenFolderTreemapDrilldown = { _ -> navController.navigate(CleanerRoutes.FOLDER_EXPLORER) },
                                 onOpenFileAging = { navController.navigate(CleanerRoutes.FILE_AGING) },
@@ -746,6 +752,8 @@ fun CleanerAppRoot(
                                 onOpenLargeFiles = { navController.navigate(CleanerRoutes.LARGE_FILES) },
                                 onOpenDuplicates = { navController.navigate(CleanerRoutes.DUPLICATES) },
                                 onOpenSimilarMedia = { navController.navigate(CleanerRoutes.SIMILAR) },
+                                onOpenSwipeReview = { navController.navigate(CleanerRoutes.SWIPE_REVIEW) },
+                                onOpenCompressor = { navController.navigate(CleanerRoutes.COMPRESSOR) },
                                 onOpenClutterHub = { navController.navigate(CleanerRoutes.CLUTTER_HUB) },
                                 onOpenTrashVault = { navController.navigate(CleanerRoutes.TRASH_VAULT) },
                                 onOpenFolderExplorer = { navController.navigate(CleanerRoutes.FOLDER_EXPLORER) },
@@ -992,6 +1000,7 @@ fun CleanerAppRoot(
                                 hasPrimaryPin = hasPrimaryPin,
                                 hasDuressPin = hasDuressPin,
                                 keystoreAliases = keystoreAliases,
+                                playComplianceAudit = playComplianceAudit,
                                 onBack = { navController.popBackStack() },
                                 onManageStoragePermission = { requestFullStorageAccessNow() },
                                 onManageUsagePermission = { requestUsageAccessNow() },
@@ -1311,6 +1320,7 @@ fun CleanerAppRoot(
                                 scannedFiles = scanResult.files,
                                 isRunning = compressionRunning,
                                 batchProgressLabel = batchCompressionLabel,
+                                videoTranscodeProgress = videoTranscodeProgress,
                                 lastResult = lastCompressionResult,
                                 lastBatchResult = lastBatchCompressionResult,
                                 hindi = preferences.hindiEnabled,
@@ -1322,6 +1332,10 @@ fun CleanerAppRoot(
                                 onCompressPhotoBatch = { files, quality, scale, webp, replaceTrash ->
                                     viewModel.compressPhotoBatch(files, quality, scale, webp, replaceTrash)
                                 },
+                                onTranscodeVideo = { file, preset, stripAudio, replaceTrash ->
+                                    viewModel.transcodeVideoFile(file, preset, stripAudio, replaceTrash)
+                                },
+                                onCancelVideoTranscode = { viewModel.cancelVideoTranscode() },
                                 onRemuxCleanVideo = { file, stripAudio, replaceTrash ->
                                     viewModel.remuxCleanVideoFile(file, stripAudio, replaceTrash)
                                 },
@@ -1355,6 +1369,7 @@ fun CleanerAppRoot(
                                 hindi = preferences.hindiEnabled,
                                 aiModelReady = aiModelReady,
                                 onClassifyPhoto = { photo -> viewModel.classifyPhotoOnDemand(photo) },
+                                onPickPhotos = { launchPhotoPicker() },
                                 onBack = { navController.popBackStack() },
                                 onCommitTrashQueue = { ids ->
                                     viewModel.cleanSelectedFiles(specificIds = ids)
@@ -1546,32 +1561,48 @@ fun CleanerAppRoot(
     if (showStoragePermissionDialog) {
         AlertDialog(
             onDismissRequest = { showStoragePermissionDialog = false },
-            title = { Text("Storage Access Required to Scan Everything") },
-            text = {
+            title = {
                 Text(
-                    "To scan your Downloads, WhatsApp & Telegram media, Photos, Videos, Audio, Documents, APKs, Empty Folders, Leftovers, and duplicates, " +
-                        "AI Cleaner needs local device storage access.\n\n" +
-                        "All scanning stays 100% offline on your phone and nothing is ever deleted without your confirmation."
+                    text = "Local Storage Access Disclosure",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.textPrimary
                 )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "AI Cleaner requests All Files Access solely to scan local folders for junk files, duplicates, old APKs, WhatsApp/Telegram media, and large videos.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "• 100% On-Device: Zero internet permission — your files never leave your phone.\n" +
+                            "• Reversible Safety: Confirmed items move to Trash Vault first.\n" +
+                            "• Optional: You can decline and still clean photos & videos using Android's zero-permission Photo Picker.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showStoragePermissionDialog = false
+                        viewModel.acceptStorageDisclosure()
                         requestFullStorageAccessNow()
                     }
                 ) {
-                    Text("Grant Storage Access", color = palette.primary, fontWeight = FontWeight.Bold)
+                    Text("Allow All Files Access", color = palette.primary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = {
                         showStoragePermissionDialog = false
-                        viewModel.startSmartScan()
+                        launchPhotoPicker()
                     }
                 ) {
-                    Text("Scan App Cache Only")
+                    Text("Use Photo Picker Instead", color = palette.secondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )

@@ -34,7 +34,9 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -96,6 +98,8 @@ fun FilesHubScreen(
     onOpenLargeFiles: () -> Unit,
     onOpenDuplicates: () -> Unit = {},
     onOpenSimilarMedia: () -> Unit = {},
+    onOpenSwipeReview: () -> Unit = {},
+    onOpenCompressor: () -> Unit = {},
     onOpenClutterHub: () -> Unit = {},
     onOpenTrashVault: () -> Unit = {},
     onOpenFolderExplorer: () -> Unit,
@@ -270,6 +274,28 @@ fun FilesHubScreen(
                                 badgeColor = if (similarCount > 0) palette.warning else palette.primary,
                                 onClick = onOpenSimilarMedia,
                                 testTagName = "files_open_media_analyzer_btn"
+                            )
+                            NativeInsetDivider()
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Swipe-to-Clean Photo Studio", "स्वाइप-टू-क्लीन स्टूडियो", hindi),
+                                subtitle = "Fast swipe left/right gallery triage with undo & Safe Trash",
+                                icon = Icons.Rounded.Swipe,
+                                iconTint = palette.secondary,
+                                badgeLabel = "Studio",
+                                badgeColor = palette.secondary,
+                                onClick = onOpenSwipeReview,
+                                testTagName = "files_open_swipe_studio_btn"
+                            )
+                            NativeInsetDivider()
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Hardware Video Compressor", "हार्डवेयर वीडियो कंप्रेसर", hindi),
+                                subtitle = "Shrink 4K/1080p videos 50–75% with Jetpack Media3",
+                                icon = Icons.Rounded.Compress,
+                                iconTint = palette.primary,
+                                badgeLabel = "Media3",
+                                badgeColor = palette.primary,
+                                onClick = onOpenCompressor,
+                                testTagName = "files_open_video_compressor_btn"
                             )
                         }
                     }

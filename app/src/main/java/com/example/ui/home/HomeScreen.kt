@@ -31,8 +31,11 @@ import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,10 +60,12 @@ import com.example.domain.model.DeviceHealthReport
 import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.FileCategory
 import com.example.domain.model.FolderSizeInfo
+import com.example.domain.model.RetentionStats
 import com.example.domain.model.ScanResultSummary
 import com.example.domain.model.SmartRecommendation
 import com.example.ui.components.CircularGaugeMeter
 import com.example.ui.components.GlassCTA
+import com.example.ui.components.GlassProgress
 import com.example.ui.components.GlassStatusChip
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
@@ -91,6 +96,7 @@ fun HomeScreen(
     latestClean: CleanHistoryEntity?,
     totalBytesFreed: Long,
     totalFilesRemoved: Int,
+    retentionStats: RetentionStats = RetentionStats(),
     trashItemCount: Int,
     vaultItemCount: Int,
     totalAppCacheBytes: Long,
@@ -100,6 +106,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenStorage: () -> Unit,
     onSmartCleanClick: () -> Unit,
+    onOpenSwipeReview: () -> Unit = {},
     onOpenCategory: (FileCategory) -> Unit,
     onOpenFolderTreemapDrilldown: (FolderSizeInfo) -> Unit,
     onOpenFileAging: () -> Unit,
@@ -314,6 +321,111 @@ fun HomeScreen(
                     }
                 }
 
+                // 1B. Cleanup Streak & Lifetime Milestone Strip
+                item {
+                    val effectiveLifetimeBytes = maxOf(totalBytesFreed, retentionStats.lifetimeBytesReclaimed)
+                    val displayStats = retentionStats.copy(lifetimeBytesReclaimed = effectiveLifetimeBytes)
+                    val nextGoal = displayStats.nextMilestone
+                    NativeGroupedSection(
+                        modifier = Modifier
+                            .clickable(onClick = onOpenCleaningHistory)
+                            .testTag("home_streak_milestone_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.primary.copy(alpha = 0.14f))
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.LocalFireDepartment,
+                                            contentDescription = "Cleanup streak",
+                                            tint = palette.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = if (displayStats.currentWeeklyStreak > 0) {
+                                                "${displayStats.currentWeeklyStreak}-Week Cleanup Streak • ${displayStats.currentMilestone.title}"
+                                            } else {
+                                                "Start Your Cleanup Streak • ${displayStats.currentMilestone.title}"
+                                            },
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (effectiveLifetimeBytes > 0L) {
+                                                "${FormatUtils.formatBytes(effectiveLifetimeBytes)} reclaimed lifetime • ${displayStats.totalSessionsCompleted} session(s)"
+                                            } else {
+                                                "Clean junk, swipe photos, or compress videos to unlock 100 MB & 1 GB milestones"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.primaryContainer)
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = displayStats.currentMilestone.badgeLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.onPrimaryContainer
+                                    )
+                                }
+                            }
+                            if (nextGoal != null) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                GlassProgress(
+                                    progress = displayStats.progressToNextMilestone.coerceIn(0.03f, 1f),
+                                    height = 7.dp
+                                )
+                                Spacer(modifier = Modifier.height(5.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Next milestone: ${nextGoal.title} (${nextGoal.badgeLabel})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textMuted
+                                    )
+                                    Text(
+                                        text = "${(displayStats.progressToNextMilestone * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = palette.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 2. CCleaner-Style Optimization Tips Feed (Real Scan & Permission Recommendations)
                 if (topTips.isNotEmpty()) {
                     item {
@@ -376,6 +488,29 @@ fun HomeScreen(
 
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            HomeHubTile(
+                                title = FormatUtils.bilingual("Swipe Studio", "स्वाइप स्टूडियो", hindi),
+                                metric = "Swipe photos fast",
+                                icon = Icons.Rounded.Swipe,
+                                iconTint = palette.primary,
+                                onClick = onOpenSwipeReview,
+                                testTagName = "home_tile_swipe_studio",
+                                modifier = Modifier.weight(1f)
+                            )
+                            HomeHubTile(
+                                title = FormatUtils.bilingual("Video Compressor", "वीडियो कंप्रेसर", hindi),
+                                metric = "Media3 HD / HEVC",
+                                icon = Icons.Rounded.VideoLibrary,
+                                iconTint = palette.secondary,
+                                onClick = onOpenCompressor,
+                                testTagName = "home_tile_video_compressor",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth()

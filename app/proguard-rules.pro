@@ -29,5 +29,14 @@
 -keep class org.osmdroid.** { *; }
 -dontwarn org.osmdroid.**
 
+# Keep Jetpack Media3 Transformer, Effects, and hardware encoder bridges
+-keep class androidx.media3.transformer.** { *; }
+-keep class androidx.media3.effect.** { *; }
+-keep class androidx.media3.common.** { *; }
+-dontwarn androidx.media3.**
+
+# Keep modular optional cloud sync bridge boundary
+-keep class com.example.data.sync.** { *; }
+
 # Keep source file and line numbers for clean crash diagnostics
 -keepattributes SourceFile,LineNumberTable

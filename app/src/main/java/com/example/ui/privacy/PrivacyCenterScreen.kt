@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.domain.model.PlayComplianceAudit
 import com.example.domain.model.UserPreferences
 import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassIconButton
@@ -83,6 +84,7 @@ fun PrivacyCenterScreen(
     hasPrimaryPin: Boolean,
     hasDuressPin: Boolean,
     keystoreAliases: List<String>,
+    playComplianceAudit: PlayComplianceAudit = PlayComplianceAudit(),
     onBack: () -> Unit,
     onManageStoragePermission: () -> Unit,
     onManageUsagePermission: () -> Unit,
@@ -138,6 +140,76 @@ fun PrivacyCenterScreen(
                             color = palette.success
                         )
                     }
+                }
+            }
+
+            // Google Play Store Launch & Policy Readiness Verification Card
+            item {
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    accentBorder = palette.primary.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("privacy_play_readiness_card")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glass3DIcon(
+                            icon = Icons.Rounded.VerifiedUser,
+                            tint = palette.primary,
+                            contentDescription = "Google Play Launch Readiness",
+                            containerSize = 42.dp,
+                            iconSize = 22.dp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Google Play Policy & Release Audit",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "Live on-device verification for Play Console submission",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textMuted
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val checks = listOf(
+                        "Zero-Network Manifest (No INTERNET permission)" to playComplianceAudit.zeroNetworkManifest,
+                        "No Prohibited Broad Media Permissions (Photo Picker + SAF)" to playComplianceAudit.noProhibitedMediaPermissions,
+                        "Recoverable Trash Vault Safety Active" to playComplianceAudit.recoverableTrashEnabled,
+                        "Prominent Storage Disclosure Dialog Enabled" to playComplianceAudit.prominentDisclosureReady,
+                        "Release R8 Code & Resource Shrinking Configured" to playComplianceAudit.r8ReleaseShrinkingEnabled,
+                        "Hardware-Backed Keystore Vault Ready" to playComplianceAudit.hardwareKeystoreReady
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        checks.forEach { (label, passed) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = if (passed) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                                    contentDescription = if (passed) "Verified" else "Attention needed",
+                                    tint = if (passed) palette.success else palette.warning,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textPrimary
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Sync Architecture: ${playComplianceAudit.cloudSyncBoundaryLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
                 }
             }
 
