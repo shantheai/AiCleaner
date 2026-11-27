@@ -1,0 +1,55 @@
+<resources>
+    <string name="app_name">AI Cleaner</string>
+    <string name="app_tagline">स्मार्ट क्लीन। अधिक स्टोरेज।</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_storage">स्टोरेज</string>
+    <string name="nav_clean">क्लीन</string>
+    <string name="nav_apps">ऐप्स</string>
+    <string name="nav_settings">सेटिंग्स</string>
+
+    <!-- Home -->
+    <string name="greeting_morning">सुप्रभात</string>
+    <string name="greeting_afternoon">नमस्कार</string>
+    <string name="greeting_evening">शुभ संध्या</string>
+    <string name="storage_label">उपयोग किया गया स्टोरेज</string>
+    <string name="potentially_recoverable">संभावित बचत</string>
+    <string name="smart_clean_cta">स्मार्ट क्लीन</string>
+    <string name="run_first_scan">पहला स्कैन चलाएं</string>
+    <string name="storage_health">स्टोरेज स्वास्थ्य</string>
+    <string name="recent_activity">हाल की गतिविधि</string>
+
+    <!-- Risk badges -->
+    <string name="risk_safe">साफ़ करने के लिए सुरक्षित</string>
+    <string name="risk_review">पहले जांचें</string>
+    <string name="risk_protected">सुरक्षित (Protected)</string>
+
+    <!-- Actions -->
+    <string name="action_search">खोजें</string>
+    <string name="action_settings">सेटिंग्स</string>
+    <string name="action_back">वापस</string>
+    <string name="action_stop_analysis">विश्लेषण रोकें</string>
+    <string name="action_review_results">परिणाम जांचें</string>
+    <string name="action_done">पूर्ण</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_confirm_delete">चयनित हटाएं</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_ai_core">AI कोर एनिमेटेड स्टोरेज इंटेलिजेंस संकेतक</string>
+    <string name="cd_open_storage">स्टोरेज एनालाइज़र खोलें</string>
+    <string name="cd_app_icon">इंस्टॉल किया गया ऐप आइकन</string>
+    <string name="cd_media_preview">मीडिया फ़ाइल प्रीव्यू</string>
+
+    <!-- Notifications -->
+    <string name="channel_storage_info_name">स्टोरेज अलर्ट</string>
+    <string name="channel_storage_info_desc">जब डिवाइस स्टोरेज 85% से अधिक हो जाए तब सूचनात्मक अलर्ट</string>
+    <string name="channel_storage_critical_name">गंभीर स्टोरेज चेतावनी</string>
+    <string name="channel_storage_critical_desc">जब डिवाइस स्टोरेज 95% से अधिक हो जाए तब उच्च-प्राथमिकता चेतावनी</string>
+    <string name="channel_weekly_summary_name">साप्ताहिक स्टोरेज सारांश</string>
+    <string name="channel_weekly_summary_desc">स्टोरेज स्वास्थ्य का वैकल्पिक साप्ताहिक सारांश</string>
+
+    <!-- Quick Settings Tile & Widget -->
+    <string name="quick_tile_label">AI Cleaner स्कैन</string>
+    <string name="widget_storage_description">लाइव डिवाइस स्टोरेज मॉनिटर और 1-टैप स्मार्ट क्लीन लॉन्चर</string>
+</resources>

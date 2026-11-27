@@ -1,0 +1,66 @@
+<resources>
+    <string name="app_name">AI Cleaner</string>
+    <string name="app_tagline">Smart Clean. More Space.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_storage">Storage</string>
+    <string name="nav_clean">Clean</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Home -->
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="storage_label">Storage Used</string>
+    <string name="potentially_recoverable">Potentially Recoverable</string>
+    <string name="smart_clean_cta">Smart Clean</string>
+    <string name="run_first_scan">Run First Scan</string>
+    <string name="storage_health">Storage Health</string>
+    <string name="recent_activity">Recent Activity</string>
+
+    <!-- Risk badges -->
+    <string name="risk_safe">Safe to Clean</string>
+    <string name="risk_review">Review First</string>
+    <string name="risk_protected">Protected</string>
+
+    <!-- Actions -->
+    <string name="action_search">Search</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_stop_analysis">Stop Analysis</string>
+    <string name="action_review_results">Review Results</string>
+    <string name="action_done">Done</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm_delete">Delete Selected</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_ai_core">AI Core animated storage intelligence indicator</string>
+    <string name="cd_open_storage">Open Storage Analyzer</string>
+    <string name="cd_app_icon">Installed application icon</string>
+    <string name="cd_media_preview">Media file preview</string>
+
+    <!-- Notifications -->
+    <string name="channel_storage_info_name">Storage Alerts</string>
+    <string name="channel_storage_info_desc">Informational alerts when device storage exceeds 85%</string>
+    <string name="channel_storage_critical_name">Critical Storage Warnings</string>
+    <string name="channel_storage_critical_desc">High-priority warnings when device storage exceeds 95%</string>
+    <string name="channel_weekly_summary_name">Weekly Storage Summary</string>
+    <string name="channel_weekly_summary_desc">Optional weekly overview of storage health</string>
+
+    <!-- Quick Settings Tile & Widget -->
+    <string name="quick_tile_label">AI Cleaner Scan</string>
+    <string name="widget_storage_description">Live device storage monitor and 1-tap Smart Clean launcher</string>
+
+    <!-- Static Launcher Shortcuts & Share Sheet -->
+    <string name="share_strip_trackers_label">Strip Trackers (AI Cleaner)</string>
+    <string name="shortcut_deep_clean_short">Deep Clean</string>
+    <string name="shortcut_deep_clean_long">Launch Smart Deep Clean</string>
+    <string name="shortcut_charging_short">Charging</string>
+    <string name="shortcut_charging_long">Open Charging Studio</string>
+    <string name="shortcut_hardware_short">Hardware Lab</string>
+    <string name="shortcut_hardware_long">Open Hardware Diagnostics Lab</string>
+    <string name="shortcut_link_short">Clean Link</string>
+    <string name="shortcut_link_long">Strip Link Trackers Offline</string>
+</resources>

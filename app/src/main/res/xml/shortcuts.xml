@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_deep_clean"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_deep_clean_short"
+        android:shortcutLongLabel="@string/shortcut_deep_clean_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:value="clean" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_charging_studio"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_charging_short"
+        android:shortcutLongLabel="@string/shortcut_charging_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:value="charging_studio" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_hardware_lab"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_hardware_short"
+        android:shortcutLongLabel="@string/shortcut_hardware_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:value="hardware_lab" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_link_cleaner"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_link_short"
+        android:shortcutLongLabel="@string/shortcut_link_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetClass="com.example.MainActivity">
+            <extra
+                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:value="threat_lab" />
+        </intent>
+    </shortcut>
+</shortcuts>

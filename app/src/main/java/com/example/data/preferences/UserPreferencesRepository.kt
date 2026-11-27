@@ -1,0 +1,232 @@
+package com.example.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.AppThemeMode
+import com.example.domain.model.UserPreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.cleanerDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "ai_cleaner_preferences"
+)
+
+class UserPreferencesRepository(private val context: Context) {
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val REDUCED_TRANSPARENCY = booleanPreferencesKey("reduced_transparency")
+        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val PERFORMANCE_MODE = booleanPreferencesKey("performance_mode")
+        val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
+        val HINDI_ENABLED = booleanPreferencesKey("hindi_enabled")
+        val ALERT_85 = booleanPreferencesKey("alert_85")
+        val ALERT_95 = booleanPreferencesKey("alert_95")
+        val WEEKLY_SUMMARY = booleanPreferencesKey("weekly_summary")
+        val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
+        val CONFIRM_BEFORE_CLEAN = booleanPreferencesKey("confirm_before_clean")
+        val USE_SAFE_TRASH = booleanPreferencesKey("use_safe_trash")
+        val TRASH_RETENTION_DAYS = intPreferencesKey("trash_retention_days")
+        val SCHEDULED_MONITOR = booleanPreferencesKey("scheduled_monitor")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val SAF_ONLY_MODE = booleanPreferencesKey("saf_only_mode")
+        val FLAG_SECURE = booleanPreferencesKey("flag_secure")
+        val CLIPBOARD_AUTO_CLEAR_SEC = intPreferencesKey("clipboard_auto_clear_sec")
+        val AUTO_LOCK_TIMEOUT_SEC = intPreferencesKey("auto_lock_timeout_sec")
+        val DEAD_MAN_SWITCH_DAYS = intPreferencesKey("dead_man_switch_days")
+        val INTRUDER_LOG_ENABLED = booleanPreferencesKey("intruder_log_enabled")
+        val TASKER_INTENTS_ENABLED = booleanPreferencesKey("tasker_intents_enabled")
+        val BATTERY_LIMIT_80_ALERT = booleanPreferencesKey("battery_limit_80_alert")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val CHARGING_ANIM_STYLE = stringPreferencesKey("charging_anim_style")
+    }
+
+    val preferencesFlow: Flow<UserPreferences> = context.cleanerDataStore.data.map { prefs ->
+        val themeId = prefs[Keys.THEME_MODE] ?: AppThemeMode.CRYSTAL_LIGHT.id
+        val theme = AppThemeMode.entries.find { it.id == themeId } ?: AppThemeMode.CRYSTAL_LIGHT
+        val hindiFlag = prefs[Keys.HINDI_ENABLED] ?: false
+        val langCode = prefs[Keys.APP_LANGUAGE] ?: if (hindiFlag) com.example.domain.model.AppLanguage.HINDI.code else com.example.domain.model.AppLanguage.ENGLISH.code
+        val language = com.example.domain.model.AppLanguage.entries.find { it.code == langCode }
+            ?: com.example.domain.model.AppLanguage.ENGLISH
+        val animStyleId = prefs[Keys.CHARGING_ANIM_STYLE] ?: com.example.domain.model.ChargingAnimStyle.LIQUID_WAVE.id
+        val animStyle = com.example.domain.model.ChargingAnimStyle.entries.find { it.id == animStyleId }
+            ?: com.example.domain.model.ChargingAnimStyle.LIQUID_WAVE
+        UserPreferences(
+            themeMode = theme,
+            reducedTransparency = prefs[Keys.REDUCED_TRANSPARENCY] ?: false,
+            reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
+            performanceMode = prefs[Keys.PERFORMANCE_MODE] ?: false,
+            highContrast = prefs[Keys.HIGH_CONTRAST] ?: false,
+            hindiEnabled = hindiFlag || language == com.example.domain.model.AppLanguage.HINDI,
+            appLanguage = language,
+            chargingAnimStyle = animStyle,
+            alert85Enabled = prefs[Keys.ALERT_85] ?: true,
+            alert95Enabled = prefs[Keys.ALERT_95] ?: true,
+            weeklySummaryEnabled = prefs[Keys.WEEKLY_SUMMARY] ?: false,
+            biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
+            confirmBeforeClean = prefs[Keys.CONFIRM_BEFORE_CLEAN] ?: true,
+            useSafeTrashVault = prefs[Keys.USE_SAFE_TRASH] ?: true,
+            trashRetentionDays = prefs[Keys.TRASH_RETENTION_DAYS] ?: 15,
+            scheduledMonitorEnabled = prefs[Keys.SCHEDULED_MONITOR] ?: true,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            safOnlyMode = prefs[Keys.SAF_ONLY_MODE] ?: false,
+            flagSecureEnabled = prefs[Keys.FLAG_SECURE] ?: true,
+            clipboardAutoClearSec = prefs[Keys.CLIPBOARD_AUTO_CLEAR_SEC] ?: 20,
+            autoLockTimeoutSec = prefs[Keys.AUTO_LOCK_TIMEOUT_SEC] ?: 60,
+            deadManSwitchDays = prefs[Keys.DEAD_MAN_SWITCH_DAYS] ?: 0,
+            intruderLogEnabled = prefs[Keys.INTRUDER_LOG_ENABLED] ?: true,
+            taskerIntentsEnabled = prefs[Keys.TASKER_INTENTS_ENABLED] ?: false,
+            batteryLimit80AlertEnabled = prefs[Keys.BATTERY_LIMIT_80_ALERT] ?: false
+        )
+    }
+
+    suspend fun getPreferencesOnce(): UserPreferences = preferencesFlow.first()
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.cleanerDataStore.edit { it[Keys.THEME_MODE] = mode.id }
+    }
+
+    suspend fun setReducedTransparency(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.REDUCED_TRANSPARENCY] = enabled }
+    }
+
+    suspend fun setReducedMotion(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.REDUCED_MOTION] = enabled }
+    }
+
+    suspend fun setPerformanceMode(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.PERFORMANCE_MODE] = enabled }
+    }
+
+    suspend fun setHighContrast(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.HIGH_CONTRAST] = enabled }
+    }
+
+    suspend fun setHindiEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit {
+            it[Keys.HINDI_ENABLED] = enabled
+            it[Keys.APP_LANGUAGE] = if (enabled) com.example.domain.model.AppLanguage.HINDI.code
+            else com.example.domain.model.AppLanguage.ENGLISH.code
+        }
+    }
+
+    suspend fun setAppLanguage(language: com.example.domain.model.AppLanguage) {
+        context.cleanerDataStore.edit {
+            it[Keys.APP_LANGUAGE] = language.code
+            it[Keys.HINDI_ENABLED] = language == com.example.domain.model.AppLanguage.HINDI
+        }
+    }
+
+    suspend fun setChargingAnimStyle(style: com.example.domain.model.ChargingAnimStyle) {
+        context.cleanerDataStore.edit { it[Keys.CHARGING_ANIM_STYLE] = style.id }
+    }
+
+    suspend fun setAlert85Enabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.ALERT_85] = enabled }
+    }
+
+    suspend fun setAlert95Enabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.ALERT_95] = enabled }
+    }
+
+    suspend fun setWeeklySummaryEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.WEEKLY_SUMMARY] = enabled }
+    }
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BIOMETRIC_LOCK] = enabled }
+    }
+
+    suspend fun setConfirmBeforeClean(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.CONFIRM_BEFORE_CLEAN] = enabled }
+    }
+
+    suspend fun setUseSafeTrashVault(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.USE_SAFE_TRASH] = enabled }
+    }
+
+    suspend fun setTrashRetentionDays(days: Int) {
+        context.cleanerDataStore.edit { it[Keys.TRASH_RETENTION_DAYS] = days }
+    }
+
+    suspend fun setScheduledMonitorEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.SCHEDULED_MONITOR] = enabled }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun setSafOnlyMode(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.SAF_ONLY_MODE] = enabled }
+    }
+
+    suspend fun setFlagSecureEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.FLAG_SECURE] = enabled }
+    }
+
+    suspend fun setClipboardAutoClearSec(sec: Int) {
+        context.cleanerDataStore.edit { it[Keys.CLIPBOARD_AUTO_CLEAR_SEC] = sec }
+    }
+
+    suspend fun setAutoLockTimeoutSec(sec: Int) {
+        context.cleanerDataStore.edit { it[Keys.AUTO_LOCK_TIMEOUT_SEC] = sec }
+    }
+
+    suspend fun setDeadManSwitchDays(days: Int) {
+        context.cleanerDataStore.edit { it[Keys.DEAD_MAN_SWITCH_DAYS] = days }
+    }
+
+    suspend fun setIntruderLogEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.INTRUDER_LOG_ENABLED] = enabled }
+    }
+
+    suspend fun setTaskerIntentsEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.TASKER_INTENTS_ENABLED] = enabled }
+    }
+
+    suspend fun setBatteryLimit80AlertEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_LIMIT_80_ALERT] = enabled }
+    }
+
+    suspend fun clearAllPreferences() {
+        context.cleanerDataStore.edit { it.clear() }
+    }
+
+    suspend fun restorePreferences(prefs: UserPreferences) {
+        context.cleanerDataStore.edit { store ->
+            store[Keys.THEME_MODE] = prefs.themeMode.id
+            store[Keys.REDUCED_TRANSPARENCY] = prefs.reducedTransparency
+            store[Keys.REDUCED_MOTION] = prefs.reducedMotion
+            store[Keys.PERFORMANCE_MODE] = prefs.performanceMode
+            store[Keys.HIGH_CONTRAST] = prefs.highContrast
+            store[Keys.HINDI_ENABLED] = prefs.hindiEnabled
+            store[Keys.APP_LANGUAGE] = prefs.appLanguage.code
+            store[Keys.CHARGING_ANIM_STYLE] = prefs.chargingAnimStyle.id
+            store[Keys.ALERT_85] = prefs.alert85Enabled
+            store[Keys.ALERT_95] = prefs.alert95Enabled
+            store[Keys.WEEKLY_SUMMARY] = prefs.weeklySummaryEnabled
+            store[Keys.BIOMETRIC_LOCK] = prefs.biometricLockEnabled
+            store[Keys.CONFIRM_BEFORE_CLEAN] = prefs.confirmBeforeClean
+            store[Keys.USE_SAFE_TRASH] = prefs.useSafeTrashVault
+            store[Keys.TRASH_RETENTION_DAYS] = prefs.trashRetentionDays
+            store[Keys.SCHEDULED_MONITOR] = prefs.scheduledMonitorEnabled
+            store[Keys.ONBOARDING_COMPLETED] = prefs.onboardingCompleted
+            store[Keys.SAF_ONLY_MODE] = prefs.safOnlyMode
+            store[Keys.FLAG_SECURE] = prefs.flagSecureEnabled
+            store[Keys.CLIPBOARD_AUTO_CLEAR_SEC] = prefs.clipboardAutoClearSec
+            store[Keys.AUTO_LOCK_TIMEOUT_SEC] = prefs.autoLockTimeoutSec
+            store[Keys.DEAD_MAN_SWITCH_DAYS] = prefs.deadManSwitchDays
+            store[Keys.INTRUDER_LOG_ENABLED] = prefs.intruderLogEnabled
+            store[Keys.TASKER_INTENTS_ENABLED] = prefs.taskerIntentsEnabled
+            store[Keys.BATTERY_LIMIT_80_ALERT] = prefs.batteryLimit80AlertEnabled
+        }
+    }
+}

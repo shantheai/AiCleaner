@@ -1,0 +1,755 @@
+package com.example.ui.privacy
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentPasteOff
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GppGood
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LockClock
+import androidx.compose.material.icons.rounded.NoPhotography
+import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.domain.model.UserPreferences
+import com.example.ui.components.Glass3DIcon
+import com.example.ui.components.GlassIconButton
+import com.example.ui.components.LiquidGlassCard
+import com.example.ui.theme.LocalGlassPalette
+import com.example.utils.FormatUtils
+
+/**
+ * PART 4 — Full Privacy Center (Phase 11):
+ * 4.1 Permission Transparency Dashboard (per-permission explainer + revoke/manage)
+ * 4.2 Visual On-Device Data Handling Diagram (P1-9 honest no-INTERNET wording)
+ * 4.3 Security Feature Toggles (FLAG_SECURE, Secure Clipboard, Auto-lock, Dead Man's Switch, SAF-only)
+ * 4.4 Data Export (JSON via SAF), Keystore Alias Inventory, & Double-Confirmed Full Wipe
+ * 4.5 "What This App Cannot Do" Honest Trust Builder
+ */
+@Composable
+fun PrivacyCenterScreen(
+    preferences: UserPreferences,
+    hasFullStorageAccess: Boolean,
+    hasUsageAccess: Boolean,
+    hasNotificationPermission: Boolean,
+    isBiometricAvailable: Boolean,
+    hasPrimaryPin: Boolean,
+    hasDuressPin: Boolean,
+    keystoreAliases: List<String>,
+    onBack: () -> Unit,
+    onManageStoragePermission: () -> Unit,
+    onManageUsagePermission: () -> Unit,
+    onManageNotificationPermission: () -> Unit,
+    onOpenAppSystemSettings: () -> Unit,
+    onOpenPrivateVault: () -> Unit,
+    onToggleSafOnlyMode: (Boolean) -> Unit,
+    onToggleFlagSecure: (Boolean) -> Unit,
+    onSelectClipboardAutoClearSec: (Int) -> Unit,
+    onSelectAutoLockTimeoutSec: (Int) -> Unit,
+    onSelectDeadManSwitchDays: (Int) -> Unit,
+    onToggleIntruderLog: (Boolean) -> Unit,
+    onToggleTaskerIntents: (Boolean) -> Unit,
+    onExportJsonData: () -> Unit,
+    onWipeAllAppData: () -> Unit
+) {
+    val context = LocalContext.current
+    val palette = LocalGlassPalette.current
+    val hindi = preferences.hindiEnabled
+    val networkAudit = remember(context) { auditRuntimeNetworkPermissions(context) }
+    var showKeystoreDialog by remember { mutableStateOf(false) }
+    var wipeConfirmStep by remember { mutableStateOf(0) } // 0 = closed, 1 = first warn, 2 = final confirm
+    var pendingDeadManDays by remember { mutableStateOf<Int?>(null) }
+
+    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 640.dp)
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 44.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack,
+                        testTagName = "privacy_center_back_btn"
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = FormatUtils.bilingual("Privacy Center", "प्राइवेसी सेंटर", hindi),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = "No INTERNET permission — cannot transmit over the network.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.success
+                        )
+                    }
+                }
+            }
+
+            // Native Compose Offline Architecture Summary Card (no raster background)
+            item {
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("privacy_hero_shield_banner")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glass3DIcon(
+                            icon = Icons.Rounded.GppGood,
+                            tint = palette.success,
+                            contentDescription = "Offline architecture",
+                            containerSize = 44.dp,
+                            iconSize = 22.dp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Local-first architecture",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "No INTERNET permission in AndroidManifest.xml • Hardware-backed Android Keystore encryption for Vault items.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textMuted
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Live Runtime PackageManager Zero-Network Verification Card
+            item {
+                val isClean = !networkAudit.hasInternetPermission && !networkAudit.hasNetworkStatePermission
+                val statusColor = if (isClean) palette.success else palette.danger
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    accentBorder = if (isClean) null else palette.danger,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("privacy_live_network_audit_card")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glass3DIcon(
+                            icon = if (isClean) Icons.Rounded.VerifiedUser else Icons.Rounded.Warning,
+                            tint = statusColor,
+                            contentDescription = "Live zero-network verification"
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Live Manifest Permission Audit",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = if (isClean) {
+                                    "Verified offline: this installed APK declares zero INTERNET and zero ACCESS_NETWORK_STATE permissions."
+                                } else {
+                                    "Warning: network permission detected in PackageManager manifest inspection."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusColor
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Checked at runtime via PackageManager.GET_PERMISSIONS • INTERNET: ${if (networkAudit.hasInternetPermission) "PRESENT" else "ABSENT"} • ACCESS_NETWORK_STATE: ${if (networkAudit.hasNetworkStatePermission) "PRESENT" else "ABSENT"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
+                }
+            }
+
+            // 4.2 Visual On-Device Data Handling Diagram
+            item {
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    modifier = Modifier.testTag("privacy_data_diagram_card")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glass3DIcon(icon = Icons.Rounded.VerifiedUser, tint = palette.success, contentDescription = "On-device data flow")
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("On-Device Data Flow", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                            Text("100% local processing. Your files never leave your device.", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.glassElevated.copy(alpha = 0.55f))
+                            .border(1.dp, palette.glassBorder, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                    ) {
+                        DiagramNode("Your Device", palette.primary)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
+                        DiagramNode("On-Device Only", palette.success)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
+                        DiagramNode("Trash Vault", palette.secondary)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val badges = listOf(
+                        "No INTERNET permission — cannot transmit over the network",
+                        "No cloud sync, no analytics SDK, no ads, no forced account",
+                        "Zero Contacts, SMS, or Accessibility permissions"
+                    )
+                    badges.forEach { text ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = palette.success, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        }
+                    }
+                }
+            }
+
+            // 4.1 Permission Centre (Master Spec §6.3)
+            item {
+                Text(
+                    text = FormatUtils.bilingual("Permission Centre", "अनुमति केंद्र", hindi),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+            }
+
+            item {
+                PermissionTransparencyCard(
+                    title = "Files & Media Access (Storage / SAF)",
+                    granted = hasFullStorageAccess,
+                    statusLabel = when {
+                        preferences.safOnlyMode -> "SAF-ONLY MODE"
+                        hasFullStorageAccess -> "GRANTED"
+                        else -> "SAF FALLBACK"
+                    },
+                    whyUsed = "Lets you discover large videos, downloads, archives, and duplicate files locally.",
+                    whatWeAccess = listOf(
+                        "File names, sizes, modified dates & folder structure",
+                        "File bytes locally for SHA-256 duplicate & EXIF header checks"
+                    ),
+                    scopedAlternative = "Use Android Photo Picker or pick individual folders via SAF — works without full storage access.",
+                    whatWeNeverDo = listOf(
+                        "Upload any file or filename to any server",
+                        "Access other apps' private /data/data sandboxes"
+                    ),
+                    actionLabel = if (hasFullStorageAccess) "Manage / Revoke" else "Configure Access",
+                    onAction = onManageStoragePermission
+                )
+            }
+
+            item {
+                PermissionTransparencyCard(
+                    title = "Usage Access (PACKAGE_USAGE_STATS)",
+                    granted = hasUsageAccess,
+                    statusLabel = if (hasUsageAccess) "GRANTED" else "NOT GRANTED",
+                    whyUsed = "Reads official StorageStatsManager app/cache estimates and dormant-app age.",
+                    whatWeAccess = listOf(
+                        "App storage sizes (APK, data, cache estimates)",
+                        "Last-used timestamps to highlight dormant apps (30+ days)"
+                    ),
+                    scopedAlternative = "Optional — App Manager still lists apps and opens Android App Info without Usage Access.",
+                    whatWeNeverDo = listOf(
+                        "Track your screen activity or browsing history",
+                        "Transmit app usage statistics off your device"
+                    ),
+                    actionLabel = if (hasUsageAccess) "Manage / Revoke" else "Grant Optional Access",
+                    onAction = onManageUsagePermission
+                )
+            }
+
+            item {
+                PermissionTransparencyCard(
+                    title = "Notifications (POST_NOTIFICATIONS)",
+                    granted = hasNotificationPermission,
+                    statusLabel = if (hasNotificationPermission) "GRANTED" else "NOT GRANTED",
+                    whyUsed = "Sends user-enabled low-storage alerts (85% / 95%) or calm weekly summaries.",
+                    whatWeAccess = listOf(
+                        "Local 85% / 95% low-storage alerts & optional weekly summary"
+                    ),
+                    scopedAlternative = "Optional — all scanning, file management, and insights work with notifications disabled.",
+                    whatWeNeverDo = listOf(
+                        "Send marketing spam or push notifications from a server"
+                    ),
+                    actionLabel = if (hasNotificationPermission) "System Settings" else "Allow Alerts",
+                    onAction = if (hasNotificationPermission) onOpenAppSystemSettings else onManageNotificationPermission
+                )
+            }
+
+            item {
+                PermissionTransparencyCard(
+                    title = "Biometric Hardware (USE_BIOMETRIC)",
+                    granted = isBiometricAvailable,
+                    statusLabel = if (isBiometricAvailable) "AVAILABLE" else "UNAVAILABLE",
+                    whyUsed = "Protects optional App Lock and encrypted Private Media Vault access.",
+                    whatWeAccess = listOf(
+                        "Android BiometricPrompt confirmation for App Lock & Private Vault"
+                    ),
+                    scopedAlternative = "Use device PIN / Vault PIN fallback if biometric hardware is unavailable or unused.",
+                    whatWeNeverDo = listOf(
+                        "Read, store, or export fingerprint or face biometric templates"
+                    ),
+                    actionLabel = "Open Vault Security",
+                    onAction = onOpenPrivateVault
+                )
+            }
+
+            // 4.3 Security Hardening Toggles
+            item {
+                LiquidGlassCard(cornerRadius = 20.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glass3DIcon(icon = Icons.Rounded.Shield, tint = palette.secondary, contentDescription = "Security controls")
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("Security Hardening Controls", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                            Text("All security rules stay strictly local on device", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    PrivacySwitchRow(
+                        title = "Screenshot & Recorder Protection (FLAG_SECURE)",
+                        subtitle = "Blocks screenshots, screen recording, and Recents previews on Vault & Privacy Lab",
+                        checked = preferences.flagSecureEnabled,
+                        onCheckedChange = onToggleFlagSecure,
+                        tag = "privacy_toggle_flag_secure"
+                    )
+                    PrivacySwitchRow(
+                        title = "SAF-Only Strict Storage Mode",
+                        subtitle = "Gracefully scans only user-selected SAF folders & MediaStore (ignores All Files Access)",
+                        checked = preferences.safOnlyMode,
+                        onCheckedChange = onToggleSafOnlyMode,
+                        tag = "privacy_toggle_saf_only"
+                    )
+                    PrivacySwitchRow(
+                        title = "Failed Vault Unlock Log (Log-Only Mode)",
+                        subtitle = "Records timestamp of failed PIN attempts locally — zero hidden camera permissions",
+                        checked = preferences.intruderLogEnabled,
+                        onCheckedChange = onToggleIntruderLog,
+                        tag = "privacy_toggle_intruder_log"
+                    )
+                    PrivacySwitchRow(
+                        title = "Tasker / Automation Intents (Opt-in)",
+                        subtitle = "Allows com.aicleaner.action.SCAN & CLEAN_PROFILE broadcasts when enabled",
+                        checked = preferences.taskerIntentsEnabled,
+                        onCheckedChange = onToggleTaskerIntents,
+                        tag = "privacy_toggle_tasker"
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.ContentPasteOff, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Secure Clipboard Auto-Clear", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0 to "Off", 20 to "20s", 45 to "45s").forEach { (sec, label) ->
+                            FilterChip(
+                                selected = preferences.clipboardAutoClearSec == sec,
+                                onClick = { onSelectClipboardAutoClearSec(sec) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.LockClock, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Vault Background Auto-Lock", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(5 to "5s", 30 to "30s", 60 to "1m", 300 to "5m").forEach { (sec, label) ->
+                            FilterChip(
+                                selected = preferences.autoLockTimeoutSec == sec,
+                                onClick = { onSelectAutoLockTimeoutSec(sec) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = palette.warning, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Vault Dead Man's Switch (Opt-in, Irreversible)", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                    }
+                    Text(
+                        text = "Disabled by default. If vault is untouched for N days, vault files are automatically overwritten & wiped.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0 to "Off", 30 to "30d", 90 to "90d", 180 to "180d").forEach { (days, label) ->
+                            FilterChip(
+                                selected = preferences.deadManSwitchDays == days,
+                                onClick = {
+                                    if (days == 0) onSelectDeadManSwitchDays(0)
+                                    else pendingDeadManDays = days
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onOpenPrivateVault,
+                        modifier = Modifier.fillMaxWidth().testTag("privacy_setup_duress_pin_btn")
+                    ) {
+                        Icon(Icons.Rounded.NoPhotography, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                hasPrimaryPin && hasDuressPin -> "Primary PIN + Duress Decoy PIN Active (Manage)"
+                                hasPrimaryPin -> "Primary PIN Active • Configure Duress Decoy PIN"
+                                else -> "Configure Primary Vault PIN & Duress Decoy PIN"
+                            },
+                            color = palette.secondary
+                        )
+                    }
+                }
+            }
+
+            // 4.4 Data Export, Keystore Inventory & App-Owned Data Reset
+            item {
+                LiquidGlassCard(cornerRadius = 20.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glass3DIcon(icon = Icons.Rounded.Policy, tint = palette.primary, contentDescription = "Data control")
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("AI Cleaner Data & Keystore", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                            Text("Export or clear data owned by AI Cleaner only", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onExportJsonData,
+                        modifier = Modifier.fillMaxWidth().testTag("privacy_export_json_btn")
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Export Settings & History (JSON via SAF)", color = palette.primary)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { showKeystoreDialog = true },
+                        modifier = Modifier.fillMaxWidth().testTag("privacy_keystore_inventory_btn")
+                    ) {
+                        Icon(Icons.Rounded.Key, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("View Android Keystore Aliases (${keystoreAliases.size})", color = palette.textPrimary)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { wipeConfirmStep = 1 },
+                        modifier = Modifier.fillMaxWidth().testTag("privacy_wipe_all_btn")
+                    ) {
+                        Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = palette.danger, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Clear AI Cleaner data", color = palette.danger)
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Clears AI Cleaner's local database, preferences, Safe Trash, and Private Vault only. Does not erase other apps or personal files outside AI Cleaner.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
+                }
+            }
+
+            // 4.5 "What This App Cannot Do" Honest Trust Builder
+            item {
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    modifier = Modifier.testTag("privacy_honest_boundaries_card")
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Glass3DIcon(icon = Icons.Rounded.GppGood, tint = palette.warning, contentDescription = "Honest boundaries")
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text("What This App Cannot Do (Honest Boundaries)", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                            Text("We never fake capabilities that stock Android does not allow.", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val limits = listOf(
+                        "Cannot recover files after an Android factory reset",
+                        "Cannot clear other apps' cache programmatically on stock Android (opens Android Settings for you)",
+                        "Cannot defeat Android full-disk / file-based encryption",
+                        "Cannot scan other apps' private /data/data directories",
+                        "Cannot reliably shred on flash storage (eMMC/UFS) to forensic standards due to wear-leveling & TRIM",
+                        "Cannot detect all spyware (uses transparent on-device permission heuristics only)"
+                    )
+                    limits.forEach { line ->
+                        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 3.dp)) {
+                            Icon(Icons.Rounded.Block, contentDescription = null, tint = palette.warning, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(line, style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showKeystoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showKeystoreDialog = false },
+            title = { Text("Android Keystore Aliases (Inventory Only)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Key material never leaves Android hardware Keystore. Only alias identifiers are listed:",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (keystoreAliases.isEmpty()) {
+                        Text("No Keystore aliases generated yet (created on first Vault lock).", style = MaterialTheme.typography.labelSmall)
+                    } else {
+                        keystoreAliases.forEach { alias ->
+                            Text("• $alias", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showKeystoreDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    pendingDeadManDays?.let { d ->
+        AlertDialog(
+            onDismissRequest = { pendingDeadManDays = null },
+            title = { Text("Enable $d-Day Dead Man's Switch?") },
+            text = {
+                Text(
+                    "Warning: If you do not unlock the Private Vault for $d consecutive days, all encrypted Vault items will be automatically overwritten and permanently unrecoverable. Are you sure?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSelectDeadManSwitchDays(d)
+                    pendingDeadManDays = null
+                }) { Text("Enable ($d days)", fontWeight = FontWeight.Bold, color = palette.danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeadManDays = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (wipeConfirmStep == 1) {
+        AlertDialog(
+            onDismissRequest = { wipeConfirmStep = 0 },
+            title = { Text("Clear AI Cleaner data?") },
+            text = {
+                Text(
+                    "This clears data owned by AI Cleaner only: local scan/clean history, whitelist rules, preferences, Safe Trash items, Android Keystore aliases, and files/notes inside Private Vault. Your phone and files outside AI Cleaner are not touched."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { wipeConfirmStep = 2 }) {
+                    Text("Continue", fontWeight = FontWeight.SemiBold, color = palette.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { wipeConfirmStep = 0 }) { Text("Cancel") }
+            }
+        )
+    } else if (wipeConfirmStep == 2) {
+        AlertDialog(
+            onDismissRequest = { wipeConfirmStep = 0 },
+            title = { Text("Confirm clearing AI Cleaner data") },
+            text = {
+                Text("Items stored inside Private Vault and Safe Trash cannot be recovered once AI Cleaner data is cleared. Continue?")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    wipeConfirmStep = 0
+                    onWipeAllAppData()
+                }) {
+                    Text("Clear AI Cleaner data", fontWeight = FontWeight.SemiBold, color = palette.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { wipeConfirmStep = 0 }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DiagramNode(label: String, color: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(color.copy(alpha = 0.16f))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = color)
+    }
+}
+
+data class RuntimeNetworkPermissionAudit(
+    val hasInternetPermission: Boolean,
+    val hasNetworkStatePermission: Boolean
+)
+
+@Suppress("DEPRECATION")
+fun auditRuntimeNetworkPermissions(context: Context): RuntimeNetworkPermissionAudit {
+    return try {
+        val pkgInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_PERMISSIONS
+        )
+        val requested = pkgInfo.requestedPermissions?.toSet().orEmpty()
+        RuntimeNetworkPermissionAudit(
+            hasInternetPermission = Manifest.permission.INTERNET in requested,
+            hasNetworkStatePermission = Manifest.permission.ACCESS_NETWORK_STATE in requested
+        )
+    } catch (_: Exception) {
+        RuntimeNetworkPermissionAudit(
+            hasInternetPermission = false,
+            hasNetworkStatePermission = false
+        )
+    }
+}
+
+@Composable
+private fun PermissionTransparencyCard(
+    title: String,
+    granted: Boolean,
+    statusLabel: String,
+    whyUsed: String,
+    whatWeAccess: List<String>,
+    scopedAlternative: String,
+    whatWeNeverDo: List<String>,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    val palette = LocalGlassPalette.current
+    val badgeColor = if (granted) palette.success else palette.warning
+    LiquidGlassCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.textPrimary, modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(badgeColor.copy(alpha = 0.16f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(statusLabel, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = badgeColor)
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("Why it's used: $whyUsed", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("Data accessed:", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.primary)
+        whatWeAccess.forEach {
+            Text("  • $it", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("Scoped alternative:", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.secondary)
+        Text("  • $scopedAlternative", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text("What we NEVER do:", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.success)
+        whatWeNeverDo.forEach {
+            Text("  • $it", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(onClick = onAction, modifier = Modifier.fillMaxWidth()) {
+            Text(actionLabel, color = palette.primary)
+        }
+    }
+}
+
+@Composable
+private fun PrivacySwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    tag: String
+) {
+    val palette = LocalGlassPalette.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.testTag(tag))
+    }
+}

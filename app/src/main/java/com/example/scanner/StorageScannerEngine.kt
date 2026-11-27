@@ -1,0 +1,567 @@
+package com.example.scanner
+
+import android.content.Context
+import android.net.Uri
+import android.os.SystemClock
+import com.example.data.database.GrantedFolderEntity
+import com.example.data.database.WhitelistEntity
+import com.example.data.storage.DeviceStorageProvider
+import com.example.data.storage.RawFileMetadata
+import com.example.domain.model.ApkInstallStatus
+import com.example.domain.model.FileCategory
+import com.example.domain.model.FolderSizeInfo
+import com.example.domain.model.RiskLevel
+import com.example.domain.model.ScanMode
+import com.example.domain.model.ScanProgressState
+import com.example.domain.model.ScanResultSummary
+import com.example.domain.model.ScanStage
+import com.example.domain.model.ScannedFile
+import com.example.domain.model.ScannerConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+
+class StorageScannerEngine(
+    private val context: Context,
+    private val storageProvider: DeviceStorageProvider,
+    private val tfliteClassifier: TFLitePhotoClassifier = TFLitePhotoClassifier(context)
+) {
+    private val duplicateDetector = DuplicateDetector(context)
+    private val mediaAnalyzer = MediaQualityAnalyzer(context)
+    private val videoAnalyzer = VideoSimilarityAnalyzer(context)
+    private val apkAnalyzer = ApkAnalyzer(context)
+    private val residualHunter = ResidualLeftoverHunter(context)
+
+    suspend fun runSmartScan(
+        grantedFolders: List<GrantedFolderEntity>,
+        pickedMediaUris: List<Uri>,
+        whitelistRules: List<WhitelistEntity> = emptyList(),
+        safOnlyMode: Boolean = false,
+        config: ScannerConfig = ScannerConfig.forMode(ScanMode.NORMAL),
+        onProgress: (ScanProgressState) -> Unit
+    ): ScanResultSummary = withContext(Dispatchers.IO) {
+        val scanStartedRealtimeMs = SystemClock.elapsedRealtime()
+        val rawFiles = mutableListOf<RawFileMetadata>()
+        val classifiedFiles = mutableListOf<ScannedFile>()
+        val categoriesSeen = HashSet<FileCategory>()
+        var runningRecoverable = 0L
+        var misnamedFilesCount = 0
+
+        // PART 7.2: Adaptive throttle (60ms high-end / 250ms low-RAM devices)
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val throttleMs = if (activityManager?.isLowRamDevice == true) 250L else 60L
+        var lastEmitMs = 0L
+        fun emitThrottled(state: ScanProgressState, force: Boolean = false) {
+            val nowMs = SystemClock.elapsedRealtime()
+            if (force || nowMs - lastEmitMs >= throttleMs) {
+                lastEmitMs = nowMs
+                onProgress(state)
+            }
+        }
+
+        try {
+            val seenPaths = HashSet<String>()
+            fun addUniqueRaw(raw: RawFileMetadata) {
+                val key = raw.absolutePath ?: raw.uriString
+                if (seenPaths.add(key)) {
+                    rawFiles.add(raw)
+                }
+            }
+
+            emitThrottled(
+                ScanProgressState(
+                    isScanning = true,
+                    stage = ScanStage.DISCOVERING,
+                    currentFileLabel = if (safOnlyMode) {
+                        "SAF-Only Privacy Mode: checking app cache & user-granted folders..."
+                    } else {
+                        "Checking app cache & device storage..."
+                    }
+                ),
+                force = true
+            )
+
+            storageProvider.enumerateAppCacheFiles { raw ->
+                addUniqueRaw(raw)
+                emitThrottled(
+                    ScanProgressState(
+                        isScanning = true,
+                        stage = ScanStage.DISCOVERING,
+                        filesChecked = rawFiles.size,
+                        currentFileLabel = raw.name
+                    )
+                )
+            }
+
+            val hasFullStorage = !safOnlyMode && com.example.utils.PermissionHelper.hasFullStorageAccess(context)
+            if (hasFullStorage) {
+                storageProvider.enumerateExternalStorage(
+                    maxDepth = config.maxDepth,
+                    includeHiddenFiles = config.includeHiddenFiles
+                ) { raw ->
+                    addUniqueRaw(raw)
+                    emitThrottled(
+                        ScanProgressState(
+                            isScanning = true,
+                            stage = ScanStage.DISCOVERING,
+                            filesChecked = rawFiles.size,
+                            currentFileLabel = "${config.mode.badgeLabel}: ${raw.folderLabel}/${raw.name}"
+                        )
+                    )
+                }
+            }
+
+            for (folder in grantedFolders) {
+                currentCoroutineContext().ensureActive()
+                val treeUri = Uri.parse(folder.uriString)
+                storageProvider.enumerateSafTree(
+                    treeUri = treeUri,
+                    folderLabel = folder.displayName,
+                    maxDepth = config.maxDepth,
+                    includeHiddenFiles = config.includeHiddenFiles
+                ) { raw ->
+                    addUniqueRaw(raw)
+                    emitThrottled(
+                        ScanProgressState(
+                            isScanning = true,
+                            stage = ScanStage.DISCOVERING,
+                            filesChecked = rawFiles.size,
+                            currentFileLabel = raw.name
+                        )
+                    )
+                }
+            }
+
+            for (mediaUri in pickedMediaUris) {
+                currentCoroutineContext().ensureActive()
+                storageProvider.readPhotoPickerUriMetadata(mediaUri)?.let { raw ->
+                    addUniqueRaw(raw)
+                }
+            }
+
+            // Stage 2 & 3: Classification, .thumbnails/0-byte bloat, APK intelligence, Messenger & Whitelist
+            emitThrottled(
+                ScanProgressState(
+                    isScanning = true,
+                    stage = ScanStage.CLASSIFYING,
+                    filesChecked = rawFiles.size,
+                    currentFileLabel = "Applying AI classification, APK & Whitelist rules"
+                ),
+                force = true
+            )
+
+            val now = System.currentTimeMillis()
+            for ((index, raw) in rawFiles.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                var classified = FileClassifier.classify(raw, now)
+
+                val lowerPath = (classified.absolutePath ?: "${classified.folderLabel}/${classified.name}")
+                    .lowercase(Locale.US)
+                val lowerName = classified.name.lowercase(Locale.US)
+
+                // Detect hidden .thumbnails / .thumbdata gallery cache bloat
+                val isThumbBloat = lowerPath.contains("/.thumbnails/") ||
+                    lowerPath.contains("/thumbnails/") ||
+                    lowerName.startsWith(".thumbdata") ||
+                    lowerName.startsWith("thumbdata")
+
+                // Detect 0-byte orphaned stub files (ignore .nomedia markers)
+                val isZeroStub = classified.sizeBytes == 0L && lowerName != ".nomedia"
+
+                if (isThumbBloat) {
+                    classified = classified.copy(
+                        isThumbnailBloat = true,
+                        category = FileCategory.JUNK,
+                        riskLevel = RiskLevel.SAFE_TO_CLEAN,
+                        reason = "Hidden gallery thumbnail cache bloat — Android regenerates automatically",
+                        confidencePercent = 97
+                    )
+                } else if (isZeroStub) {
+                    classified = classified.copy(
+                        isZeroByteStub = true,
+                        category = FileCategory.JUNK,
+                        riskLevel = RiskLevel.SAFE_TO_CLEAN,
+                        reason = "0-byte empty stub file — left behind by an interrupted download or app",
+                        confidencePercent = 95
+                    )
+                }
+
+                // Enrich APK files with version comparison against installed apps
+                if (classified.extension.equals("apk", ignoreCase = true) && classified.absolutePath != null) {
+                    val apkInfo = apkAnalyzer.analyzeApk(classified.absolutePath)
+                    if (apkInfo != null) {
+                        val refinedRisk = when (apkInfo.installStatus) {
+                            ApkInstallStatus.ALREADY_INSTALLED, ApkInstallStatus.OLDER_VERSION -> RiskLevel.SAFE_TO_CLEAN
+                            else -> RiskLevel.REVIEW_FIRST
+                        }
+                        classified = classified.copy(
+                            apkPackageName = apkInfo.packageName,
+                            apkVersionName = apkInfo.versionName,
+                            apkInstallStatus = apkInfo.installStatus,
+                            riskLevel = refinedRisk,
+                            reason = apkInfo.statusExplanation,
+                            confidencePercent = 96
+                        )
+                    }
+                }
+
+                // Enrich WhatsApp / WhatsApp Business / Telegram media
+                val messengerMatch = MessengerDetector.detect(
+                    absolutePath = classified.absolutePath,
+                    folderLabel = classified.folderLabel,
+                    fileName = classified.name,
+                    category = classified.category
+                )
+                if (messengerMatch != null) {
+                    classified = classified.copy(
+                        messengerApp = messengerMatch.app,
+                        messengerKind = messengerMatch.kind
+                    )
+                }
+
+                // Deep Scan Magic Bytes forensic check: detect misnamed files (e.g., ZIP renamed to .jpg)
+                if (config.checkMagicBytes && classified.absolutePath != null && classified.sizeBytes >= 8L) {
+                    val diskFile = File(classified.absolutePath)
+                    val (isMisnamed, detectedType) = MagicBytesDetector.isMisnamedFile(diskFile, classified.extension)
+                    if (isMisnamed && detectedType != null) {
+                        misnamedFilesCount++
+                        classified = classified.copy(
+                            isCorruptedMedia = true,
+                            riskLevel = RiskLevel.SAFE_TO_CLEAN,
+                            reason = "Corrupted/Misnamed File (detected $detectedType header with .${classified.extension})",
+                            confidencePercent = 96
+                        )
+                    }
+                }
+
+                // Enforce user Protected Whitelist rules (highest priority)
+                if (matchesWhitelist(classified, whitelistRules)) {
+                    classified = classified.copy(
+                        riskLevel = RiskLevel.PROTECTED,
+                        reason = "Protected by your Whitelist rule — never auto-cleaned",
+                        confidencePercent = 100
+                    )
+                }
+
+                classifiedFiles.add(classified)
+                categoriesSeen.add(classified.category)
+                if (classified.riskLevel != RiskLevel.PROTECTED) {
+                    runningRecoverable += classified.sizeBytes
+                }
+
+                emitThrottled(
+                    ScanProgressState(
+                        isScanning = true,
+                        stage = ScanStage.CLASSIFYING,
+                        filesChecked = index + 1,
+                        categoriesFound = categoriesSeen.size,
+                        recoverableBytesSoFar = runningRecoverable,
+                        currentFileLabel = classified.name
+                    )
+                )
+            }
+
+            // Stage 4: Exact SHA-256 duplicate hashing
+            emitThrottled(
+                ScanProgressState(
+                    isScanning = true,
+                    stage = ScanStage.HASHING_DUPLICATES,
+                    filesChecked = classifiedFiles.size,
+                    categoriesFound = categoriesSeen.size,
+                    recoverableBytesSoFar = runningRecoverable,
+                    currentFileLabel = "Computing SHA-256 hashes for matching sizes"
+                ),
+                force = true
+            )
+
+            val (duplicateGroups, hashMap) = duplicateDetector.findExactDuplicates(
+                files = classifiedFiles,
+                minSizeForHashing = config.minSizeForHashing
+            ) { dupChecked, groupsFound, potentialBytes ->
+                emitThrottled(
+                    ScanProgressState(
+                        isScanning = true,
+                        stage = ScanStage.HASHING_DUPLICATES,
+                        filesChecked = classifiedFiles.size,
+                        categoriesFound = categoriesSeen.size,
+                        duplicateGroupsDetected = groupsFound,
+                        duplicateFilesScanned = dupChecked,
+                        duplicatePotentialBytes = potentialBytes,
+                        recoverableBytesSoFar = runningRecoverable,
+                        currentFileLabel = "Verifying exact duplicates ($groupsFound groups)"
+                    )
+                )
+            }
+
+            // Stage 5: Visual similarity, video duplicates, sensitive docs, residual leftovers & empty folders
+            emitThrottled(
+                ScanProgressState(
+                    isScanning = true,
+                    stage = ScanStage.ANALYSING,
+                    filesChecked = classifiedFiles.size,
+                    categoriesFound = categoriesSeen.size,
+                    duplicateGroupsDetected = duplicateGroups.size,
+                    duplicatePotentialBytes = duplicateGroups.sumOf { it.potentialSavingsBytes },
+                    recoverableBytesSoFar = runningRecoverable,
+                    currentFileLabel = if (config.parseExif) {
+                        "Deep EXIF, burst quality, video clips, sensitive docs & leftovers"
+                    } else {
+                        "Analyzing bursts, video clips, sensitive docs & leftovers"
+                    }
+                ),
+                force = true
+            )
+
+            val enrichedWithHash = classifiedFiles.map { file ->
+                val hash = hashMap[file.id]
+                if (hash != null) file.copy(sha256 = hash) else file
+            }
+
+            val imageCap = if (config.mode == ScanMode.DEEP) 400 else 180
+            val mediaQuality = mediaAnalyzer.analyzeImages(
+                files = enrichedWithHash,
+                maxImagesToAnalyze = imageCap
+            )
+            val videoSimilarGroups = videoAnalyzer.findSimilarVideos(enrichedWithHash)
+            val sensitiveDocCandidates = DocumentIntelligenceAnalyzer.analyze(enrichedWithHash)
+            val emptyFolders = if (hasFullStorage) EmptyFolderSweeper.findEmptyFolders() else emptyList()
+            val residualFolders = if (hasFullStorage) residualHunter.findResidualFolders() else emptyList()
+
+            val extraDuplicateIds = duplicateGroups
+                .flatMap { group ->
+                    val keepId = group.reliableOriginalId ?: group.files.firstOrNull()?.id
+                    group.files.filter { it.id != keepId }.map { it.id }
+                }
+                .toSet()
+
+            val finalFiles = enrichedWithHash.map { file ->
+                val isWhitelisted = matchesWhitelist(file, whitelistRules)
+                val blurScore = mediaQuality.blurryFileIds[file.id]
+                val isDarkOrOver = file.id in mediaQuality.darkOrOverexposedIds
+                val isCorrupted = file.id in mediaQuality.corruptedFileIds
+                val isExtraDup = file.id in extraDuplicateIds
+
+                var updated = file
+                if (isCorrupted) {
+                    updated = updated.copy(
+                        isCorruptedMedia = true,
+                        riskLevel = if (isWhitelisted) RiskLevel.PROTECTED else RiskLevel.REVIEW_FIRST,
+                        reason = if (isWhitelisted) updated.reason else "Corrupted / unreadable image file — review before removing"
+                    )
+                }
+                if (isDarkOrOver) {
+                    updated = updated.copy(
+                        isDarkOrOverexposed = true,
+                        riskLevel = if (isWhitelisted) RiskLevel.PROTECTED else if (updated.riskLevel == RiskLevel.PROTECTED) RiskLevel.REVIEW_FIRST else updated.riskLevel,
+                        reason = if (isWhitelisted) updated.reason else "Very dark or overexposed pocket shot — review manually"
+                    )
+                }
+                if (blurScore != null) {
+                    updated = updated.copy(
+                        isBlurryCandidate = true,
+                        sharpnessScore = blurScore,
+                        riskLevel = if (isWhitelisted) RiskLevel.PROTECTED else if (updated.riskLevel == RiskLevel.PROTECTED) RiskLevel.REVIEW_FIRST else updated.riskLevel,
+                        reason = if (isWhitelisted) updated.reason else "Possible blurry photo (sharpness ${"%.0f".format(blurScore)}) — review manually"
+                    )
+                }
+                if (isExtraDup && !isWhitelisted && updated.riskLevel == RiskLevel.PROTECTED) {
+                    updated = updated.copy(
+                        riskLevel = RiskLevel.REVIEW_FIRST,
+                        reason = "Exact SHA-256 duplicate copy detected — review before removing",
+                        confidencePercent = 99
+                    )
+                }
+                updated
+            }
+
+            // Stage 5b: On-Device TensorFlow Lite MobileNet V1 photo tagging (memory-safe cap)
+            val tfliteLimit = if (config.mode == ScanMode.DEEP) 60 else 28
+            val aiCandidates = finalFiles
+                .filter { it.category == FileCategory.IMAGES && !it.isCorruptedMedia && !it.isZeroByteStub }
+                .sortedByDescending {
+                    (if (it.isBlurryCandidate) 4 else 0) +
+                        (if (it.isScreenshot) 3 else 0) +
+                        (if (it.isDarkOrOverexposed) 2 else 0) +
+                        (if (it.sizeBytes > 1_000_000L) 1 else 0)
+                }
+                .take(tfliteLimit)
+
+            val aiTagMap = HashMap<String, PhotoAiClassification>(aiCandidates.size)
+            if (aiCandidates.isNotEmpty()) {
+                emitThrottled(
+                    ScanProgressState(
+                        isScanning = true,
+                        stage = ScanStage.ANALYSING,
+                        filesChecked = finalFiles.size,
+                        categoriesFound = categoriesSeen.size,
+                        duplicateGroupsDetected = duplicateGroups.size,
+                        duplicatePotentialBytes = duplicateGroups.sumOf { it.potentialSavingsBytes },
+                        recoverableBytesSoFar = runningRecoverable,
+                        currentFileLabel = "On-device TFLite AI tagging ${aiCandidates.size} photo(s)..."
+                    ),
+                    force = true
+                )
+                for (photo in aiCandidates) {
+                    currentCoroutineContext().ensureActive()
+                    val prediction = tfliteClassifier.classifyScannedFile(photo)
+                    if (prediction != null) {
+                        aiTagMap[photo.id] = prediction
+                    }
+                }
+            }
+
+            val aiTaggedFinalFiles = if (aiTagMap.isEmpty()) {
+                finalFiles
+            } else {
+                finalFiles.map { file ->
+                    val ai = aiTagMap[file.id]
+                    if (ai != null) {
+                        file.copy(
+                            aiLabel = ai.rawLabel,
+                            aiCategory = ai.smartCategory,
+                            aiConfidencePercent = ai.confidencePercent
+                        )
+                    } else {
+                        file
+                    }
+                }
+            }
+
+            // Stage 6: Folder-by-folder Treemap breakdown & final totals
+            emitThrottled(
+                ScanProgressState(
+                    isScanning = true,
+                    stage = ScanStage.CALCULATING,
+                    filesChecked = aiTaggedFinalFiles.size,
+                    categoriesFound = categoriesSeen.size,
+                    duplicateGroupsDetected = duplicateGroups.size,
+                    duplicatePotentialBytes = duplicateGroups.sumOf { it.potentialSavingsBytes },
+                    recoverableBytesSoFar = aiTaggedFinalFiles.filter { it.riskLevel != RiskLevel.PROTECTED }.sumOf { it.sizeBytes },
+                    currentFileLabel = "Building interactive Treemap storage map"
+                ),
+                force = true
+            )
+
+            val folderSummaries = aiTaggedFinalFiles
+                .groupBy { it.folderLabel.ifBlank { "Root" } }
+                .map { (folder, groupFiles) ->
+                    FolderSizeInfo(
+                        folderPath = folder,
+                        fileCount = groupFiles.size,
+                        totalBytes = groupFiles.sumOf { it.sizeBytes },
+                        recoverableBytes = groupFiles.filter { it.riskLevel != RiskLevel.PROTECTED }.sumOf { it.sizeBytes }
+                    )
+                }
+                .sortedByDescending { it.totalBytes }
+
+            val safeBytes = aiTaggedFinalFiles.filter { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }.sumOf { it.sizeBytes }
+            val reviewBytes = aiTaggedFinalFiles.filter { it.riskLevel == RiskLevel.REVIEW_FIRST }.sumOf { it.sizeBytes }
+            val protectedBytes = aiTaggedFinalFiles.filter { it.riskLevel == RiskLevel.PROTECTED }.sumOf { it.sizeBytes }
+
+            emitThrottled(
+                ScanProgressState(
+                    isScanning = false,
+                    stage = ScanStage.READY,
+                    filesChecked = aiTaggedFinalFiles.size,
+                    categoriesFound = categoriesSeen.size,
+                    duplicateGroupsDetected = duplicateGroups.size,
+                    duplicatePotentialBytes = duplicateGroups.sumOf { it.potentialSavingsBytes },
+                    recoverableBytesSoFar = safeBytes + reviewBytes,
+                    currentFileLabel = "Complete"
+                ),
+                force = true
+            )
+
+            val elapsedDurationMs = (SystemClock.elapsedRealtime() - scanStartedRealtimeMs).coerceAtLeast(1L)
+            val coverageSummary = when {
+                hasFullStorage -> "Full shared storage + ${grantedFolders.size} SAF folder(s) + app cache"
+                safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only privacy mode (${grantedFolders.size} user-granted folder(s) + app cache)"
+                grantedFolders.isNotEmpty() -> "Scoped mode: ${grantedFolders.size} SAF folder(s), ${pickedMediaUris.size} picked item(s) & app cache"
+                pickedMediaUris.isNotEmpty() -> "Photo Picker scoped mode (${pickedMediaUris.size} selected item(s) + app cache)"
+                else -> "App-cache-only scope (grant a folder via SAF or Full Storage for broader results)"
+            }
+            val skippedCategoriesNote = when {
+                hasFullStorage -> "Other apps' private /data/data directories are protected by Android and never accessed."
+                safOnlyMode -> "SAF-Only mode active: ungranted external storage folders, empty-folder sweeps, and residual app-folder checks were intentionally skipped."
+                else -> "Full storage access not granted: ungranted folders, empty-folder sweeps, and residual leftover scans were skipped. Pick folders via SAF or grant storage access to expand coverage."
+            }
+
+            ScanResultSummary(
+                timestampMs = System.currentTimeMillis(),
+                files = aiTaggedFinalFiles,
+                duplicateGroups = duplicateGroups,
+                similarMediaGroups = mediaQuality.similarGroups,
+                videoSimilarGroups = videoSimilarGroups,
+                sensitiveDocCandidates = sensitiveDocCandidates,
+                residualFolders = residualFolders,
+                thumbnailBloatFiles = aiTaggedFinalFiles.filter { it.isThumbnailBloat },
+                zeroByteFiles = aiTaggedFinalFiles.filter { it.isZeroByteStub },
+                blurryFiles = aiTaggedFinalFiles.filter { it.isBlurryCandidate },
+                darkOrOverexposedFiles = aiTaggedFinalFiles.filter { it.isDarkOrOverexposed },
+                corruptedMediaFiles = aiTaggedFinalFiles.filter { it.isCorruptedMedia },
+                emptyFolders = emptyFolders,
+                folderSummaries = folderSummaries,
+                safeToCleanBytes = safeBytes,
+                reviewFirstBytes = reviewBytes,
+                protectedBytes = protectedBytes,
+                hasCompletedScan = true,
+                scanMode = config.mode,
+                misnamedFilesCount = misnamedFilesCount,
+                elapsedDurationMs = elapsedDurationMs,
+                coverageSummary = coverageSummary,
+                skippedCategoriesNote = skippedCategoriesNote
+            )
+        } catch (cancel: CancellationException) {
+            val safeBytes = classifiedFiles.filter { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }.sumOf { it.sizeBytes }
+            val reviewBytes = classifiedFiles.filter { it.riskLevel == RiskLevel.REVIEW_FIRST }.sumOf { it.sizeBytes }
+            val protectedBytes = classifiedFiles.filter { it.riskLevel == RiskLevel.PROTECTED }.sumOf { it.sizeBytes }
+            emitThrottled(
+                ScanProgressState(
+                    isScanning = false,
+                    stage = ScanStage.IDLE,
+                    filesChecked = classifiedFiles.size,
+                    categoriesFound = categoriesSeen.size,
+                    recoverableBytesSoFar = safeBytes + reviewBytes,
+                    wasCancelled = true
+                ),
+                force = true
+            )
+            return@withContext ScanResultSummary(
+                timestampMs = System.currentTimeMillis(),
+                files = classifiedFiles,
+                safeToCleanBytes = safeBytes,
+                reviewFirstBytes = reviewBytes,
+                protectedBytes = protectedBytes,
+                hasCompletedScan = classifiedFiles.isNotEmpty(),
+                elapsedDurationMs = (SystemClock.elapsedRealtime() - scanStartedRealtimeMs).coerceAtLeast(1L),
+                coverageSummary = "Scan cancelled by user — partial results shown",
+                skippedCategoriesNote = "Some categories were skipped because the scan was stopped early."
+            )
+        }
+    }
+
+    companion object {
+        fun matchesWhitelist(file: ScannedFile, rules: List<WhitelistEntity>): Boolean {
+            if (rules.isEmpty()) return false
+            val pathLower = (file.absolutePath ?: "${file.folderLabel}/${file.name}").lowercase(Locale.US)
+            val folderLower = file.folderLabel.lowercase(Locale.US)
+            val extLower = file.extension.lowercase(Locale.US)
+            val nameLower = file.name.lowercase(Locale.US)
+
+            return rules.any { rule ->
+                val p = rule.pattern.trim().lowercase(Locale.US).removePrefix(".")
+                if (p.isBlank()) return@any false
+                when (rule.ruleType.uppercase(Locale.US)) {
+                    "FOLDER" -> pathLower.contains(p) || folderLower.contains(p)
+                    "EXTENSION" -> extLower == p
+                    "FILE" -> nameLower.contains(p) || pathLower.endsWith(p)
+                    else -> pathLower.contains(p)
+                }
+            }
+        }
+    }
+}

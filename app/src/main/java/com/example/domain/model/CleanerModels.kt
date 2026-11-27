@@ -1,0 +1,703 @@
+package com.example.domain.model
+
+import android.net.Uri
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+
+/**
+ * Native Material 3 Themes: Light Emerald (default), Android 17 Liquid Glass, Charcoal Emerald, AMOLED Black, Neutral Dark, and Follow System.
+ */
+enum class AppThemeMode(val id: String, val displayName: String, val subtitle: String) {
+    CRYSTAL_LIGHT("crystal_light", "Light Emerald", "Crisp light dashboard with emerald CTA (Default)"),
+    LIQUID_GLASS("liquid_glass", "Android 17 Liquid Glass", "Translucent frosted glass cards with soft light reflections"),
+    OBSIDIAN_AURORA("obsidian_aurora", "Neutral Dark", "Calm charcoal dark surfaces with blue accents"),
+    AMOLED_BLACK("amoled_black", "AMOLED Black", "True black canvas with neutral dark cards"),
+    OBSIDIAN_PURE("obsidian_pure", "Pure Black (OLED)", "Minimal OLED black with subtle outlines"),
+    EMERALD_INTELLIGENCE("emerald_intelligence", "Charcoal Emerald", "Dark charcoal cards with vibrant emerald accents"),
+    SYSTEM_DYNAMIC("system_dynamic", "Follow System", "Matches Android system theme & dynamic colors")
+}
+
+enum class AiCoreState {
+    IDLE,
+    SCANNING,
+    ANALYSING,
+    FOUND,
+    WARNING,
+    CLEANING,
+    COMPLETE,
+    ERROR
+}
+
+enum class RiskLevel(val labelEn: String, val labelHi: String) {
+    SAFE_TO_CLEAN("Safe to clean", "साफ़ करने के लिए सुरक्षित"),
+    REVIEW_FIRST("Review first", "पहले जांचें"),
+    PROTECTED("Protected", "सुरक्षित (Protected)")
+}
+
+enum class FileCategory(val labelEn: String, val labelHi: String) {
+    APPS("Apps", "ऐप्स"),
+    VIDEOS("Videos", "वीडियो"),
+    IMAGES("Images", "फ़ोटो"),
+    AUDIO("Audio", "ऑडियो"),
+    DOCUMENTS("Documents", "दस्तावेज़"),
+    DOWNLOADS("Downloads", "डाउनलोड्स"),
+    ARCHIVES("Archives", "आर्काइव (ZIP/APK)"),
+    JUNK("Temporary & Junk", "अस्थायी फ़ाइलें"),
+    OTHER("Other", "अन्य")
+}
+
+enum class StorageHealth(val labelEn: String, val labelHi: String) {
+    GOOD("Good", "अच्छी स्थिति"),
+    GETTING_FULL("Getting Full", "जगह भर रही है"),
+    CRITICAL("Critical", "बहुत कम जगह")
+}
+
+enum class ScanStage(val labelEn: String, val labelHi: String) {
+    IDLE("Ready to scan", "स्कैन के लिए तैयार"),
+    DISCOVERING("Discovering accessible files...", "फ़ाइलें खोजी जा रही हैं..."),
+    ANALYSING("Analysing media, videos, docs & leftovers...", "मीडिया, वीडियो, दस्तावेज़ और अवशेष विश्लेषण..."),
+    CLASSIFYING("Classifying Safe, Review & Protected...", "सुरक्षा वर्गीकरण हो रहा है..."),
+    HASHING_DUPLICATES("Hashing & detecting duplicates...", "डुप्लीकेट फ़ाइलें जांची जा रही हैं..."),
+    CALCULATING("Calculating recoverable space...", "बचत की गणना हो रही है..."),
+    READY("Scan complete", "स्कैन पूरा हुआ")
+}
+
+enum class FileSource {
+    APP_CACHE,
+    EXTERNAL_STORAGE,
+    SAF_FOLDER,
+    PHOTO_PICKER
+}
+
+enum class ApkInstallStatus(val label: String) {
+    ALREADY_INSTALLED("Already Installed"),
+    OLDER_VERSION("Older Installer"),
+    UPDATE_AVAILABLE("Newer Update"),
+    NOT_INSTALLED("Not Installed")
+}
+
+enum class MessengerApp(val displayName: String) {
+    WHATSAPP("WhatsApp"),
+    WHATSAPP_BUSINESS("WhatsApp Business"),
+    TELEGRAM("Telegram")
+}
+
+enum class MessengerMediaKind(val displayName: String) {
+    SENT_MEDIA("Sent Media"),
+    RECEIVED_MEDIA("Received Media"),
+    VOICE_NOTES("Voice Notes & Audio"),
+    DOCUMENTS("Documents"),
+    STICKERS_STATUS("Stickers & Statuses")
+}
+
+enum class SensitiveDocKind(val label: String, val defaultProtect: Boolean) {
+    ID_CARD("Government ID / Passport", true),
+    FINANCIAL("Bank / Tax / Statement", true),
+    OTP_SCREENSHOT("OTP / Verification Code", false),
+    RECEIPT_TICKET("Bill / Ticket / Invoice", false)
+}
+
+enum class CleaningProfile(
+    val title: String,
+    val subtitle: String,
+    val badge: String
+) {
+    QUICK_DAILY("Quick Daily", "Safe junk, .thumbnails bloat & 0-byte stubs", "Fast"),
+    DEEP_MONTHLY("Deep Monthly", "Safe junk + installed APKs + old OTP screenshots + empty folders", "Thorough"),
+    LOW_SPACE_RESCUE("Low Space Rescue", "Safe junk + exact duplicates + WhatsApp Sent media", "Max Space"),
+    PRIVACY_SCRUB("Privacy Scrub", "Clean OTP screenshots, temporary caches & review EXIF GPS", "Private")
+}
+
+enum class PinAuthOutcome {
+    NOT_CONFIGURED,
+    PRIMARY_VAULT,
+    DECOY_VAULT,
+    INVALID
+}
+
+@Immutable
+data class DeviceStorageSummary(
+    val totalBytes: Long = 0L,
+    val usedBytes: Long = 0L,
+    val freeBytes: Long = 0L
+) {
+    val usedPercent: Int
+        get() = if (totalBytes > 0L) ((usedBytes.toDouble() / totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100) else 0
+
+    val health: StorageHealth
+        get() = when {
+            usedPercent >= 90 -> StorageHealth.CRITICAL
+            usedPercent >= 75 -> StorageHealth.GETTING_FULL
+            else -> StorageHealth.GOOD
+        }
+}
+
+@Immutable
+data class ScannedFile(
+    val id: String,
+    val name: String,
+    val uriString: String,
+    val absolutePath: String? = null,
+    val sizeBytes: Long,
+    val lastModifiedMs: Long,
+    val mimeType: String,
+    val extension: String,
+    val category: FileCategory,
+    val riskLevel: RiskLevel,
+    val reason: String,
+    val confidencePercent: Int,
+    val source: FileSource,
+    val folderLabel: String,
+    val canDeleteDirectly: Boolean,
+    val isScreenshot: Boolean = false,
+    val isBlurryCandidate: Boolean = false,
+    val isDarkOrOverexposed: Boolean = false,
+    val isCorruptedMedia: Boolean = false,
+    val isThumbnailBloat: Boolean = false,
+    val isZeroByteStub: Boolean = false,
+    val sharpnessScore: Double? = null,
+    val sha256: String? = null,
+    val apkPackageName: String? = null,
+    val apkVersionName: String? = null,
+    val apkInstallStatus: ApkInstallStatus? = null,
+    val messengerApp: MessengerApp? = null,
+    val messengerKind: MessengerMediaKind? = null,
+    val aiLabel: String? = null,
+    val aiCategory: String? = null,
+    val aiConfidencePercent: Int? = null
+) {
+    val uri: Uri get() = Uri.parse(uriString)
+}
+
+// Note (P0-7 Audit): Classes containing kotlin.collections.List use @Stable rather than @Immutable
+// because standard Kotlin List is a read-only interface rather than a guaranteed persistent immutable list.
+@Stable
+data class DuplicateGroup(
+    val hash: String,
+    val files: List<ScannedFile>,
+    val reliableOriginalId: String?
+) {
+    val totalSizeBytes: Long get() = files.sumOf { it.sizeBytes }
+    val potentialSavingsBytes: Long
+        get() = if (files.size > 1) files.drop(1).sumOf { it.sizeBytes } else 0L
+}
+
+@Stable
+data class SimilarMediaGroup(
+    val groupId: String,
+    val files: List<ScannedFile>,
+    val bestPickFileId: String? = null,
+    val reason: String
+) {
+    val totalSizeBytes: Long get() = files.sumOf { it.sizeBytes }
+}
+
+@Stable
+data class VideoSimilarGroup(
+    val groupId: String,
+    val files: List<ScannedFile>,
+    val durationSec: Long,
+    val bestPickFileId: String?,
+    val reason: String
+) {
+    val totalSizeBytes: Long get() = files.sumOf { it.sizeBytes }
+    val potentialSavingsBytes: Long
+        get() = if (files.size > 1) files.filter { it.id != bestPickFileId }.sumOf { it.sizeBytes } else 0L
+}
+
+@Immutable
+data class SensitiveDocCandidate(
+    val file: ScannedFile,
+    val kind: SensitiveDocKind,
+    val detectedHint: String,
+    val recommendedProtect: Boolean
+)
+
+@Immutable
+data class ResidualFolderInfo(
+    val folderPath: String,
+    val displayName: String,
+    val suspectedPackage: String,
+    val fileCount: Int,
+    val totalBytes: Long
+)
+
+@Immutable
+data class FolderSizeInfo(
+    val folderPath: String,
+    val fileCount: Int,
+    val totalBytes: Long,
+    val recoverableBytes: Long
+)
+
+@Stable
+data class AppPermissionAuditInfo(
+    val packageName: String,
+    val appName: String,
+    val isSystemApp: Boolean,
+    val dangerousPermissions: List<String>,
+    val riskScore: Int,
+    val riskLabel: String
+)
+
+@Stable
+data class HighPrivilegeAppInfo(
+    val packageName: String,
+    val appName: String,
+    val capabilities: List<String>
+)
+
+@Immutable
+data class ExifMetadataSummary(
+    val hasExif: Boolean,
+    val hasGps: Boolean,
+    val hasCameraTag: Boolean,
+    val exifBytesEstimate: Int,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val cameraModel: String? = null
+)
+
+@Immutable
+data class OfflineMapArchiveState(
+    val importedArchiveNames: List<String> = emptyList(),
+    val activeTileSourceLabel: String = "Built-in Offline Editorial Grid",
+    val archiveDirectoryPath: String = ""
+) {
+    val hasCustomArchives: Boolean get() = importedArchiveNames.isNotEmpty()
+}
+
+@Immutable
+data class OfflineUpdateState(
+    val hasCustomModel: Boolean = false,
+    val customModelSizeBytes: Long = 0L,
+    val hasCustomLabels: Boolean = false,
+    val hasCustomSignatures: Boolean = false,
+    val customSignaturesSizeBytes: Long = 0L,
+    val lastUpdatedMs: Long = 0L
+) {
+    val hasAnyCustomPack: Boolean get() = hasCustomModel || hasCustomLabels || hasCustomSignatures
+}
+
+@Stable
+data class VcfContactEntry(
+    val rawCard: String,
+    val fullName: String,
+    val phones: List<String>,
+    val emails: List<String>
+)
+
+@Immutable
+data class VcfAnalysisResult(
+    val sourceLabel: String = "",
+    val totalContacts: Int = 0,
+    val duplicateNumberCount: Int = 0,
+    val duplicateNameCount: Int = 0,
+    val emptyContactCount: Int = 0,
+    val uniqueMergedCount: Int = 0,
+    val cleanedVcfContent: String = ""
+)
+
+@Immutable
+data class IcsAnalysisResult(
+    val sourceLabel: String = "",
+    val totalEvents: Int = 0,
+    val duplicateEventCount: Int = 0,
+    val uniqueEventCount: Int = 0,
+    val cleanedIcsContent: String = ""
+)
+
+@Immutable
+data class ForecastDataPoint(
+    val dayOffset: Float,
+    val usedPercent: Float,
+    val usedBytes: Long
+)
+
+@Stable
+data class StorageForecastReport(
+    val hasEnoughData: Boolean = false,
+    val dailyGrowthBytes: Long = 0L,
+    val slopeBytesPerDay: Double = 0.0,
+    val interceptBytes: Double = 0.0,
+    val estimatedDaysUntilFull: Int? = null,
+    val recommendedCleanTodayBytes: Long = 0L,
+    val headline: String = "Collect at least 2 storage snapshots to predict trends.",
+    val isGrowing: Boolean = false,
+    val actualPoints: List<ForecastDataPoint> = emptyList(),
+    val projectedPoints: List<ForecastDataPoint> = emptyList()
+)
+
+@Stable
+data class IntegrityVerificationReport(
+    val folderLabel: String = "",
+    val totalChecked: Int = 0,
+    val intactCount: Int = 0,
+    val modifiedPaths: List<String> = emptyList(),
+    val missingPaths: List<String> = emptyList(),
+    val newFilesRecorded: Int = 0,
+    val csvReport: String = ""
+)
+
+@Immutable
+data class DecryptedVaultNote(
+    val id: Long,
+    val title: String,
+    val body: String,
+    val updatedAtMs: Long,
+    val isDecoy: Boolean
+)
+
+@Immutable
+data class DecryptedTotpEntry(
+    val id: Long,
+    val issuer: String,
+    val accountLabel: String,
+    val secretBase32: String,
+    val periodSec: Int = 30,
+    val digits: Int = 6,
+    val isDecoy: Boolean = false
+)
+
+@Immutable
+data class ScanProgressState(
+    val isScanning: Boolean = false,
+    val stage: ScanStage = ScanStage.IDLE,
+    val filesChecked: Int = 0,
+    val categoriesFound: Int = 0,
+    val duplicateGroupsDetected: Int = 0,
+    val duplicateFilesScanned: Int = 0,
+    val duplicatePotentialBytes: Long = 0L,
+    val recoverableBytesSoFar: Long = 0L,
+    val currentFileLabel: String = "",
+    val wasCancelled: Boolean = false
+)
+
+@Stable
+data class ScanResultSummary(
+    val timestampMs: Long = 0L,
+    val files: List<ScannedFile> = emptyList(),
+    val duplicateGroups: List<DuplicateGroup> = emptyList(),
+    val similarMediaGroups: List<SimilarMediaGroup> = emptyList(),
+    val videoSimilarGroups: List<VideoSimilarGroup> = emptyList(),
+    val sensitiveDocCandidates: List<SensitiveDocCandidate> = emptyList(),
+    val residualFolders: List<ResidualFolderInfo> = emptyList(),
+    val thumbnailBloatFiles: List<ScannedFile> = emptyList(),
+    val zeroByteFiles: List<ScannedFile> = emptyList(),
+    val blurryFiles: List<ScannedFile> = emptyList(),
+    val darkOrOverexposedFiles: List<ScannedFile> = emptyList(),
+    val corruptedMediaFiles: List<ScannedFile> = emptyList(),
+    val emptyFolders: List<String> = emptyList(),
+    val folderSummaries: List<FolderSizeInfo> = emptyList(),
+    val safeToCleanBytes: Long = 0L,
+    val reviewFirstBytes: Long = 0L,
+    val protectedBytes: Long = 0L,
+    val hasCompletedScan: Boolean = false,
+    val scanMode: ScanMode = ScanMode.NORMAL,
+    val misnamedFilesCount: Int = 0,
+    val elapsedDurationMs: Long = 0L,
+    val coverageSummary: String = "",
+    val skippedCategoriesNote: String? = null
+) {
+    val potentiallyRecoverableBytes: Long get() = safeToCleanBytes + reviewFirstBytes
+    val safeFiles: List<ScannedFile> get() = files.filter { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }
+    val reviewFiles: List<ScannedFile> get() = files.filter { it.riskLevel == RiskLevel.REVIEW_FIRST }
+    val protectedFiles: List<ScannedFile> get() = files.filter { it.riskLevel == RiskLevel.PROTECTED }
+    val messengerFiles: List<ScannedFile> get() = files.filter { it.messengerApp != null }
+}
+
+@Immutable
+data class CleanProgressState(
+    val isCleaning: Boolean = false,
+    val processedCount: Int = 0,
+    val totalToClean: Int = 0,
+    val freedBytesSoFar: Long = 0L,
+    val currentItemName: String = ""
+)
+
+@Immutable
+data class CleanResultSummary(
+    val timestampMs: Long = 0L,
+    val filesRemoved: Int = 0,
+    val bytesFreed: Long = 0L,
+    val duplicateGroupsReviewed: Int = 0,
+    val failedCount: Int = 0,
+    val protectedFilesTouched: Int = 0,
+    val movedToTrashCount: Int = 0,
+    val wasCancelled: Boolean = false,
+    val requestedCount: Int = 0,
+    val skippedCount: Int = 0,
+    val measuredFreeSpaceDeltaBytes: Long? = null
+)
+
+@Immutable
+data class InstalledAppInfo(
+    val packageName: String,
+    val appName: String,
+    val versionName: String,
+    val apkSizeBytes: Long,
+    val appDataBytes: Long? = null,
+    val cacheBytes: Long? = null,
+    val isSystemApp: Boolean,
+    val lastUpdatedMs: Long,
+    val lastUsedMs: Long = 0L
+) {
+    val totalReportedBytes: Long
+        get() = apkSizeBytes + (appDataBytes ?: 0L) + (cacheBytes ?: 0L)
+
+    fun isDormant(daysThreshold: Int = 30, nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (isSystemApp || lastUsedMs <= 0L) return false
+        val daysUnused = (nowMs - lastUsedMs) / (1000L * 60L * 60L * 24L)
+        return daysUnused >= daysThreshold
+    }
+}
+
+@Immutable
+data class CacheClearSessionState(
+    val isRunning: Boolean = false,
+    val totalApps: Int = 0,
+    val processedApps: Int = 0,
+    val clearedApps: Int = 0,
+    val estimatedCacheFreedBytes: Long = 0L,
+    val currentAppName: String = "",
+    val currentPackageName: String = "",
+    val lastSummaryMessage: String? = null
+)
+
+@Immutable
+data class DeviceHealthReport(
+    val batteryLevelPercent: Int = 0,
+    val batteryTempCelsius: Float = 0f,
+    val batteryVoltageMv: Int = 0,
+    val batteryCurrentMa: Float? = null,
+    val batteryCurrentFormatted: String = "N/A",
+    val batteryWattageWatts: Float? = null,
+    val batteryPlugTypeLabel: String = "Battery",
+    val chargingSpeedLabel: String = "Discharging",
+    val isSlowOrBadCableSuspected: Boolean = false,
+    val estimatedMinutesToFull: Int? = null,
+    val batteryHealthPercentEstimate: Int = 100,
+    val batteryHealthLabel: String = "Unknown",
+    val batteryStatusLabel: String = "Unknown",
+    val batteryTech: String = "Li-ion",
+    val thermalStatusLabel: String = "Nominal",
+    val isThermalThrottling: Boolean = false,
+    val totalRamBytes: Long = 0L,
+    val availableRamBytes: Long = 0L,
+    val isLowMemory: Boolean = false,
+    val deviceModel: String = "",
+    val androidVersionLabel: String = "",
+    val cpuCores: Int = 0,
+    val writeSpeedMBps: Double? = null,
+    val readSpeedMBps: Double? = null,
+    val randomWriteIops: Int? = null,
+    val randomReadIops: Int? = null,
+    val ramCopySpeedGBps: Double? = null,
+    val ramLatencyNs: Double? = null,
+    val cpuThroughputMBps: Double? = null,
+    val benchmarkDurationSec: Double? = null,
+    val benchmarkSizeMb: Int? = null,
+    val benchmarkRamGb: Double? = null,
+    val storageTierLabel: String? = null,
+    val isPlayProtectClean: Boolean = true,
+    val hasInternetPermission: Boolean = false,
+    val adbEnabled: Boolean = false,
+    val developerOptionsEnabled: Boolean = false,
+    val rootOrCustomRomIndicator: String = "Standard Release Build",
+    val activeVpnInterface: String? = null
+)
+
+@Immutable
+data class HardwareBenchmarkProgress(
+    val isRunning: Boolean = false,
+    val progress: Float = 0f,
+    val stageLabel: String = "",
+    val liveSpeedLabel: String = "",
+    val elapsedSeconds: Double = 0.0,
+    val throughputSamples: List<Float> = emptyList()
+)
+
+@Stable
+data class PendingMediaDeleteRequest(
+    val uris: List<Uri>,
+    val fileIds: Set<String>,
+    val totalBytes: Long,
+    val duplicateGroupsReviewed: Int = 0
+)
+
+@Stable
+data class BestPhotoRanking(
+    val bestFileId: String?,
+    val scoresByFileId: Map<String, Int> = emptyMap(),
+    val resolutionsByFileId: Map<String, String> = emptyMap(),
+    val reasonSummary: String = ""
+)
+
+@Immutable
+data class CompressionResult(
+    val originalBytes: Long,
+    val compressedBytes: Long,
+    val outputPath: String,
+    val savedBytes: Long,
+    val savedPercent: Int,
+    val operationLabel: String = "Compressed"
+)
+
+@Stable
+data class BatchCompressionSummary(
+    val totalProcessed: Int,
+    val succeededCount: Int,
+    val totalOriginalBytes: Long,
+    val totalCompressedBytes: Long,
+    val totalSavedBytes: Long,
+    val outputFolderPath: String,
+    val processedFileIds: Set<String>
+) {
+    val savedPercent: Int
+        get() = if (totalOriginalBytes > 0L) {
+            ((totalSavedBytes * 100.0) / totalOriginalBytes).toInt().coerceIn(0, 99)
+        } else 0
+}
+
+@Immutable
+data class FileAgeBucket(
+    val key: String,
+    val label: String,
+    val fileCount: Int,
+    val totalBytes: Long,
+    val minAgeDays: Int,
+    val maxAgeDays: Int?
+)
+
+@Immutable
+data class ExtensionUsageStat(
+    val extension: String,
+    val fileCount: Int,
+    val totalBytes: Long
+)
+
+@Immutable
+data class SmartRecommendation(
+    val id: String,
+    val title: String,
+    val description: String,
+    val sizeLabel: String,
+    val riskLevel: RiskLevel,
+    val actionTarget: String
+)
+
+enum class AppLanguage(val code: String, val displayName: String, val nativeLabel: String) {
+    ENGLISH("en", "English", "English"),
+    HINDI("hi", "Hindi", "हिन्दी"),
+    MARATHI("mr", "Marathi", "मराठी"),
+    TAMIL("ta", "Tamil", "தமிழ்"),
+    BENGALI("bn", "Bengali", "বাংলা")
+}
+
+enum class ChargingAnimStyle(val id: String, val displayName: String) {
+    LIQUID_WAVE("liquid_wave", "Liquid Drop Wave"),
+    NEON_PLASMA("neon_plasma", "Neon Plasma Orb"),
+    PULSE_CORE("pulse_core", "Pulse Sonar Ring")
+}
+
+@Immutable
+data class RedundantArchiveItem(
+    val file: ScannedFile,
+    val entryCount: Int,
+    val matchedExtractedPath: String?,
+    val isAlreadyExtracted: Boolean,
+    val isStaleArchive: Boolean,
+    val reason: String
+)
+
+@Immutable
+data class VoiceNoteGroup(
+    val bucketKey: String,
+    val label: String,
+    val files: List<ScannedFile>,
+    val totalBytes: Long
+)
+
+@Stable
+data class ScreenshotAlbumGroup(
+    val sourceAppLabel: String,
+    val files: List<ScannedFile>,
+    val totalBytes: Long
+)
+
+@Immutable
+data class AppGrowthDelta(
+    val packageName: String,
+    val appName: String,
+    val currentBytes: Long,
+    val baselineBytes: Long,
+    val deltaBytes: Long,
+    val windowDays: Int
+)
+
+@Stable
+data class LinkSanitizeResult(
+    val originalInput: String,
+    val cleanedUrl: String,
+    val removedParams: List<String>,
+    val unwrappedRedirect: Boolean,
+    val hadTrackers: Boolean
+)
+
+@Stable
+data class AppTrackerReport(
+    val packageName: String,
+    val appName: String,
+    val detectedTrackers: List<String>,
+    val categories: List<String>,
+    val scannedDexCount: Int
+)
+
+@Immutable
+data class ApkSignatureReport(
+    val label: String,
+    val packageName: String,
+    val sourcePath: String,
+    val sha256Fingerprint: String,
+    val subjectDn: String,
+    val isDebugSigned: Boolean,
+    val isInstalledMismatch: Boolean,
+    val statusNote: String
+)
+
+@Immutable
+data class SuspiciousPayloadFinding(
+    val file: ScannedFile,
+    val severity: String,
+    val findingType: String,
+    val detail: String
+)
+
+@Immutable
+data class UserPreferences(
+    val themeMode: AppThemeMode = AppThemeMode.CRYSTAL_LIGHT,
+    val reducedTransparency: Boolean = false,
+    val reducedMotion: Boolean = false,
+    val performanceMode: Boolean = false,
+    val highContrast: Boolean = false,
+    val hindiEnabled: Boolean = false,
+    val appLanguage: AppLanguage = AppLanguage.ENGLISH,
+    val chargingAnimStyle: ChargingAnimStyle = ChargingAnimStyle.LIQUID_WAVE,
+    val alert85Enabled: Boolean = true,
+    val alert95Enabled: Boolean = true,
+    val weeklySummaryEnabled: Boolean = false,
+    val biometricLockEnabled: Boolean = false,
+    val confirmBeforeClean: Boolean = true,
+    val useSafeTrashVault: Boolean = true,
+    val trashRetentionDays: Int = 15,
+    val scheduledMonitorEnabled: Boolean = true,
+    val onboardingCompleted: Boolean = false,
+    val safOnlyMode: Boolean = false,
+    val flagSecureEnabled: Boolean = true,
+    val clipboardAutoClearSec: Int = 20,
+    val autoLockTimeoutSec: Int = 60,
+    val deadManSwitchDays: Int = 0,
+    val intruderLogEnabled: Boolean = true,
+    val taskerIntentsEnabled: Boolean = false,
+    val batteryLimit80AlertEnabled: Boolean = false
+)

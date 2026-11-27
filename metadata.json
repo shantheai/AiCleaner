@@ -1,0 +1,6 @@
+{
+  "name": "AI Cleaner",
+  "description": "Smart Clean. More Space. Privacy-first, local-first Android storage cleaner and device manager with a Liquid Glass interface and 3D AI Core.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
