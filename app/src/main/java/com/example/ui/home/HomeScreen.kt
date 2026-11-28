@@ -73,6 +73,7 @@ import com.example.ui.components.GlassProgress
 import com.example.ui.components.GlassStatusChip
 import com.example.ui.components.HonestStatusPill
 import com.example.ui.components.HonestStatusTone
+import com.example.ui.components.LiquidGlassStorageSmartCard
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeListRow
@@ -80,6 +81,9 @@ import com.example.ui.components.NativeSectionHeader
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.SegmentedStorageBar
 import com.example.ui.components.StorageBarSegment
+import com.example.ui.components.StorageSmartCardAccent
+import com.example.ui.components.StorageSmartCardData
+import com.example.ui.components.StorageSmartCardLayout
 import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
@@ -617,67 +621,97 @@ fun HomeScreen(
                     }
                 }
 
-                // 4. Flat Grouped Storage Cleanup Categories
+                // 4. Liquid Glass Storage Smart Cards — Cleanup Categories (Expanded Row Mode)
                 item {
                     NativeSectionHeader(FormatUtils.bilingual("Cleanup categories", "क्लीनअप श्रेणियां", hindi))
                 }
 
                 item {
-                    NativeGroupedSection {
-                        NativeListRow(
-                            title = FormatUtils.bilingual("Temporary & Residual Junk", "अस्थायी और जंक फ़ाइलें", hindi),
-                            subtitle = if (scanResult.hasCompletedScan) {
-                                "${junkFiles.size} safe item(s) ready to review"
-                            } else {
-                                "Run Quick Clean to detect temporary clutter"
-                            },
-                            icon = Icons.Outlined.DeleteOutline,
-                            iconTint = palette.primary,
-                            trailingText = if (scanResult.hasCompletedScan) FormatUtils.formatBytes(scanResult.safeToCleanBytes) else null,
+                    val usedDenominator = storageSummary.usedBytes.coerceAtLeast(1L).toFloat()
+                    val downloadsTotalBytes = remember(downloadsFiles) { downloadsFiles.sumOf { it.sizeBytes } }
+                    val largeTotalBytes = remember(largeFiles) { largeFiles.sumOf { it.sizeBytes } }
+                    val scanned = scanResult.hasCompletedScan
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LiquidGlassStorageSmartCard(
+                            data = StorageSmartCardData(
+                                title = FormatUtils.bilingual("Temporary & Residual Junk", "अस्थायी और जंक फ़ाइलें", hindi),
+                                sizeLabel = if (scanned) FormatUtils.formatBytes(scanResult.safeToCleanBytes) else "",
+                                subtitle = if (scanned) {
+                                    "${junkFiles.size} safe item(s) ready to review"
+                                } else {
+                                    "Run Quick Clean to detect temporary clutter"
+                                },
+                                icon = Icons.Outlined.DeleteOutline,
+                                accent = StorageSmartCardAccent.PRIMARY,
+                                storageShareFraction = if (scanned) scanResult.safeToCleanBytes / usedDenominator else 0f,
+                                reclaimableBadge = if (scanned && scanResult.safeToCleanBytes > 0L) "Safe" else null,
+                                hasScanData = scanned,
+                                testTag = "home_row_junk"
+                            ),
+                            layout = StorageSmartCardLayout.EXPANDED_ROW,
                             onClick = onSmartCleanClick,
-                            testTagName = "home_row_junk"
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        NativeInsetDivider()
-                        NativeListRow(
-                            title = FormatUtils.bilingual("Downloads", "डाउनलोड्स", hindi),
-                            subtitle = if (scanResult.hasCompletedScan) {
-                                "${downloadsFiles.size} file(s) in Downloads"
-                            } else {
-                                "Inspect downloaded files & leftover APKs"
-                            },
-                            icon = Icons.Outlined.Download,
-                            iconTint = palette.secondary,
-                            trailingText = if (scanResult.hasCompletedScan) FormatUtils.formatBytes(downloadsFiles.sumOf { it.sizeBytes }) else null,
+                        LiquidGlassStorageSmartCard(
+                            data = StorageSmartCardData(
+                                title = FormatUtils.bilingual("Downloads", "डाउनलोड्स", hindi),
+                                sizeLabel = if (scanned) FormatUtils.formatBytes(downloadsTotalBytes) else "",
+                                subtitle = if (scanned) {
+                                    "${downloadsFiles.size} file(s) in Downloads"
+                                } else {
+                                    "Inspect downloaded files & leftover APKs"
+                                },
+                                icon = Icons.Outlined.Download,
+                                accent = StorageSmartCardAccent.SECONDARY,
+                                storageShareFraction = if (scanned) downloadsTotalBytes / usedDenominator else 0f,
+                                reclaimableBadge = if (scanned && downloadsFiles.isNotEmpty()) "Review" else null,
+                                hasScanData = scanned,
+                                testTag = "home_row_downloads"
+                            ),
+                            layout = StorageSmartCardLayout.EXPANDED_ROW,
                             onClick = onOpenDownloads,
-                            testTagName = "home_row_downloads"
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        NativeInsetDivider()
-                        NativeListRow(
-                            title = FormatUtils.bilingual("Large Files", "बड़ी फ़ाइलें", hindi),
-                            subtitle = if (scanResult.hasCompletedScan) {
-                                "${largeFiles.size} file(s) over 20 MB"
-                            } else {
-                                "Spot large videos, archives & recordings"
-                            },
-                            icon = Icons.Outlined.Storage,
-                            iconTint = palette.warning,
-                            trailingText = if (scanResult.hasCompletedScan) FormatUtils.formatBytes(largeFiles.sumOf { it.sizeBytes }) else null,
+                        LiquidGlassStorageSmartCard(
+                            data = StorageSmartCardData(
+                                title = FormatUtils.bilingual("Large Files", "बड़ी फ़ाइलें", hindi),
+                                sizeLabel = if (scanned) FormatUtils.formatBytes(largeTotalBytes) else "",
+                                subtitle = if (scanned) {
+                                    "${largeFiles.size} file(s) over 20 MB"
+                                } else {
+                                    "Spot large videos, archives & recordings"
+                                },
+                                icon = Icons.Outlined.Storage,
+                                accent = StorageSmartCardAccent.WARNING,
+                                storageShareFraction = if (scanned) largeTotalBytes / usedDenominator else 0f,
+                                reclaimableBadge = if (scanned && largeFiles.isNotEmpty()) "${largeFiles.size} large" else null,
+                                hasScanData = scanned,
+                                testTag = "home_row_large_files"
+                            ),
+                            layout = StorageSmartCardLayout.EXPANDED_ROW,
                             onClick = onOpenLargeFiles,
-                            testTagName = "home_row_large_files"
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        NativeInsetDivider()
-                        NativeListRow(
-                            title = FormatUtils.bilingual("Duplicate Files", "डुप्लिकेट फ़ाइलें", hindi),
-                            subtitle = if (scanResult.hasCompletedScan) {
-                                "${scanResult.duplicateGroups.size} exact duplicate group(s)"
-                            } else {
-                                "Compare exact copies with original kept safe"
-                            },
-                            icon = Icons.Outlined.FileCopy,
-                            iconTint = palette.secondary,
-                            trailingText = if (scanResult.hasCompletedScan && dupSavings > 0L) FormatUtils.formatBytes(dupSavings) else null,
+                        LiquidGlassStorageSmartCard(
+                            data = StorageSmartCardData(
+                                title = FormatUtils.bilingual("Duplicate Files", "डुप्लिकेट फ़ाइलें", hindi),
+                                sizeLabel = if (scanned && dupSavings > 0L) FormatUtils.formatBytes(dupSavings) else if (scanned) "0 B" else "",
+                                subtitle = if (scanned) {
+                                    "${scanResult.duplicateGroups.size} exact duplicate group(s)"
+                                } else {
+                                    "Compare exact copies with original kept safe"
+                                },
+                                icon = Icons.Outlined.FileCopy,
+                                accent = StorageSmartCardAccent.SECONDARY,
+                                storageShareFraction = if (scanned) dupSavings / usedDenominator else 0f,
+                                reclaimableBadge = if (scanned && dupSavings > 0L) "Save ${FormatUtils.formatBytes(dupSavings)}" else null,
+                                hasScanData = scanned,
+                                testTag = "home_row_duplicates"
+                            ),
+                            layout = StorageSmartCardLayout.EXPANDED_ROW,
                             onClick = onOpenDuplicates,
-                            testTagName = "home_row_duplicates"
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

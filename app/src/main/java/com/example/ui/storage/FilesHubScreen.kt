@@ -61,6 +61,7 @@ import com.example.domain.model.FileCategory
 import com.example.domain.model.InstalledAppInfo
 import com.example.domain.model.ScanResultSummary
 import com.example.ui.components.GlassCTA
+import com.example.ui.components.LiquidGlassStorageSmartCard
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeListRow
@@ -68,16 +69,15 @@ import com.example.ui.components.NativeSectionHeader
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.SegmentedStorageBar
 import com.example.ui.components.StorageBarSegment
+import com.example.ui.components.StorageSmartCardAccent
+import com.example.ui.components.StorageSmartCardData
+import com.example.ui.components.StorageSmartCardLayout
 import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
-private data class FileHubCategoryTile(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val tint: Color,
-    val testTag: String,
+private data class FileHubCategoryAction(
+    val card: StorageSmartCardData,
     val onClick: () -> Unit
 )
 
@@ -131,73 +131,139 @@ fun FilesHubScreen(
     }
 
     val scanned = scanResult.hasCompletedScan
+    val usedDenominator = storageSummary.usedBytes.coerceAtLeast(1L).toFloat()
+    val dupSavingsBytes = remember(scanResult.duplicateGroups) {
+        scanResult.duplicateGroups.sumOf { it.potentialSavingsBytes }
+    }
+    val similarPhotoSavings = remember(scanResult.similarMediaGroups) {
+        scanResult.similarMediaGroups.sumOf { g ->
+            g.files.filter { it.id != g.bestPickFileId }.sumOf { it.sizeBytes }
+        }
+    }
+
     val categoryTiles = remember(
-        scanned, images.size, videos.size, audio.size, documents.size,
-        downloads.size, archives.size, largeFiles.size, scanResult.duplicateGroups.size, palette
+        scanned, images, videos, audio, documents, downloads, archives,
+        largeFiles, scanResult.duplicateGroups, dupSavingsBytes, similarPhotoSavings, usedDenominator
     ) {
+        val imagesBytes = images.sumOf { it.sizeBytes }
+        val videosBytes = videos.sumOf { it.sizeBytes }
+        val audioBytes = audio.sumOf { it.sizeBytes }
+        val docsBytes = documents.sumOf { it.sizeBytes }
+        val downloadsBytes = downloads.sumOf { it.sizeBytes }
+        val archivesBytes = archives.sumOf { it.sizeBytes }
+        val largeBytes = largeFiles.sumOf { it.sizeBytes }
+
         listOf(
-            FileHubCategoryTile(
-                title = "Images",
-                subtitle = if (scanned) "${images.size} • ${FormatUtils.formatBytes(images.sumOf { it.sizeBytes })}" else "Not scanned yet",
-                icon = Icons.Outlined.Image,
-                tint = palette.primary,
-                testTag = "files_hub_images",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "Images",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(imagesBytes) else "—",
+                    subtitle = if (scanned) "${images.size} item(s)" else "Tap to browse",
+                    icon = Icons.Outlined.Image,
+                    accent = StorageSmartCardAccent.PRIMARY,
+                    storageShareFraction = if (scanned) imagesBytes / usedDenominator else 0f,
+                    reclaimableBadge = if (scanned && similarPhotoSavings > 0L) FormatUtils.formatBytes(similarPhotoSavings) else null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_images"
+                ),
                 onClick = { onOpenCategory(FileCategory.IMAGES) }
             ),
-            FileHubCategoryTile(
-                title = "Videos",
-                subtitle = if (scanned) "${videos.size} • ${FormatUtils.formatBytes(videos.sumOf { it.sizeBytes })}" else "Not scanned yet",
-                icon = Icons.Outlined.VideoLibrary,
-                tint = palette.secondary,
-                testTag = "files_hub_videos",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "Videos",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(videosBytes) else "—",
+                    subtitle = if (scanned) "${videos.size} video(s)" else "Tap to browse",
+                    icon = Icons.Outlined.VideoLibrary,
+                    accent = StorageSmartCardAccent.SECONDARY,
+                    storageShareFraction = if (scanned) videosBytes / usedDenominator else 0f,
+                    reclaimableBadge = if (scanned && videosBytes >= 250L * 1024L * 1024L) "Compress" else null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_videos"
+                ),
                 onClick = onOpenVideoCleaner
             ),
-            FileHubCategoryTile(
-                title = "Audio",
-                subtitle = if (scanned) "${audio.size} • ${FormatUtils.formatBytes(audio.sumOf { it.sizeBytes })}" else "Not scanned yet",
-                icon = Icons.Outlined.AudioFile,
-                tint = palette.success,
-                testTag = "files_hub_audio",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "Audio",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(audioBytes) else "—",
+                    subtitle = if (scanned) "${audio.size} track(s)" else "Tap to browse",
+                    icon = Icons.Outlined.AudioFile,
+                    accent = StorageSmartCardAccent.TERTIARY,
+                    storageShareFraction = if (scanned) audioBytes / usedDenominator else 0f,
+                    reclaimableBadge = null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_audio"
+                ),
                 onClick = { onOpenCategory(FileCategory.AUDIO) }
             ),
-            FileHubCategoryTile(
-                title = "Documents",
-                subtitle = if (scanned) "${documents.size} • ${FormatUtils.formatBytes(documents.sumOf { it.sizeBytes })}" else "Not scanned yet",
-                icon = Icons.Outlined.Description,
-                tint = palette.warning,
-                testTag = "files_hub_docs",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "Documents",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(docsBytes) else "—",
+                    subtitle = if (scanned) "${documents.size} file(s)" else "Tap to browse",
+                    icon = Icons.Outlined.Description,
+                    accent = StorageSmartCardAccent.WARNING,
+                    storageShareFraction = if (scanned) docsBytes / usedDenominator else 0f,
+                    reclaimableBadge = null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_docs"
+                ),
                 onClick = { onOpenCategory(FileCategory.DOCUMENTS) }
             ),
-            FileHubCategoryTile(
-                title = "Downloads",
-                subtitle = if (scanned) "${downloads.size} • ${FormatUtils.formatBytes(downloads.sumOf { it.sizeBytes })}" else "Not scanned yet",
-                icon = Icons.Outlined.Download,
-                tint = palette.primary,
-                testTag = "files_hub_downloads",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "Downloads",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(downloadsBytes) else "—",
+                    subtitle = if (scanned) "${downloads.size} file(s)" else "Tap to inspect",
+                    icon = Icons.Outlined.Download,
+                    accent = StorageSmartCardAccent.PRIMARY,
+                    storageShareFraction = if (scanned) downloadsBytes / usedDenominator else 0f,
+                    reclaimableBadge = if (scanned && downloads.isNotEmpty()) "Review" else null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_downloads"
+                ),
                 onClick = onOpenDownloads
             ),
-            FileHubCategoryTile(
-                title = "APKs & Archives",
-                subtitle = if (scanned) "${archives.size} • ${FormatUtils.formatBytes(archives.sumOf { it.sizeBytes })}" else "Not scanned yet",
-                icon = Icons.Outlined.FolderZip,
-                tint = palette.danger,
-                testTag = "files_hub_archives",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "APKs & Archives",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(archivesBytes) else "—",
+                    subtitle = if (scanned) "${archives.size} package(s)" else "Tap to inspect",
+                    icon = Icons.Outlined.FolderZip,
+                    accent = StorageSmartCardAccent.DANGER,
+                    storageShareFraction = if (scanned) archivesBytes / usedDenominator else 0f,
+                    reclaimableBadge = if (scanned && archives.isNotEmpty()) "${archives.size} found" else null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_archives"
+                ),
                 onClick = { onOpenCategory(FileCategory.ARCHIVES) }
             ),
-            FileHubCategoryTile(
-                title = "Duplicates",
-                subtitle = if (scanned) "${scanResult.duplicateGroups.size} group(s)" else "Not scanned yet",
-                icon = Icons.Outlined.FileCopy,
-                tint = palette.primary,
-                testTag = "files_hub_duplicates",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "Duplicates",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(dupSavingsBytes) else "—",
+                    subtitle = if (scanned) "${scanResult.duplicateGroups.size} group(s)" else "Exact copy scan",
+                    icon = Icons.Outlined.FileCopy,
+                    accent = StorageSmartCardAccent.PRIMARY,
+                    storageShareFraction = if (scanned) dupSavingsBytes / usedDenominator else 0f,
+                    reclaimableBadge = if (scanned && dupSavingsBytes > 0L) "Safe" else null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_duplicates"
+                ),
                 onClick = onOpenDuplicates
             ),
-            FileHubCategoryTile(
-                title = "Large Files",
-                subtitle = if (scanned) "${largeFiles.size} files ≥ 20 MB" else "Not scanned yet",
-                icon = Icons.Outlined.Storage,
-                tint = palette.warning,
-                testTag = "files_hub_large",
+            FileHubCategoryAction(
+                card = StorageSmartCardData(
+                    title = "Large Files",
+                    sizeLabel = if (scanned) FormatUtils.formatBytes(largeBytes) else "—",
+                    subtitle = if (scanned) "${largeFiles.size} file(s) ≥ 20 MB" else "Heavy media",
+                    icon = Icons.Outlined.Storage,
+                    accent = StorageSmartCardAccent.WARNING,
+                    storageShareFraction = if (scanned) largeBytes / usedDenominator else 0f,
+                    reclaimableBadge = if (scanned && largeFiles.isNotEmpty()) "${largeFiles.size} large" else null,
+                    hasScanData = scanned,
+                    testTag = "files_hub_large"
+                ),
                 onClick = onOpenLargeFiles
             )
         )
@@ -411,7 +477,7 @@ fun FilesHubScreen(
                     }
                 }
 
-                // 2-Column Flat Category Grid
+                // 2-Column Liquid Glass Storage Smart Card Grid
                 item {
                     NativeSectionHeader(FormatUtils.bilingual("Categories", "श्रेणियां", hindi))
                 }
@@ -421,52 +487,13 @@ fun FilesHubScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        pair.forEach { tile ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .nativeSurfaceTile(cornerRadius = 16.dp)
-                                    .clickable(onClick = tile.onClick)
-                                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                                    .testTag(tile.testTag)
-                                    .semantics(mergeDescendants = true) {
-                                        contentDescription = "${tile.title}, ${tile.subtitle}"
-                                    }
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(tile.tint.copy(alpha = if (palette.isDark) 0.16f else 0.11f))
-                                ) {
-                                    Icon(
-                                        imageVector = tile.icon,
-                                        contentDescription = null,
-                                        tint = tile.tint,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = tile.title,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = tile.subtitle,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = palette.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                        pair.forEach { itemAction ->
+                            LiquidGlassStorageSmartCard(
+                                data = itemAction.card,
+                                layout = StorageSmartCardLayout.COMPACT_GRID,
+                                onClick = itemAction.onClick,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                         if (pair.size == 1) {
                             Spacer(modifier = Modifier.weight(1f))
