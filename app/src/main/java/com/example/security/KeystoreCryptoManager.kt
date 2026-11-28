@@ -200,9 +200,9 @@ object KeystoreCryptoManager {
     private fun deserializePayload(json: String): BackupPayload {
         val root = JSONObject(json)
         val pObj = root.getJSONObject("preferences")
-        val themeId = pObj.optString("themeMode", AppThemeMode.CRYSTAL_LIGHT.id)
+        val themeId = pObj.optString("themeMode", AppThemeMode.LIQUID_GLASS.id)
         val prefs = UserPreferences(
-            themeMode = AppThemeMode.entries.find { it.id == themeId } ?: AppThemeMode.CRYSTAL_LIGHT,
+            themeMode = AppThemeMode.entries.find { it.id == themeId } ?: AppThemeMode.LIQUID_GLASS,
             reducedTransparency = pObj.optBoolean("reducedTransparency", false),
             reducedMotion = pObj.optBoolean("reducedMotion", false),
             performanceMode = pObj.optBoolean("performanceMode", false),

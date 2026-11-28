@@ -5,11 +5,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
 /**
- * Native Material 3 Themes: Light Emerald (default), Android 17 Liquid Glass, Charcoal Emerald, AMOLED Black, Neutral Dark, and Follow System.
+ * Native Material 3 Themes: Deep Liquid Glass (default), Light Emerald, Charcoal Emerald, AMOLED Black, Neutral Dark, and Follow System.
  */
 enum class AppThemeMode(val id: String, val displayName: String, val subtitle: String) {
-    CRYSTAL_LIGHT("crystal_light", "Light Emerald", "Crisp light dashboard with emerald CTA (Default)"),
-    LIQUID_GLASS("liquid_glass", "Android 17 Liquid Glass", "Translucent frosted glass cards with soft light reflections"),
+    CRYSTAL_LIGHT("crystal_light", "Light Emerald", "Crisp light dashboard with emerald CTA"),
+    LIQUID_GLASS("liquid_glass", "Deep Liquid Glass", "Midnight obsidian glass with luminous light orbs (Default)"),
     OBSIDIAN_AURORA("obsidian_aurora", "Neutral Dark", "Calm charcoal dark surfaces with blue accents"),
     AMOLED_BLACK("amoled_black", "AMOLED Black", "True black canvas with neutral dark cards"),
     OBSIDIAN_PURE("obsidian_pure", "Pure Black (OLED)", "Minimal OLED black with subtle outlines"),
@@ -675,7 +675,7 @@ data class SuspiciousPayloadFinding(
 
 @Immutable
 data class UserPreferences(
-    val themeMode: AppThemeMode = AppThemeMode.CRYSTAL_LIGHT,
+    val themeMode: AppThemeMode = AppThemeMode.LIQUID_GLASS,
     val reducedTransparency: Boolean = false,
     val reducedMotion: Boolean = false,
     val performanceMode: Boolean = false,

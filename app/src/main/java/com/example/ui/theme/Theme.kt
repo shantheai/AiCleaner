@@ -30,12 +30,12 @@ data class GlassConfig(
     val effectiveReducedTransparency: Boolean get() = reducedTransparency || performanceMode || highContrast
 }
 
-val LocalGlassPalette = staticCompositionLocalOf { CrystalLightPalette }
+val LocalGlassPalette = staticCompositionLocalOf { LiquidGlassPalette }
 val LocalGlassConfig = staticCompositionLocalOf { GlassConfig() }
 
 @Composable
 fun AiCleanerTheme(
-    themeMode: AppThemeMode = AppThemeMode.CRYSTAL_LIGHT,
+    themeMode: AppThemeMode = AppThemeMode.LIQUID_GLASS,
     reducedTransparency: Boolean = false,
     reducedMotion: Boolean = false,
     performanceMode: Boolean = false,
@@ -75,31 +75,31 @@ fun AiCleanerTheme(
             )
         }
         AppThemeMode.LIQUID_GLASS -> {
-            LiquidGlassPalette to lightColorScheme(
+            LiquidGlassPalette to darkColorScheme(
                 primary = LiquidGlassPalette.primary,
                 onPrimary = LiquidGlassPalette.onPrimaryButton,
                 primaryContainer = LiquidGlassPalette.primaryContainer,
                 onPrimaryContainer = LiquidGlassPalette.onPrimaryContainer,
                 secondary = LiquidGlassPalette.secondary,
-                onSecondary = Color.White,
-                secondaryContainer = LiquidGlassPalette.primaryContainer,
-                onSecondaryContainer = LiquidGlassPalette.onPrimaryContainer,
+                onSecondary = Color(0xFF0A102E),
+                secondaryContainer = Color(0xFF1C234B),
+                onSecondaryContainer = Color(0xFFE0E7FF),
                 tertiary = LiquidGlassPalette.success,
-                onTertiary = Color.White,
+                onTertiary = Color(0xFF04261B),
                 background = LiquidGlassPalette.bgTop,
                 onBackground = LiquidGlassPalette.textPrimary,
-                surface = Color(0xFFF6FAFE),
+                surface = LiquidGlassPalette.glassSurface,
                 onSurface = LiquidGlassPalette.textPrimary,
-                surfaceVariant = Color(0xFFE9F1FA),
+                surfaceVariant = LiquidGlassPalette.glassElevated,
                 onSurfaceVariant = LiquidGlassPalette.textMuted,
-                surfaceContainerLowest = Color.White,
-                surfaceContainerLow = Color(0xFFF3F8FD),
-                surfaceContainer = Color(0xFFEAF2FA),
-                surfaceContainerHigh = Color(0xFFDCE8F6),
+                surfaceContainerLowest = Color(0xFF070E1B),
+                surfaceContainerLow = Color(0xFF0D172A),
+                surfaceContainer = Color(0xFF13223B),
+                surfaceContainerHigh = Color(0xFF1C2F4F),
                 outline = LiquidGlassPalette.glassBorder,
-                outlineVariant = LiquidGlassPalette.glassBorder,
+                outlineVariant = Color(0x3894B8E8),
                 error = LiquidGlassPalette.danger,
-                onError = Color.White
+                onError = Color(0xFF3E0713)
             )
         }
         AppThemeMode.OBSIDIAN_AURORA -> {
@@ -274,10 +274,10 @@ fun AiCleanerTheme(
         effectiveSolidGlass && rawPalette.isLiquidGlass -> {
             rawPalette.copy(
                 isLiquidGlass = false,
-                glassSurface = Color.White,
-                glassElevated = Color(0xFFECF3FA),
-                glassBorder = Color(0xFFD0DFEE),
-                navBarSurface = Color.White
+                glassSurface = Color(0xFF0F192B),
+                glassElevated = Color(0xFF182742),
+                glassBorder = Color(0xFF2D4163),
+                navBarSurface = Color(0xFF0A1220)
             )
         }
         else -> rawPalette

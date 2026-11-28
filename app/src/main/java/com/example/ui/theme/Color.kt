@@ -52,18 +52,19 @@ val AmoledGlass = Color(0xFF14181D)
 val AmoledGlassElevated = Color(0xFF1E242B)
 val AmoledBorder = Color(0xFF29313B)
 
-// Android 17 Liquid Glass tokens (Translucent Frosted Daylight Glass with Soft Specular Reflections)
-val LiquidGlassBgTop = Color(0xFFEAF2FB)         // Calm cool sky-pearl backdrop top
-val LiquidGlassBgBottom = Color(0xFFF3F8FD)      // Luminous soft mist bottom
-val LiquidGlassSurface = Color(0xB8FFFFFF)       // 72% frosted white translucent card
-val LiquidGlassElevated = Color(0x94EDF4FB)      // Subtle translucent chip / track frost
-val LiquidGlassBorder = Color(0xC7D4E3F3)        // Cool frosted rim
-val LiquidGlassPrimary = Color(0xFF0D9488)       // Luminous emerald-teal primary CTA
-val LiquidGlassPrimaryContainer = Color(0xFFCCFBF1)
-val LiquidGlassOnPrimaryContainer = Color(0xFF064E3B)
-val LiquidGlassSecondary = Color(0xFF2563EB)     // Clear sapphire accent for storage charts
-val LiquidGlassText = Color(0xFF0F172A)          // Crisp high-contrast deep slate ink
-val LiquidGlassMuted = Color(0xFF475569)         // Readable glass secondary ink
+// Deep Midnight Obsidian Liquid Glass tokens (Flagship Spatial Dark Glass with Luminous Orbs)
+val LiquidGlassBgTop = Color(0xFF03060E)         // Ultra-deep midnight obsidian top
+val LiquidGlassBgBottom = Color(0xFF071122)      // Rich midnight sapphire-obsidian bottom
+val LiquidGlassSurface = Color(0xFF0E192E)       // Deep smoked obsidian glass base surface
+val LiquidGlassElevated = Color(0xFF172742)      // Elevated smoked glass chip / track surface
+val LiquidGlassBorder = Color(0x4D8CC8FF)        // Cool specular ice-blue glass rim
+val LiquidGlassPrimary = Color(0xFF38BDF8)       // Electric sky-cyan primary accent
+val LiquidGlassPrimaryEnd = Color(0xFF2DD4BF)    // Luminous aqua-emerald CTA finish
+val LiquidGlassPrimaryContainer = Color(0xFF0F2D49)
+val LiquidGlassOnPrimaryContainer = Color(0xFFD8F4FF)
+val LiquidGlassSecondary = Color(0xFF818CF8)     // Luminous periwinkle-indigo secondary
+val LiquidGlassText = Color(0xFFF4F8FF)          // Crisp high-contrast cool white ink
+val LiquidGlassMuted = Color(0xFF9EB3CE)         // Readable luminous ice-slate secondary ink
 
 @Immutable
 data class GlassPalette(
@@ -93,7 +94,7 @@ data class GlassPalette(
 )
 
 /**
- * CCleaner-Inspired Crisp Light Emerald (Default Theme — #F5F7FA canvas, #FFFFFF cards, #10A85B emerald CTA).
+ * CCleaner-Inspired Crisp Light Emerald (#F5F7FA canvas, #FFFFFF cards, #10A85B emerald CTA).
  */
 val CrystalLightPalette = GlassPalette(
     isDark = false,
@@ -121,32 +122,33 @@ val CrystalLightPalette = GlassPalette(
 )
 
 /**
- * Android 17 Liquid Glass (Translucent frosted cards, soft light reflections & calm luminous backdrop).
+ * Deep Midnight Obsidian Liquid Glass (Default Theme — deep smoked translucent glass lenses,
+ * 360-degree specular rim reflections & vibrant luminous light orbs).
  */
 val LiquidGlassPalette = GlassPalette(
-    isDark = false,
+    isDark = true,
     isLiquidGlass = true,
     bgTop = LiquidGlassBgTop,
     bgBottom = LiquidGlassBgBottom,
-    auroraPrimary = Color(0xFF93C5FD),
-    auroraSecondary = Color(0xFF6EE7B7),
+    auroraPrimary = Color(0xFF1D6BFF),
+    auroraSecondary = Color(0xFF06D6A0),
     glassSurface = LiquidGlassSurface,
     glassElevated = LiquidGlassElevated,
     glassBorder = LiquidGlassBorder,
-    glassHighlight = Color(0xEBFFFFFF),
+    glassHighlight = Color(0x70FFFFFF),
     primary = LiquidGlassPrimary,
-    primaryEnd = Color(0xFF10A85B),
+    primaryEnd = LiquidGlassPrimaryEnd,
     primaryContainer = LiquidGlassPrimaryContainer,
     onPrimaryContainer = LiquidGlassOnPrimaryContainer,
     secondary = LiquidGlassSecondary,
-    accentMagenta = Color(0xFF7C3AED),
-    success = Color(0xFF10A85B),
-    warning = Color(0xFFD97706),
-    danger = Color(0xFFDC2626),
+    accentMagenta = Color(0xFFA855F7),
+    success = Color(0xFF34D399),
+    warning = Color(0xFFFBBF24),
+    danger = Color(0xFFFB7185),
     textPrimary = LiquidGlassText,
     textMuted = LiquidGlassMuted,
-    onPrimaryButton = Color.White,
-    navBarSurface = Color(0xCCFFFFFF)
+    onPrimaryButton = Color(0xFF031826),
+    navBarSurface = Color(0xCC091325)
 )
 
 /**

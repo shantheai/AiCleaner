@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -77,7 +76,7 @@ fun NativeTopBar(
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Surface(
-        color = if (useGlass) Color(0xCCFFFFFF) else palette.glassSurface,
+        color = if (useGlass) Color(0xC2060E1E) else palette.glassSurface,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -128,7 +127,7 @@ fun NativeTopBar(
             }
             HorizontalDivider(
                 thickness = 1.dp,
-                color = if (useGlass) Color.White.copy(alpha = 0.85f) else palette.glassBorder
+                color = if (useGlass) Color.White.copy(alpha = 0.14f) else palette.glassBorder
             )
         }
     }
@@ -152,8 +151,8 @@ fun NativeSectionHeader(
 }
 
 /**
- * Flat grouped Material 3 surface card — or Android 17 Liquid Glass frosted translucent section
- * with soft top-edge light reflections when Liquid Glass theme is active.
+ * Flat grouped Material 3 surface card — or Deep Midnight Obsidian Liquid Glass smoked lens
+ * with specular rim reflections when Deep Liquid Glass theme is active.
  */
 @Composable
 fun NativeGroupedSection(
@@ -163,30 +162,12 @@ fun NativeGroupedSection(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val shape = RoundedCornerShape(if (useGlass) 18.dp else 16.dp)
+    val shape = RoundedCornerShape(if (useGlass) 22.dp else 16.dp)
 
     val sectionModifier = if (useGlass) {
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.84f),
-                        Color.White.copy(alpha = 0.64f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        Color(0xFFCBDCEB).copy(alpha = 0.55f)
-                    )
-                ),
-                shape = shape
-            )
+            .deepLiquidGlassSurface(shape = shape)
     } else {
         modifier
             .fillMaxWidth()
@@ -203,7 +184,7 @@ fun NativeGroupedSection(
 
 /**
  * Unified surface modifier for hub tiles, category cards, and search pills so every
- * card honors both clean Material 3 hairlines and Android 17 Liquid Glass frosted reflections.
+ * card honors both clean Material 3 hairlines and Deep Midnight Obsidian Liquid Glass reflections.
  */
 @Composable
 fun Modifier.nativeSurfaceTile(
@@ -213,28 +194,12 @@ fun Modifier.nativeSurfaceTile(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = RoundedCornerShape(if (useGlass && cornerRadius < 20.dp) 20.dp else cornerRadius)
     return if (useGlass) {
-        this
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.84f),
-                        Color.White.copy(alpha = 0.64f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        (accentBorder ?: Color(0xFFCBDCEB)).copy(alpha = 0.58f)
-                    )
-                ),
-                shape = shape
-            )
+        this.deepLiquidGlassSurface(
+            shape = shape,
+            accentBorder = accentBorder
+        )
     } else {
         this
             .clip(shape)
@@ -699,14 +664,14 @@ fun StickyCleanBottomBar(
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Surface(
-        color = if (useGlass) Color(0xD8FFFFFF) else palette.glassSurface,
+        color = if (useGlass) Color(0xD4081326) else palette.glassSurface,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(
                 thickness = 1.dp,
-                color = if (useGlass) Color.White.copy(alpha = 0.90f) else palette.glassBorder
+                color = if (useGlass) Color.White.copy(alpha = 0.20f) else palette.glassBorder
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,

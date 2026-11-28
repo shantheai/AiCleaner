@@ -2,7 +2,12 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,9 +21,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,15 +59,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,7 +87,86 @@ import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
 /**
- * Clean solid Material 3 canvas background — or calm luminous ambient backdrop in Android 17 Liquid Glass mode.
+ * Shared Deep Midnight Obsidian Liquid Glass surface treatment:
+ * smoked translucent optical lens + subtle curved top specular glint + 360-degree refractive border.
+ */
+fun Modifier.deepLiquidGlassSurface(
+    shape: Shape,
+    elevated: Boolean = false,
+    accentBorder: Color? = null,
+    borderWidth: Dp = 1.dp
+): Modifier {
+    val smokedFill = Brush.verticalGradient(
+        colors = if (elevated) {
+            listOf(
+                Color(0xA6192C4D),
+                Color(0x8C101E36),
+                Color(0x9E0B1528)
+            )
+        } else {
+            listOf(
+                Color(0x8A13233F),
+                Color(0x730A1426),
+                Color(0x84070F1E)
+            )
+        }
+    )
+    val rimColors = if (accentBorder != null) {
+        listOf(
+            Color.White.copy(alpha = 0.44f),
+            accentBorder.copy(alpha = 0.34f),
+            Color.White.copy(alpha = 0.08f),
+            accentBorder.copy(alpha = 0.38f)
+        )
+    } else {
+        listOf(
+            Color.White.copy(alpha = 0.42f),
+            Color(0xFF7DD3FC).copy(alpha = 0.16f),
+            Color.White.copy(alpha = 0.07f),
+            Color(0xFF38BDF8).copy(alpha = 0.22f)
+        )
+    }
+    return this
+        .clip(shape)
+        .background(smokedFill)
+        .drawBehind {
+            // Subtle curved overhead glass reflection sheen
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (elevated) 0.13f else 0.10f),
+                        Color.White.copy(alpha = 0.02f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = size.height * 0.42f
+                )
+            )
+            // Crisp specular top-edge light catch
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.46f),
+                        Color(0xFFBAE6FD).copy(alpha = 0.28f),
+                        Color.Transparent
+                    )
+                ),
+                start = Offset(size.width * 0.08f, 1.dp.toPx()),
+                end = Offset(size.width * 0.92f, 1.dp.toPx()),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+        .border(
+            width = borderWidth,
+            brush = Brush.linearGradient(colors = rimColors),
+            shape = shape
+        )
+}
+
+/**
+ * Clean solid Material 3 canvas background — or Deep Midnight Obsidian refractive backdrop
+ * with layered luminous sapphire, emerald-cyan, and deep violet light orbs in Deep Liquid Glass mode.
  */
 @Composable
 fun LiquidGlassBackground(
@@ -86,6 +177,22 @@ fun LiquidGlassBackground(
     val config = LocalGlassConfig.current
     val useGlassBackdrop = palette.isLiquidGlass && !config.effectiveReducedTransparency
 
+    val orbDrift = if (useGlassBackdrop && !config.effectiveReducedMotion) {
+        val transition = rememberInfiniteTransition(label = "deep_glass_orb_drift")
+        val anim by transition.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 16000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "orb_phase"
+        )
+        anim
+    } else {
+        0f
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -93,7 +200,11 @@ fun LiquidGlassBackground(
                 if (useGlassBackdrop) {
                     Modifier.background(
                         Brush.verticalGradient(
-                            colors = listOf(palette.bgTop, palette.bgBottom)
+                            colors = listOf(
+                                palette.bgTop,
+                                Color(0xFF071225),
+                                palette.bgBottom
+                            )
                         )
                     )
                 } else {
@@ -103,42 +214,71 @@ fun LiquidGlassBackground(
     ) {
         if (useGlassBackdrop) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // Soft luminous atmospheric light blooms behind frosted glass cards
+                val dx = size.width * 0.05f * orbDrift
+                val dy = size.height * 0.03f * orbDrift
+
+                // Orb 1: Deep Luminous Sapphire & Sky Core (Top-Left)
+                val orb1Center = Offset(size.width * 0.14f + dx, size.height * 0.11f - dy)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF93C5FD).copy(alpha = 0.34f),
-                            Color(0xFF93C5FD).copy(alpha = 0.0f)
+                            Color(0xFF38BDF8).copy(alpha = 0.28f),
+                            Color(0xFF1D6BFF).copy(alpha = 0.22f),
+                            Color.Transparent
                         ),
-                        center = Offset(size.width * 0.16f, size.height * 0.12f),
-                        radius = size.width * 0.72f
-                    ),
-                    radius = size.width * 0.72f,
-                    center = Offset(size.width * 0.16f, size.height * 0.12f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF6EE7B7).copy(alpha = 0.28f),
-                            Color(0xFF6EE7B7).copy(alpha = 0.0f)
-                        ),
-                        center = Offset(size.width * 0.88f, size.height * 0.30f),
-                        radius = size.width * 0.68f
-                    ),
-                    radius = size.width * 0.68f,
-                    center = Offset(size.width * 0.88f, size.height * 0.30f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFC4B5FD).copy(alpha = 0.22f),
-                            Color(0xFFC4B5FD).copy(alpha = 0.0f)
-                        ),
-                        center = Offset(size.width * 0.42f, size.height * 0.84f),
+                        center = orb1Center,
                         radius = size.width * 0.78f
                     ),
                     radius = size.width * 0.78f,
-                    center = Offset(size.width * 0.42f, size.height * 0.84f)
+                    center = orb1Center
+                )
+
+                // Orb 2: Electric Aqua-Emerald Lens Bloom (Upper-Right)
+                val orb2Center = Offset(size.width * 0.90f - dx, size.height * 0.28f + dy)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF2DD4BF).copy(alpha = 0.24f),
+                            Color(0xFF06B6D4).copy(alpha = 0.15f),
+                            Color.Transparent
+                        ),
+                        center = orb2Center,
+                        radius = size.width * 0.70f
+                    ),
+                    radius = size.width * 0.70f,
+                    center = orb2Center
+                )
+
+                // Orb 3: Deep Optical Violet-Indigo Aura (Mid-Left)
+                val orb3Center = Offset(size.width * 0.12f - dx * 0.8f, size.height * 0.62f + dy)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF7C3AED).copy(alpha = 0.26f),
+                            Color(0xFF4F46E5).copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        center = orb3Center,
+                        radius = size.width * 0.76f
+                    ),
+                    radius = size.width * 0.76f,
+                    center = orb3Center
+                )
+
+                // Orb 4: Floating Capsule Prism Backlight (Bottom-Right behind floating nav pill)
+                val orb4Center = Offset(size.width * 0.78f + dx * 0.7f, size.height * 0.90f - dy * 0.6f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF0EA5E9).copy(alpha = 0.26f),
+                            Color(0xFF6366F1).copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        center = orb4Center,
+                        radius = size.width * 0.72f
+                    ),
+                    radius = size.width * 0.72f,
+                    center = orb4Center
                 )
             }
         }
@@ -147,8 +287,8 @@ fun LiquidGlassBackground(
 }
 
 /**
- * Clean Native Material 3 Flat Card — or Android 17 Liquid Glass translucent frosted surface
- * with soft top-edge light reflection when Liquid Glass theme is active.
+ * Clean Native Material 3 Flat Card — or Deep Midnight Obsidian Liquid Glass smoked lens
+ * with 360-degree specular edge reflections when Deep Liquid Glass theme is active.
  */
 @Composable
 fun LiquidGlassCard(
@@ -163,36 +303,15 @@ fun LiquidGlassCard(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val effectiveRadius = if (useGlass) 18.dp else if (cornerRadius > 16.dp) 16.dp else cornerRadius
+    val effectiveRadius = if (useGlass) 22.dp else if (cornerRadius > 16.dp) 16.dp else cornerRadius
     val shape = RoundedCornerShape(effectiveRadius)
 
     val cardModifier = if (useGlass) {
-        val frostBrush = Brush.verticalGradient(
-            colors = if (elevated) {
-                listOf(Color.White.copy(alpha = 0.72f), Color(0xFFEAF2FA).copy(alpha = 0.60f))
-            } else {
-                listOf(Color.White.copy(alpha = 0.84f), Color.White.copy(alpha = 0.64f))
-            }
+        modifier.deepLiquidGlassSurface(
+            shape = shape,
+            elevated = elevated,
+            accentBorder = accentBorder
         )
-        val specularBorderBrush = if (accentBorder != null) {
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.90f),
-                    accentBorder.copy(alpha = 0.50f)
-                )
-            )
-        } else {
-            Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.96f),
-                    Color(0xFFCBDCEB).copy(alpha = 0.55f)
-                )
-            )
-        }
-        modifier
-            .clip(shape)
-            .background(frostBrush)
-            .border(width = 1.dp, brush = specularBorderBrush, shape = shape)
     } else {
         val fillColor = if (elevated) palette.glassElevated else palette.glassSurface
         val borderColor = accentBorder?.copy(alpha = if (palette.isDark) 0.45f else 0.40f)
@@ -460,7 +579,7 @@ fun GlassCTA(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency && enabled && !isDanger
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(if (useGlass) 18.dp else 14.dp)
     val bgColor = when {
         !enabled -> palette.glassElevated
         isDanger -> palette.danger
@@ -478,6 +597,18 @@ fun GlassCTA(
             .fillMaxWidth()
             .height(52.dp)
             .testTag(testTagName)
+            .then(
+                if (useGlass) {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        ambientColor = palette.primary.copy(alpha = 0.25f),
+                        spotColor = palette.primary.copy(alpha = 0.35f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clip(shape)
             .then(
                 if (useGlass) {
@@ -487,12 +618,24 @@ fun GlassCTA(
                                 colors = listOf(palette.primary, palette.primaryEnd)
                             )
                         )
+                        .drawBehind {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.26f),
+                                        Color.Transparent
+                                    ),
+                                    startY = 0f,
+                                    endY = size.height * 0.52f
+                                )
+                            )
+                        }
                         .border(
                             width = 1.dp,
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.55f),
-                                    Color.White.copy(alpha = 0.12f)
+                                    Color.White.copy(alpha = 0.72f),
+                                    Color.White.copy(alpha = 0.16f)
                                 )
                             ),
                             shape = shape
@@ -933,8 +1076,10 @@ data class BottomNavDestination(
 )
 
 /**
- * Official Material 3 NavigationBar — clean top hairline, pill indicator behind ONLY the icon,
- * crisp label below, and proper navigation bar inset handling.
+ * Adaptive Bottom Navigation:
+ * - In Deep Liquid Glass mode: Floating curved liquid glass capsule pill hovering cleanly
+ *   above Android system gesture insets with 360-degree specular rim and luminous active pill lens.
+ * - In all other themes / Reduced Transparency: Crisp docked Material 3 NavigationBar.
  */
 @Composable
 fun GlassBottomBar(
@@ -947,46 +1092,199 @@ fun GlassBottomBar(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = if (useGlass) Color.White.copy(alpha = 0.90f) else palette.glassBorder
-        )
-        NavigationBar(
-            containerColor = if (useGlass) Color(0xD8FFFFFF) else palette.navBarSurface,
-            tonalElevation = 0.dp
+
+    if (useGlass) {
+        val capsuleShape = RoundedCornerShape(34.dp)
+        val activePillShape = RoundedCornerShape(28.dp)
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            destinations.forEach { dest ->
-                val selected = currentRoute == dest.route
-                val label = if (hindi) dest.labelHi else dest.labelEn
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelect(dest.route) },
-                    modifier = Modifier.testTag("nav_${dest.route}"),
-                    icon = {
-                        Icon(
-                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = label
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = palette.onPrimaryContainer,
-                        selectedTextColor = palette.primary,
-                        indicatorColor = palette.primaryContainer,
-                        unselectedIconColor = palette.textMuted,
-                        unselectedTextColor = palette.textMuted
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = capsuleShape,
+                        ambientColor = Color(0xFF01040B),
+                        spotColor = palette.primary.copy(alpha = 0.28f)
                     )
-                )
+                    .clip(capsuleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xD612213B),
+                                Color(0xE2091325),
+                                Color(0xEC060D1B)
+                            )
+                        )
+                    )
+                    .drawBehind {
+                        // Curved top glass sheen across the floating capsule
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.14f),
+                                    Color.White.copy(alpha = 0.02f),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.46f
+                            )
+                        )
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.56f),
+                                    Color(0xFFBAE6FD).copy(alpha = 0.34f),
+                                    Color.Transparent
+                                )
+                            ),
+                            start = Offset(size.width * 0.12f, 1.dp.toPx()),
+                            end = Offset(size.width * 0.88f, 1.dp.toPx()),
+                            strokeWidth = 1.15.dp.toPx()
+                        )
+                    }
+                    .border(
+                        width = 1.1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.46f),
+                                Color(0xFF7DD3FC).copy(alpha = 0.20f),
+                                Color.White.copy(alpha = 0.09f),
+                                palette.primary.copy(alpha = 0.28f)
+                            )
+                        ),
+                        shape = capsuleShape
+                    )
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
+            ) {
+                destinations.forEach { dest ->
+                    val isSelected = currentRoute == dest.route
+                    val label = if (hindi) dest.labelHi else dest.labelEn
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .minimumInteractiveComponentSize()
+                            .clip(activePillShape)
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    palette.primary.copy(alpha = 0.30f),
+                                                    palette.primaryEnd.copy(alpha = 0.16f)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.White.copy(alpha = 0.45f),
+                                                    palette.primary.copy(alpha = 0.22f)
+                                                )
+                                            ),
+                                            shape = activePillShape
+                                        )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = androidx.compose.material3.ripple(
+                                    color = palette.primary,
+                                    bounded = true
+                                ),
+                                role = Role.Tab,
+                                onClick = { onSelect(dest.route) }
+                            )
+                            .testTag("nav_${dest.route}")
+                            .semantics {
+                                selected = isSelected
+                                contentDescription = label
+                            }
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                contentDescription = null,
+                                tint = if (isSelected) Color(0xFFE8FAFF) else palette.textMuted,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = if (isSelected) Color.White else palette.textMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Column(modifier = modifier.fillMaxWidth()) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = palette.glassBorder
+            )
+            NavigationBar(
+                containerColor = palette.navBarSurface,
+                tonalElevation = 0.dp
+            ) {
+                destinations.forEach { dest ->
+                    val selected = currentRoute == dest.route
+                    val label = if (hindi) dest.labelHi else dest.labelEn
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onSelect(dest.route) },
+                        modifier = Modifier.testTag("nav_${dest.route}"),
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                contentDescription = label
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = palette.onPrimaryContainer,
+                            selectedTextColor = palette.primary,
+                            indicatorColor = palette.primaryContainer,
+                            unselectedIconColor = palette.textMuted,
+                            unselectedTextColor = palette.textMuted
+                        )
+                    )
+                }
             }
         }
     }

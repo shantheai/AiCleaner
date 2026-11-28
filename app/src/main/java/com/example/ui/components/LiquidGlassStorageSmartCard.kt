@@ -258,46 +258,66 @@ private fun LiquidGlassStorageSmartCardContent(
     }
 
     val surfaceModifier = if (useLiquidGlass) {
-        val topFrosted = scheme.surfaceContainerLowest.copy(alpha = 0.84f)
-        val bottomFrosted = scheme.surface.copy(alpha = 0.64f)
-        val rimHighlight = scheme.surfaceContainerLowest.copy(alpha = 0.96f)
-        val rimFade = scheme.outlineVariant.copy(alpha = 0.56f)
+        val topSmoked = Color(0x8C142542)
+        val midSmoked = Color(0x740B1528)
+        val bottomSmoked = Color(0x8607101F)
         Modifier
             .clip(shape)
             .background(
-                Brush.verticalGradient(colors = listOf(topFrosted, bottomFrosted))
+                Brush.verticalGradient(colors = listOf(topSmoked, midSmoked, bottomSmoked))
             )
             .drawBehind {
-                // Soft Liquid Glass specular tint bloom anchored behind the icon corner
+                // Luminous category prism bloom refracting behind the icon corner
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            tokens.accent.copy(alpha = 0.14f),
+                            tokens.accent.copy(alpha = 0.22f),
+                            tokens.accent.copy(alpha = 0.05f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.14f, size.height * 0.18f),
-                        radius = size.maxDimension * 0.65f
+                        center = Offset(size.width * 0.16f, size.height * 0.20f),
+                        radius = size.maxDimension * 0.68f
                     ),
-                    radius = size.maxDimension * 0.65f,
-                    center = Offset(size.width * 0.14f, size.height * 0.18f)
+                    radius = size.maxDimension * 0.68f,
+                    center = Offset(size.width * 0.16f, size.height * 0.20f)
                 )
-                // Delicate top-edge specular light reflection
+                // Curved overhead glass sheen
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.11f),
+                            Color.White.copy(alpha = 0.02f),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = size.height * 0.44f
+                    )
+                )
+                // Crisp top-edge specular light reflection
                 drawLine(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            rimHighlight.copy(alpha = 0.90f),
+                            Color.White.copy(alpha = 0.50f),
+                            tokens.accent.copy(alpha = 0.30f),
                             Color.Transparent
                         )
                     ),
-                    start = Offset(size.width * 0.10f, 1.dp.toPx()),
-                    end = Offset(size.width * 0.90f, 1.dp.toPx()),
-                    strokeWidth = 1.25.dp.toPx()
+                    start = Offset(size.width * 0.09f, 1.dp.toPx()),
+                    end = Offset(size.width * 0.91f, 1.dp.toPx()),
+                    strokeWidth = 1.15.dp.toPx()
                 )
             }
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(colors = listOf(rimHighlight, rimFade)),
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.44f),
+                        Color(0xFF7DD3FC).copy(alpha = 0.16f),
+                        Color.White.copy(alpha = 0.07f),
+                        tokens.accent.copy(alpha = 0.28f)
+                    )
+                ),
                 shape = shape
             )
     } else {
@@ -531,7 +551,12 @@ private fun SmartCardIconBadge(
                 if (useLiquidGlass) {
                     Modifier.border(
                         width = 1.dp,
-                        color = scheme.surfaceContainerLowest.copy(alpha = 0.72f),
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.34f),
+                                tokens.accent.copy(alpha = 0.24f)
+                            )
+                        ),
                         shape = shape
                     )
                 } else {

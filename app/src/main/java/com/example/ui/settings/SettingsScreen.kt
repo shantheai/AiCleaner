@@ -157,8 +157,8 @@ fun SettingsScreen(
 
     val primaryThemes = remember {
         listOf(
-            AppThemeMode.CRYSTAL_LIGHT,
             AppThemeMode.LIQUID_GLASS,
+            AppThemeMode.CRYSTAL_LIGHT,
             AppThemeMode.EMERALD_INTELLIGENCE,
             AppThemeMode.AMOLED_BLACK,
             AppThemeMode.SYSTEM_DYNAMIC
@@ -735,11 +735,15 @@ private fun ThemeRadioRow(
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(swatchBg)
-                .border(2.dp, swatchAccent, CircleShape)
+                .border(
+                    width = 2.dp,
+                    color = if (mode == AppThemeMode.LIQUID_GLASS) Color(0xFF7DD3FC) else swatchAccent,
+                    shape = CircleShape
+                )
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(if (mode == AppThemeMode.LIQUID_GLASS) 10.dp else 8.dp)
                     .clip(CircleShape)
                     .background(swatchAccent)
             )

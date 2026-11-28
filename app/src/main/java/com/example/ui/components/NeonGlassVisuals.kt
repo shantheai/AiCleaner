@@ -70,8 +70,8 @@ import kotlin.math.sin
 // -----------------------------------------------------------------------------
 
 /**
- * Calm Editorial surface modifier: opaque tonal Surface 1 with subtle neutral 1dp hairline.
- * Avoids neon outer glows, specular white lines, and decorative corner radial halos.
+ * Deep Liquid Glass smoked surface modifier in Liquid Glass mode, or crisp tonal M3 surface
+ * with neutral hairline border in standard light/dark themes and accessibility fallbacks.
  */
 fun Modifier.liquidGlass(
     cornerRadius: Dp = 20.dp,
@@ -80,18 +80,29 @@ fun Modifier.liquidGlass(
     borderWidth: Dp = 1.dp
 ): Modifier = composed {
     val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     val shape = RoundedCornerShape(cornerRadius)
-    val fill = palette.glassSurface.copy(alpha = surfaceAlpha.coerceIn(0.88f, 1f))
-    val borderColor = if (accentGlow != null && (accentGlow == palette.danger || accentGlow == palette.warning)) {
-        accentGlow.copy(alpha = 0.40f)
-    } else {
-        palette.glassBorder
-    }
 
-    this
-        .clip(shape)
-        .background(color = fill, shape = shape)
-        .border(width = borderWidth, color = borderColor, shape = shape)
+    if (useGlass) {
+        this.deepLiquidGlassSurface(
+            shape = shape,
+            accentBorder = accentGlow,
+            borderWidth = borderWidth
+        )
+    } else {
+        val fill = palette.glassSurface.copy(alpha = surfaceAlpha.coerceIn(0.88f, 1f))
+        val borderColor = if (accentGlow != null && (accentGlow == palette.danger || accentGlow == palette.warning)) {
+            accentGlow.copy(alpha = 0.40f)
+        } else {
+            palette.glassBorder
+        }
+
+        this
+            .clip(shape)
+            .background(color = fill, shape = shape)
+            .border(width = borderWidth, color = borderColor, shape = shape)
+    }
 }
 
 // -----------------------------------------------------------------------------
