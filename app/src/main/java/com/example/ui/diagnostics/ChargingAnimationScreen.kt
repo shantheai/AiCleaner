@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,30 +20,41 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ElectricBolt
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -51,6 +63,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,9 +72,9 @@ import com.example.data.database.BatteryTelemetryEntity
 import com.example.domain.model.ChargingAnimStyle
 import com.example.domain.model.DeviceHealthReport
 import com.example.ui.components.Glass3DIcon
-import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassMetricCard
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.NativeTopBar
 import com.example.ui.components.liquidGlass
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
@@ -68,10 +82,14 @@ import com.example.utils.FormatUtils
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Live Charging Studio, Liquid-Glass Charging Animations, Bad-Cable Detector & 7-Day Battery/Thermal History.
+ * Battery & Charging Hub:
+ * - Live Charging Studio animations & BatteryManager telemetry (Power, Voltage, Current, Health, Temp, Thermal)
+ * - Thermal throttling & 80% charge reminder alerts + AccuBattery-inspired charge target wear explorer
+ * - Bad-cable / slow-charger diagnostics & 7-Day Battery/Thermal History log.
  * Polls real Android BatteryManager telemetry every 2 seconds while visible.
  */
 @Composable
@@ -79,14 +97,18 @@ fun ChargingAnimationScreen(
     report: DeviceHealthReport,
     animStyle: ChargingAnimStyle,
     batteryHistory: List<BatteryTelemetryEntity>,
+    batteryLimit80AlertEnabled: Boolean = false,
     hindi: Boolean,
     onBack: () -> Unit,
     onRefreshLive: () -> Unit,
     onSelectAnimStyle: (ChargingAnimStyle) -> Unit,
+    onToggleBattery80LimitAlert: (Boolean) -> Unit = {},
     onLogSampleNow: () -> Unit,
     onClearHistory: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val haptic = LocalHapticFeedback.current
+    var chargeTargetPercent by rememberSaveable { mutableFloatStateOf(80f) }
 
     // Live 2-second BatteryManager polling while screen is open
     LaunchedEffect(Unit) {
@@ -97,50 +119,105 @@ fun ChargingAnimationScreen(
     }
 
     val isCharging = report.batteryStatusLabel == "Charging" || report.batteryStatusLabel == "Full"
+    val isHot = report.batteryTempCelsius > 40f
+    val tempColor = if (isHot) palette.danger else palette.success
     val watts = report.batteryWattageWatts
     val wattsLabel = watts?.takeIf { it > 0.05f }?.let { String.format(Locale.US, "%.1f W", it) } ?: "Unavailable"
     val voltsLabel = if (report.batteryVoltageMv > 0) {
         String.format(Locale.US, "%.2f V", report.batteryVoltageMv / 1000f)
     } else "Unavailable"
     val currentLabel = report.batteryCurrentFormatted.takeIf { it.isNotBlank() && it != "0 mA" } ?: "Unavailable"
+    val tempDisplay = if (report.batteryTempCelsius > 0f) "${"%.1f".format(report.batteryTempCelsius)}°C" else "Unavailable"
 
     val accentColor = when {
-        report.batteryTempCelsius > 40f -> palette.danger
+        isHot -> palette.danger
         report.isSlowOrBadCableSuspected -> palette.warning
         isCharging -> palette.success
         else -> palette.primary
     }
 
-    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 640.dp)
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Header
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    GlassIconButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        onClick = onBack,
-                        testTagName = "charging_back_btn"
+    Column(modifier = Modifier.fillMaxSize()) {
+        NativeTopBar(
+            title = FormatUtils.bilingual("Battery & Charging", "बैटरी और चार्जिंग", hindi),
+            subtitle = "Live BatteryManager health, thermal & charging studio",
+            onBack = onBack,
+            actions = {
+                IconButton(
+                    onClick = onRefreshLive,
+                    modifier = Modifier.testTag("charging_refresh_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Refresh battery sensors",
+                        tint = palette.primary
                     )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = FormatUtils.bilingual("Charging Studio", "चार्जिंग स्टूडियो", hindi),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = "Estimated power • Charging diagnostics • 7-day thermal log",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textMuted
-                        )
+                }
+            }
+        )
+
+        Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.weight(1f)) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 680.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+            // Thermal Throttling Warning Banner (PowerManager.getCurrentThermalStatus)
+            if (report.isThermalThrottling || isHot) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(cornerRadius = 22.dp, accentGlow = palette.danger)
+                            .padding(16.dp)
+                            .testTag("thermal_throttling_banner")
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Glass3DIcon(icon = Icons.Rounded.Thermostat, tint = palette.danger, contentDescription = null)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Thermal Throttling / High Heat Warning",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.danger
+                                )
+                                Text(
+                                    text = "Thermal Status: ${report.thermalStatusLabel} (${"%.1f".format(report.batteryTempCelsius)}°C). Pause fast charging or heavy scans to let the battery cool down.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textMuted
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 80% Charging Reminder Banner when charging >= 80%
+            if (batteryLimit80AlertEnabled && report.batteryLevelPercent >= 80 && report.batteryStatusLabel == "Charging") {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .liquidGlass(cornerRadius = 20.dp, accentGlow = palette.warning)
+                            .padding(16.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Glass3DIcon(icon = Icons.Rounded.BatteryAlert, tint = palette.warning, contentDescription = null)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "80% reminder — consider unplugging",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.warning
+                                )
+                                Text(
+                                    text = "Battery is at ${report.batteryLevelPercent}%. Notification only — unplug manually if you want to reduce high-voltage cell wear.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textMuted
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -241,6 +318,146 @@ fun ChargingAnimationScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            GlassMetricCard(
+                                label = "Health status",
+                                value = report.batteryHealthLabel.ifBlank { "Unavailable" },
+                                subtitle = buildString {
+                                    if (report.batteryHealthPercentEstimate > 0) append("Est. ${report.batteryHealthPercentEstimate}%")
+                                    if (report.batteryTech.isNotBlank()) {
+                                        if (isNotEmpty()) append(" • ")
+                                        append(report.batteryTech)
+                                    }
+                                }.ifBlank { null },
+                                accentColor = palette.success,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassMetricCard(
+                                label = "Temperature",
+                                value = tempDisplay,
+                                accentColor = tempColor,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassMetricCard(
+                                label = "Thermal",
+                                value = report.thermalStatusLabel.substringBefore(' ').ifBlank { "Unavailable" },
+                                accentColor = if (report.isThermalThrottling) palette.danger else palette.success,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Charge Protection & Direct-Manipulation Wear Preview (shifted from DeviceHealthScreen)
+            item {
+                val targetInt = (chargeTargetPercent / 5f).roundToInt() * 5
+                val wearCyclesPerCharge = when (targetInt) {
+                    in 60..65 -> 0.12f
+                    70 -> 0.15f
+                    75 -> 0.18f
+                    80 -> 0.22f
+                    85 -> 0.34f
+                    90 -> 0.54f
+                    else -> 0.78f
+                }
+                val longevityGain = (1.0f / wearCyclesPerCharge).coerceIn(1.1f, 5.0f)
+
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    modifier = Modifier.testTag("battery_charge_wear_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Glass3DIcon(
+                                icon = Icons.Rounded.NotificationsActive,
+                                tint = palette.primary,
+                                contentDescription = null,
+                                containerSize = 40.dp,
+                                iconSize = 20.dp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Notify me at 80%",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "Notification reminder only — Android apps cannot physically stop charging.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textMuted
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = batteryLimit80AlertEnabled,
+                            onCheckedChange = onToggleBattery80LimitAlert,
+                            modifier = Modifier.testTag("battery_80_limit_switch")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.glassElevated.copy(alpha = 0.75f))
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Charge target explorer",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "$targetInt% • ~${"%.2f".format(wearCyclesPerCharge)} cycles/charge",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (targetInt <= 80) palette.success else palette.warning
+                            )
+                        }
+                        Slider(
+                            value = chargeTargetPercent,
+                            onValueChange = { raw ->
+                                val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(60, 95).toFloat()
+                                if (snapped != chargeTargetPercent) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    chargeTargetPercent = snapped
+                                }
+                            },
+                            valueRange = 60f..95f,
+                            steps = 6,
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.secondary,
+                                activeTrackColor = palette.secondary,
+                                inactiveTrackColor = palette.glassBorder
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("battery_wear_explorer_slider")
+                        )
+                        Text(
+                            text = "Model estimate: unplugging at $targetInt% can reduce high-voltage cell wear by up to ${"%.1f".format(longevityGain)}× vs. charging to 100%.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textMuted
+                        )
                     }
                 }
             }
@@ -349,6 +566,29 @@ fun ChargingAnimationScreen(
                         }
                     }
                 }
+            }
+
+            // Battery & Thermal Plain-Language Guide
+            item {
+                LiquidGlassCard(
+                    cornerRadius = 22.dp,
+                    accentBorder = palette.primary.copy(alpha = 0.35f),
+                    modifier = Modifier.testTag("battery_plain_language_guide")
+                ) {
+                    Text(
+                        text = "Understanding Battery & Thermal Metrics",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "• Battery Temperature: 25°C–38°C is normal during everyday use; above 40°C during fast charging or heavy tasks increases long-term cell wear.\n" +
+                            "• Charge Limit Reminder: Stopping around 80% reduces high-voltage stress on lithium cells (${report.batteryTech.ifBlank { "Li-ion" }}).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
+                }
+            }
             }
         }
     }

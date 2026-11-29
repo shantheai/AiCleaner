@@ -1425,14 +1425,11 @@ fun CleanerAppRoot(
                             DeviceHealthScreen(
                                 report = deviceHealth,
                                 benchmarkProgress = benchmarkProgress,
-                                batteryLimit80AlertEnabled = preferences.batteryLimit80AlertEnabled,
                                 hindi = preferences.hindiEnabled,
                                 onBack = { navController.popBackStack() },
-                                onRefresh = { viewModel.refreshDeviceHealth(forceLogSample = true) },
+                                onRefresh = { viewModel.refreshDeviceHealth(forceLogSample = false) },
                                 onRunBenchmark = { viewModel.runStorageBenchmark() },
                                 onCancelBenchmark = { viewModel.cancelStorageBenchmark() },
-                                onToggleBattery80LimitAlert = { viewModel.setBatteryLimit80AlertEnabled(it) },
-                                onOpenChargingStudio = { navController.navigate(CleanerRoutes.CHARGING_STUDIO) },
                                 onOpenHardwareLab = { navController.navigate(CleanerRoutes.HARDWARE_LAB) },
                                 onOpenDeveloperSettings = {
                                     try {
@@ -1453,10 +1450,12 @@ fun CleanerAppRoot(
                                 report = deviceHealth,
                                 animStyle = preferences.chargingAnimStyle,
                                 batteryHistory = batteryTelemetryHistory,
+                                batteryLimit80AlertEnabled = preferences.batteryLimit80AlertEnabled,
                                 hindi = preferences.hindiEnabled,
                                 onBack = { navController.popBackStack() },
                                 onRefreshLive = { viewModel.refreshDeviceHealth(forceLogSample = false) },
                                 onSelectAnimStyle = { viewModel.setChargingAnimStyle(it) },
+                                onToggleBattery80LimitAlert = { viewModel.setBatteryLimit80AlertEnabled(it) },
                                 onLogSampleNow = { viewModel.refreshDeviceHealth(forceLogSample = true) },
                                 onClearHistory = { viewModel.clearBatteryTelemetryHistory() }
                             )
