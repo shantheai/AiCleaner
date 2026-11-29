@@ -66,6 +66,10 @@ val LiquidGlassSecondary = Color(0xFF94A3B8)     // Muted cool slate secondary
 val LiquidGlassText = Color(0xFFF1F5F9)          // Crisp high-contrast off-white ink
 val LiquidGlassMuted = Color(0xFF8B97A8)         // Calm muted metadata ink
 
+// Distinct semantic chart accents harmonized for dark glass & light themes
+val ChartVioletDark = Color(0xFFA78BFA)          // Luminous frosted violet for Videos slice (dark)
+val ChartVioletLight = Color(0xFF7C3AED)         // High-contrast violet for Videos slice (light)
+
 @Immutable
 data class GlassPalette(
     val isDark: Boolean,

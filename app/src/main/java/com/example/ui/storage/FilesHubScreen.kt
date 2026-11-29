@@ -46,6 +46,7 @@ import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.FileCategory
 import com.example.domain.model.InstalledAppInfo
 import com.example.domain.model.ScanResultSummary
+import com.example.ui.components.FileDistributionDonutCard
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.theme.LocalGlassPalette
@@ -180,8 +181,20 @@ fun FilesHubScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // 0. Interactive File Distribution Donut Chart (Images, Videos, Documents, Other)
+                item(key = "files_distribution_donut") {
+                    FileDistributionDonutCard(
+                        scanResult = scanResult,
+                        hindi = hindi,
+                        onOpenCategory = onOpenCategory,
+                        onOpenVideoCleaner = onOpenVideoCleaner,
+                        onOpenFolderExplorer = onOpenFolderExplorer,
+                        onRunSmartScan = onRunSmartScan
+                    )
+                }
+
                 // 1. Full-Width Frosted Search Capsule
-                item {
+                item(key = "files_search_capsule") {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
