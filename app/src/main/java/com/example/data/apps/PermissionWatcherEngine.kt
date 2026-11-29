@@ -2,6 +2,7 @@ package com.example.data.apps
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -155,12 +156,33 @@ class PermissionWatcherEngine(
 
     private fun getInstalledPackagesSafe(pm: PackageManager): List<PackageInfo> {
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+            val launcherIntent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0L))
             } else {
                 @Suppress("DEPRECATION")
-                pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+                pm.queryIntentActivities(launcherIntent, 0)
             }
+            val seen = HashSet<String>()
+            val packages = mutableListOf<PackageInfo>()
+            for (resolve in resolveInfos) {
+                val pkg = resolve.activityInfo?.packageName ?: continue
+                if (!seen.add(pkg)) continue
+                try {
+                    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getPackageInfo(
+                            pkg,
+                            PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
+                    }
+                    packages.add(info)
+                } catch (_: Exception) {
+                }
+            }
+            packages
         } catch (_: Exception) {
             emptyList()
         }

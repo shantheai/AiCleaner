@@ -3,6 +3,8 @@ package com.example.scanner
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import com.example.domain.model.FileCategory
 import com.example.domain.model.ScannedFile
 import com.example.domain.model.VideoSimilarGroup
@@ -117,13 +119,13 @@ class VideoSimilarityAnalyzer(private val context: Context) {
     }
 
     private fun computeDHash(bitmap: Bitmap): Long {
-        val scaled = Bitmap.createScaledBitmap(bitmap, 9, 8, true)
+        val scaled = bitmap.scale(9, 8)
         var hash = 0L
         var bit = 0
         for (y in 0 until 8) {
             for (x in 0 until 8) {
-                val left = luminance(scaled.getPixel(x, y))
-                val right = luminance(scaled.getPixel(x + 1, y))
+                val left = luminance(scaled[x, y])
+                val right = luminance(scaled[x + 1, y])
                 if (left > right) {
                     hash = hash or (1L shl bit)
                 }

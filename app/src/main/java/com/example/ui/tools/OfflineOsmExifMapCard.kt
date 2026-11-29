@@ -1,15 +1,15 @@
 package com.example.ui.tools
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -626,7 +626,7 @@ private class EditorialOfflineVectorTileProvider(
             val x = MapTileIndex.getX(pMapTileIndex)
             val y = MapTileIndex.getY(pMapTileIndex)
             val size = 256
-            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(size, size)
             val canvas = Canvas(bmp)
 
             // Deep editorial ocean canvas
@@ -704,7 +704,7 @@ private class EditorialOfflineVectorTileProvider(
             )
             canvas.drawText(coordLabel, 8f, size - 10f, textPaint)
 
-            return BitmapDrawable(context.resources, bmp)
+            return bmp.toDrawable(context.resources)
         }
 
         private fun tileYToLat(tileY: Double, n: Double): Double {
@@ -721,7 +721,7 @@ private fun createEditorialPinDrawable(
 ): Drawable {
     val w = 52
     val h = 64
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(w, h)
     val canvas = Canvas(bmp)
 
     val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -750,7 +750,7 @@ private fun createEditorialPinDrawable(
     }
     canvas.drawCircle(w / 2f, 24f, 7f, innerDot)
 
-    return BitmapDrawable(context.resources, bmp)
+    return bmp.toDrawable(context.resources)
 }
 
 fun formatLatLng(lat: Double, lng: Double): String {

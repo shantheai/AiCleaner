@@ -27,7 +27,7 @@
             android:id="@+id/widget_streak_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Ready"
+            android:text="@string/widget_status_ready"
             android:textColor="#0D9488"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -45,7 +45,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="0% Used"
+            android:text="@string/widget_default_percent"
             android:textColor="#0D9488"
             android:textSize="21sp"
             android:textStyle="bold" />
@@ -54,7 +54,7 @@
             android:id="@+id/widget_health_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Good"
+            android:text="@string/widget_status_good"
             android:textColor="#475569"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -65,7 +65,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="Tap to scan storage"
+        android:text="@string/widget_tap_to_scan"
         android:textColor="#475569"
         android:textSize="12sp" />
 
@@ -81,6 +81,7 @@
         android:progressTint="#0D9488" />
 
     <LinearLayout
+        style="?android:attr/buttonBarStyle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
@@ -88,6 +89,7 @@
 
         <Button
             android:id="@+id/widget_scan_button"
+            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="0dp"
             android:layout_height="36dp"
             android:layout_marginEnd="6dp"
@@ -101,11 +103,12 @@
 
         <Button
             android:id="@+id/widget_swipe_button"
+            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="0dp"
             android:layout_height="36dp"
             android:layout_weight="1"
             android:backgroundTint="#2563EB"
-            android:text="Swipe Clean"
+            android:text="@string/widget_swipe_clean"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="11sp"

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.apps.ApkExtractorEngine
@@ -1662,7 +1663,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     fun revokeSafFolder(uriString: String) {
         viewModelScope.launch {
             try {
-                val uri = Uri.parse(uriString)
+                val uri = uriString.toUri()
                 appContext.contentResolver.releasePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

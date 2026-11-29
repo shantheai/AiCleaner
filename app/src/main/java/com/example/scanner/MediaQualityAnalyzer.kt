@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import com.example.domain.model.FileCategory
 import com.example.domain.model.ScannedFile
 import com.example.domain.model.SimilarMediaGroup
@@ -207,13 +209,13 @@ class MediaQualityAnalyzer(private val context: Context) {
         }
 
         fun computeDHash(source: Bitmap): Long {
-            val scaled = Bitmap.createScaledBitmap(source, 9, 8, true)
+            val scaled = source.scale(9, 8)
             var hash = 0L
             var bit = 0
             for (y in 0 until 8) {
                 for (x in 0 until 8) {
-                    val left = luminance(scaled.getPixel(x, y))
-                    val right = luminance(scaled.getPixel(x + 1, y))
+                    val left = luminance(scaled[x, y])
+                    val right = luminance(scaled[x + 1, y])
                     if (left > right) {
                         hash = hash or (1L shl bit)
                     }
@@ -226,11 +228,11 @@ class MediaQualityAnalyzer(private val context: Context) {
 
         /** Computes 64-bit 2D DCT Perceptual Hash (pHash) on a 32x32 grayscale reduction. */
         fun computePHash(source: Bitmap): Long {
-            val scaled = Bitmap.createScaledBitmap(source, DCT_N, DCT_N, true)
+            val scaled = source.scale(DCT_N, DCT_N)
             val luma = DoubleArray(DCT_N * DCT_N)
             for (y in 0 until DCT_N) {
                 for (x in 0 until DCT_N) {
-                    luma[y * DCT_N + x] = luminance(scaled.getPixel(x, y)).toDouble()
+                    luma[y * DCT_N + x] = luminance(scaled[x, y]).toDouble()
                 }
             }
             if (scaled !== source) scaled.recycle()
@@ -290,11 +292,11 @@ class MediaQualityAnalyzer(private val context: Context) {
         fun estimateDualSharpness(source: Bitmap): Double {
             val w = 128
             val h = 128
-            val scaled = Bitmap.createScaledBitmap(source, w, h, true)
+            val scaled = source.scale(w, h)
             val gray = DoubleArray(w * h)
             for (y in 0 until h) {
                 for (x in 0 until w) {
-                    gray[y * w + x] = luminance(scaled.getPixel(x, y)).toDouble()
+                    gray[y * w + x] = luminance(scaled[x, y]).toDouble()
                 }
             }
             if (scaled !== source) scaled.recycle()
@@ -352,11 +354,11 @@ class MediaQualityAnalyzer(private val context: Context) {
         fun estimateExposureHistogram(source: Bitmap): ExposureHistogramReport {
             val w = 64
             val h = 64
-            val scaled = Bitmap.createScaledBitmap(source, w, h, true)
+            val scaled = source.scale(w, h)
             val samples = IntArray(w * h)
             for (y in 0 until h) {
                 for (x in 0 until w) {
-                    samples[y * w + x] = luminance(scaled.getPixel(x, y))
+                    samples[y * w + x] = luminance(scaled[x, y])
                 }
             }
             if (scaled !== source) scaled.recycle()

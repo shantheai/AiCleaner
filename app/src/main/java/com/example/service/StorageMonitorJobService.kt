@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import com.example.data.database.CleanerDatabase
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.CleanerHistoryRepository
@@ -91,10 +92,12 @@ class StorageMonitorJobService : JobService() {
             if (existing) return
 
             val component = ComponentName(context, StorageMonitorJobService::class.java)
-            val jobInfo = JobInfo.Builder(JOB_ID, component)
+            val jobInfoBuilder = JobInfo.Builder(JOB_ID, component)
                 .setPeriodic(PERIODIC_INTERVAL_MS)
-                .setRequiresBatteryNotLow(true)
-                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                jobInfoBuilder.setRequiresBatteryNotLow(true)
+            }
+            val jobInfo = jobInfoBuilder.build()
             try {
                 scheduler.schedule(jobInfo)
             } catch (_: Exception) {

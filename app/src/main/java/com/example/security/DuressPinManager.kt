@@ -2,6 +2,7 @@ package com.example.security
 
 import android.content.Context
 import android.util.Base64
+import androidx.core.content.edit
 import com.example.domain.model.PinAuthOutcome
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -45,11 +46,11 @@ class DuressPinManager(context: Context) {
         }
         val salt = generateSalt()
         val hash = derivePinHash(clean, salt)
-        prefs.edit()
-            .putString(KEY_PRIMARY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString(KEY_PRIMARY_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
-            .putLong(KEY_LAST_VAULT_ACCESS_MS, System.currentTimeMillis())
-            .apply()
+        prefs.edit {
+            putString(KEY_PRIMARY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            putString(KEY_PRIMARY_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+            putLong(KEY_LAST_VAULT_ACCESS_MS, System.currentTimeMillis())
+        }
         return true to "Primary Vault PIN saved (PBKDF2-SHA256, 100k iterations)."
     }
 
@@ -66,19 +67,22 @@ class DuressPinManager(context: Context) {
         }
         val salt = generateSalt()
         val hash = derivePinHash(clean, salt)
-        prefs.edit()
-            .putString(KEY_DURESS_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString(KEY_DURESS_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
-            .apply()
+        prefs.edit {
+            putString(KEY_DURESS_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            putString(KEY_DURESS_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+        }
         return true to "Duress PIN configured. Entering it opens the isolated Decoy Vault."
     }
 
     fun clearDuressPin() {
-        prefs.edit().remove(KEY_DURESS_HASH).remove(KEY_DURESS_SALT).apply()
+        prefs.edit {
+            remove(KEY_DURESS_HASH)
+            remove(KEY_DURESS_SALT)
+        }
     }
 
     fun clearAllPins() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 
     fun authenticatePin(enteredPin: String): PinAuthOutcome {
@@ -97,7 +101,7 @@ class DuressPinManager(context: Context) {
     }
 
     fun recordVaultAccessNow() {
-        prefs.edit().putLong(KEY_LAST_VAULT_ACCESS_MS, System.currentTimeMillis()).apply()
+        prefs.edit { putLong(KEY_LAST_VAULT_ACCESS_MS, System.currentTimeMillis()) }
     }
 
     fun getLastVaultAccessMs(): Long = prefs.getLong(KEY_LAST_VAULT_ACCESS_MS, 0L)

@@ -3,6 +3,7 @@ package com.example.scanner
 import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
+import androidx.core.net.toUri
 import com.example.data.database.GrantedFolderEntity
 import com.example.data.database.WhitelistEntity
 import com.example.data.storage.DeviceStorageProvider
@@ -117,7 +118,7 @@ class StorageScannerEngine(
 
             for (folder in grantedFolders) {
                 currentCoroutineContext().ensureActive()
-                val treeUri = Uri.parse(folder.uriString)
+                val treeUri = folder.uriString.toUri()
                 storageProvider.enumerateSafTree(
                     treeUri = treeUri,
                     folderLabel = folder.displayName,

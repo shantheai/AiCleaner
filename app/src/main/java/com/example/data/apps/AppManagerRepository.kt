@@ -79,7 +79,7 @@ class AppManagerRepository(private val context: Context) {
                     pm.getPackageInfo(pkg, 0)
                 }
 
-                val label = pm.getApplicationLabel(appInfo)?.toString() ?: pkg
+                val label = pm.getApplicationLabel(appInfo).toString().ifBlank { pkg }
                 val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 var apkSize = calculateApkBundleSize(appInfo)
                 var dataBytes: Long? = null

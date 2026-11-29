@@ -58,13 +58,13 @@ class CleaningEngine(private val context: Context) {
                     )
                 )
 
-                val shouldUseTrash = useSafeTrashVault &&
-                    trashVaultManager != null &&
+                val vault = if (useSafeTrashVault &&
                     file.source == FileSource.EXTERNAL_STORAGE &&
                     file.absolutePath != null
+                ) trashVaultManager else null
 
-                val removed = if (shouldUseTrash && trashVaultManager != null) {
-                    val trashed = trashVaultManager.moveToTrash(file, trashRetentionDays)
+                val removed = if (vault != null) {
+                    val trashed = vault.moveToTrash(file, trashRetentionDays)
                     if (trashed) {
                         movedToTrashCount++
                         true

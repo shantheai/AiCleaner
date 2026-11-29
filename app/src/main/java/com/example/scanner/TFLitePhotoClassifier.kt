@@ -3,7 +3,8 @@ package com.example.scanner
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import com.example.domain.model.ScannedFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -225,7 +226,7 @@ class TFLitePhotoClassifier(
         val scaled = if (sourceBitmap.width == inputWidth && sourceBitmap.height == inputHeight) {
             sourceBitmap
         } else {
-            Bitmap.createScaledBitmap(sourceBitmap, inputWidth, inputHeight, true)
+            sourceBitmap.scale(inputWidth, inputHeight)
         }
         try {
             val inputBuffer = bitmapToInputBuffer(scaled, inputWidth, inputHeight, inputDataType)
@@ -282,7 +283,7 @@ class TFLitePhotoClassifier(
         if (absPath != null && File(absPath).canRead()) {
             File(absPath).inputStream()
         } else {
-            appContext.contentResolver.openInputStream(Uri.parse(file.uriString))
+            appContext.contentResolver.openInputStream(file.uriString.toUri())
         }
     } catch (_: Exception) {
         null

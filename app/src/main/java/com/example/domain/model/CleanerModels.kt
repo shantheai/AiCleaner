@@ -3,6 +3,7 @@ package com.example.domain.model
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.core.net.toUri
 
 /**
  * Native Material 3 Themes: Deep Liquid Glass (default), Light Emerald, Charcoal Emerald, AMOLED Black, Neutral Dark, and Follow System.
@@ -166,7 +167,7 @@ data class ScannedFile(
     val aiCategory: String? = null,
     val aiConfidencePercent: Int? = null
 ) {
-    val uri: Uri get() = Uri.parse(uriString)
+    val uri: Uri get() = uriString.toUri()
 }
 
 // Note (P0-7 Audit): Classes containing kotlin.collections.List use @Stable rather than @Immutable

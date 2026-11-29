@@ -29,7 +29,7 @@ class ApkAnalyzer(private val context: Context) {
                 pm.getPackageArchiveInfo(absolutePath, 0)
             } ?: return null
 
-            val pkgName = archiveInfo.packageName ?: return null
+            val pkgName = archiveInfo.packageName.takeIf { it.isNotBlank() } ?: return null
             val apkVersionName = archiveInfo.versionName ?: "1.0"
             val apkVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 archiveInfo.longVersionCode

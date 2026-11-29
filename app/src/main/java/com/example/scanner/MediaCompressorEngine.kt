@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
 import androidx.annotation.OptIn
+import androidx.core.graphics.scale
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -85,7 +86,7 @@ class MediaCompressorEngine(private val context: Context) {
             val targetW = (decoded.width * clampedScale).roundToInt().coerceAtLeast(120)
             val targetH = (decoded.height * clampedScale).roundToInt().coerceAtLeast(120)
             val scaled = if (clampedScale < 0.99f) {
-                Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+                decoded.scale(targetW, targetH)
             } else {
                 decoded
             }
@@ -357,7 +358,7 @@ class MediaCompressorEngine(private val context: Context) {
 
                 continuation.invokeOnCancellation {
                     finished = true
-                    pollRunnable?.let { mainHandler.removeCallbacks(it) }
+                    mainHandler.removeCallbacks(pollRunnable)
                     mainHandler.post {
                         try {
                             transformer.cancel()
@@ -372,7 +373,7 @@ class MediaCompressorEngine(private val context: Context) {
                     mainHandler.postDelayed(pollRunnable, 200L)
                 } catch (_: Exception) {
                     finished = true
-                    pollRunnable?.let { mainHandler.removeCallbacks(it) }
+                    mainHandler.removeCallbacks(pollRunnable)
                     if (outFile.exists()) outFile.delete()
                     if (continuation.isActive) continuation.resume(null)
                 }
@@ -487,7 +488,7 @@ class MediaCompressorEngine(private val context: Context) {
                 bufferInfo.offset = 0
                 bufferInfo.size = sampleSize
                 bufferInfo.presentationTimeUs = extractor.sampleTime
-                bufferInfo.flags = extractor.sampleFlags
+                bufferInfo.flags = mapExtractorFlagsToCodecFlags(extractor.sampleFlags)
                 muxer.writeSampleData(muxVideoTrack, buffer, bufferInfo)
                 extractor.advance()
             }
@@ -503,7 +504,7 @@ class MediaCompressorEngine(private val context: Context) {
                     bufferInfo.offset = 0
                     bufferInfo.size = sampleSize
                     bufferInfo.presentationTimeUs = extractor.sampleTime
-                    bufferInfo.flags = extractor.sampleFlags
+                    bufferInfo.flags = mapExtractorFlagsToCodecFlags(extractor.sampleFlags)
                     muxer.writeSampleData(muxAudioTrack, buffer, bufferInfo)
                     extractor.advance()
                 }
@@ -567,5 +568,18 @@ class MediaCompressorEngine(private val context: Context) {
         } catch (_: Exception) {
             0L
         }
+    }
+
+    private fun mapExtractorFlagsToCodecFlags(sampleFlags: Int): Int {
+        var codecFlags = 0
+        if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+            codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            (sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0
+        ) {
+            codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+        }
+        return codecFlags
     }
 }

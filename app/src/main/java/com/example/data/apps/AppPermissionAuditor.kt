@@ -1,6 +1,7 @@
 package com.example.data.apps
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withContext
  */
 class AppPermissionAuditor(private val context: Context) {
 
+    @SuppressLint("InlinedApi")
     private val trackedPermissions = mapOf(
         Manifest.permission.CAMERA to ("Camera" to 20),
         Manifest.permission.RECORD_AUDIO to ("Microphone" to 22),
@@ -60,7 +62,7 @@ class AppPermissionAuditor(private val context: Context) {
                 }
 
                 val appInfo = pkgInfo.applicationInfo ?: continue
-                val label = pm.getApplicationLabel(appInfo)?.toString() ?: pkg
+                val label = pm.getApplicationLabel(appInfo).toString().ifBlank { pkg }
                 val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
 
                 val requested = pkgInfo.requestedPermissions ?: emptyArray()

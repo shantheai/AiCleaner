@@ -1,6 +1,7 @@
 package com.example.scanner
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
@@ -84,13 +85,14 @@ class ResidualLeftoverHunter(private val context: Context) {
     private fun getInstalledPackageNames(): Set<String> {
         return try {
             val pm = context.packageManager
-            val packages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0L))
+            val launcherIntent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0L))
             } else {
                 @Suppress("DEPRECATION")
-                pm.getInstalledPackages(0)
+                pm.queryIntentActivities(launcherIntent, 0)
             }
-            packages.map { it.packageName }.toSet()
+            resolveInfos.mapNotNull { it.activityInfo?.packageName }.toSet()
         } catch (_: Exception) {
             emptySet()
         }

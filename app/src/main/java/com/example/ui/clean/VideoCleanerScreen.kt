@@ -2,7 +2,7 @@ package com.example.ui.clean
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -537,7 +537,7 @@ private fun readVideoMetadataSafely(context: Context, file: ScannedFile): VideoT
         if (abs != null && File(abs).canRead()) {
             retriever.setDataSource(abs)
         } else {
-            retriever.setDataSource(context, Uri.parse(file.uriString))
+            retriever.setDataSource(context, file.uriString.toUri())
         }
         val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
         val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0

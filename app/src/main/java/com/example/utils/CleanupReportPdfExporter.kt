@@ -1,11 +1,11 @@
 package com.example.utils
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import androidx.core.graphics.toColorInt
 import com.example.data.database.CleanHistoryEntity
 import com.example.data.database.ScanHistoryEntity
 import com.example.domain.model.CleanResultSummary
@@ -45,32 +45,32 @@ object CleanupReportPdfExporter {
             val generatedAt = dateFmt.format(Date())
 
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#101827")
+                color = "#101827".toColorInt()
                 textSize = 20f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
             val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#65748B")
+                color = "#65748B".toColorInt()
                 textSize = 10.5f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             }
             val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#0B6E8A")
+                color = "#0B6E8A".toColorInt()
                 textSize = 13f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             }
             val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#253247")
+                color = "#253247".toColorInt()
                 textSize = 10.5f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             }
             val monoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#253247")
+                color = "#253247".toColorInt()
                 textSize = 9.5f
                 typeface = Typeface.MONOSPACE
             }
             val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#D8E2EE")
+                color = "#D8E2EE".toColorInt()
                 strokeWidth = 1f
             }
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer circular halo ring -->
+    <path
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z"
+        android:fillColor="#00000000"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFFFF" />
+
+    <!-- AI Core body with inner visor cutout -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M37,35 L71,35 Q76,35 76,40 L76,68 Q76,73 71,73 L37,73 Q32,73 32,68 L32,40 Q32,35 37,35 Z M40,44 L68,44 Q71,44 71,47 L71,61 Q71,64 68,64 L40,64 Q37,64 37,61 L37,47 Q37,44 40,44 Z" />
+
+    <!-- AI eyes inside visor -->
+    <path
+        android:pathData="M46.5,51.5 A3.5,4.2 0 1,1 46.49,51.5 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M61.5,51.5 A3.5,4.2 0 1,1 61.49,51.5 Z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- Top-right cleaning sparkle -->
+    <path
+        android:pathData="M77,25 L78.8,29.7 L83.5,31.5 L78.8,33.3 L77,38 L75.2,33.3 L70.5,31.5 L75.2,29.7 Z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- Bottom-left micro-sparkle -->
+    <path
+        android:pathData="M30,72 L31.1,74.9 L34,76 L31.1,77.1 L30,80 L28.9,77.1 L26,76 L28.9,74.9 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
