@@ -811,3 +811,41 @@ data class PlayComplianceAudit(
     val cloudSyncBoundaryLabel: String = "Local-Only (Cloud-Ready Adapter)"
 )
 
+enum class UsageTimeframe(val labelEn: String, val labelHi: String, val days: Int) {
+    LAST_24H("Last 24 hours", "पिछले 24 घंटे", 1),
+    LAST_7D("Last 7 days", "पिछले 7 दिन", 7),
+    LAST_30D("Last 30 days", "पिछले 30 दिन", 30)
+}
+
+@Immutable
+data class DailyScreenTimeBar(
+    val dayLabel: String,
+    val durationMs: Long,
+    val dayStartMs: Long
+)
+
+@Immutable
+data class AppUsageMetricItem(
+    val packageName: String,
+    val appName: String,
+    val screenTimeMs: Long = 0L,
+    val launchCount: Int = 0,
+    val dataBytes: Long = 0L,
+    val storageBytes: Long = 0L,
+    val lastUsedMs: Long = 0L
+)
+
+@Immutable
+data class AppsUsageOverviewSnapshot(
+    val timeframe: UsageTimeframe = UsageTimeframe.LAST_7D,
+    val dailyBars: List<DailyScreenTimeBar> = emptyList(),
+    val maxDayHours: Float = 1f,
+    val topByOpens: List<AppUsageMetricItem> = emptyList(),
+    val topByScreenTime: List<AppUsageMetricItem> = emptyList(),
+    val topByData: List<AppUsageMetricItem> = emptyList(),
+    val totalDataBytes: Long = 0L,
+    val hasUsagePermission: Boolean = false,
+    val hasDataStats: Boolean = false
+)
+
+

@@ -89,6 +89,52 @@ object PermissionHelper {
         }
     }
 
+    fun hasNotificationListenerAccess(context: Context): Boolean {
+        return try {
+            val flat = Settings.Secure.getString(
+                context.contentResolver,
+                "enabled_notification_listeners"
+            ) ?: return false
+            flat.split(":").any { entry ->
+                entry.startsWith("${context.packageName}/") || entry.contains(context.packageName)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun createNotificationListenerSettingsIntent(): Intent {
+        return Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun createAppNotificationSettingsIntent(packageName: String): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+    }
+
+    fun createBatteryUsageIntent(): Intent {
+        return Intent(Intent.ACTION_POWER_USAGE_SUMMARY).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun createBatterySaverSettingsIntent(): Intent {
+        return Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
     fun legacyStoragePermissions(): Array<String> {
         return if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q) {
             arrayOf(

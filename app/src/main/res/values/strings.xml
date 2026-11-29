@@ -9,6 +9,7 @@
     <string name="channel_storage_critical_desc">High-priority warnings when device storage exceeds 95%</string>
     <string name="channel_weekly_summary_name">Weekly Storage Summary</string>
     <string name="channel_weekly_summary_desc">Optional weekly overview of storage health</string>
+    <string name="notification_listener_label">Ai Cleaner Notification Counter</string>
 
     <!-- Quick Settings Tile & Widget -->
     <string name="quick_tile_label">Ai Cleaner Scan</string>

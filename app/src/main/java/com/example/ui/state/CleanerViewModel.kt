@@ -364,6 +364,28 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private val _appGrowthDeltas = MutableStateFlow<List<com.example.domain.model.AppGrowthDelta>>(emptyList())
     val appGrowthDeltas: StateFlow<List<com.example.domain.model.AppGrowthDelta>> = _appGrowthDeltas.asStateFlow()
 
+    private val _earliestAppSnapshotMs = MutableStateFlow<Long?>(null)
+    val earliestAppSnapshotMs: StateFlow<Long?> = _earliestAppSnapshotMs.asStateFlow()
+
+    private val _selectedUsageTimeframe = MutableStateFlow(com.example.domain.model.UsageTimeframe.LAST_7D)
+    val selectedUsageTimeframe: StateFlow<com.example.domain.model.UsageTimeframe> = _selectedUsageTimeframe.asStateFlow()
+
+    private val _appsUsageOverview = MutableStateFlow(com.example.domain.model.AppsUsageOverviewSnapshot())
+    val appsUsageOverview: StateFlow<com.example.domain.model.AppsUsageOverviewSnapshot> = _appsUsageOverview.asStateFlow()
+
+    private val _hasNotificationAccess = MutableStateFlow(
+        com.example.utils.PermissionHelper.hasNotificationListenerAccess(appContext)
+    )
+    val hasNotificationAccess: StateFlow<Boolean> = _hasNotificationAccess.asStateFlow()
+
+    val appNotificationStats: StateFlow<List<com.example.data.database.AppNotificationStatEntity>> =
+        historyRepository.observeAppNotificationStats()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = emptyList()
+            )
+
     private val _appTrackerReports = MutableStateFlow<List<com.example.domain.model.AppTrackerReport>>(emptyList())
     val appTrackerReports: StateFlow<List<com.example.domain.model.AppTrackerReport>> = _appTrackerReports.asStateFlow()
 
@@ -527,10 +549,13 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         val prefs = preferences.value
         val prevStorage = _hasStorageAccess.value
         val prevUsage = _hasUsageAccess.value
+        val prevNotifAccess = _hasNotificationAccess.value
         val nowStorage = com.example.utils.PermissionHelper.hasFullStorageAccess(appContext)
         val nowUsage = com.example.utils.PermissionHelper.hasUsageStatsAccess(appContext)
+        val nowNotifAccess = com.example.utils.PermissionHelper.hasNotificationListenerAccess(appContext)
         _hasStorageAccess.value = nowStorage
         _hasUsageAccess.value = nowUsage
+        _hasNotificationAccess.value = nowNotifAccess
         refreshStorageStats()
         refreshDeviceHealth()
 
@@ -565,6 +590,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         if (!prevUsage && nowUsage) {
             showBanner("App usage access granted! Loading full app data, cache & dormant stats...")
             loadInstalledApps()
+        }
+        if (!prevNotifAccess && nowNotifAccess) {
+            showBanner("Notification access granted! Counting notifying apps locally on-device.")
         }
     }
 
@@ -678,7 +706,31 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             withContext(Dispatchers.IO) {
                 historyRepository.recordAppSizeSnapshotsIfDue(loaded)
                 val snaps = historyRepository.getAppSizeSnapshotsLast7Days()
+                _earliestAppSnapshotMs.value = historyRepository.getEarliestAppSnapshotTimestamp()
                 _appGrowthDeltas.value = com.example.scanner.SmartClutterAnalyzers.computeAppGrowthDeltas(loaded, snaps)
+                _appsUsageOverview.value = appManager.loadAppsUsageOverview(loaded, _selectedUsageTimeframe.value)
+            }
+        }
+    }
+
+    fun setUsageTimeframe(timeframe: com.example.domain.model.UsageTimeframe) {
+        if (_selectedUsageTimeframe.value == timeframe) return
+        _selectedUsageTimeframe.value = timeframe
+        refreshAppsUsageOverview()
+    }
+
+    fun refreshAppsUsageOverview() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val apps = _installedApps.value
+            _appsUsageOverview.value = appManager.loadAppsUsageOverview(apps, _selectedUsageTimeframe.value)
+        }
+    }
+
+    fun clearNotificationStats() {
+        viewModelScope.launch(Dispatchers.IO) {
+            historyRepository.clearAppNotificationStats()
+            withContext(Dispatchers.Main) {
+                showBanner("Notification counters reset.")
             }
         }
     }

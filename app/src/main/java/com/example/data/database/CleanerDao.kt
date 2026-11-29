@@ -212,6 +212,9 @@ interface CleanerDao {
     @Query("SELECT MAX(capturedAtMs) FROM app_size_snapshots")
     suspend fun getLatestAppSnapshotTimestamp(): Long?
 
+    @Query("SELECT MIN(capturedAtMs) FROM app_size_snapshots")
+    suspend fun getEarliestAppSnapshotTimestamp(): Long?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAppSizeSnapshots(snapshots: List<AppSizeSnapshotEntity>)
 
@@ -245,4 +248,17 @@ interface CleanerDao {
 
     @Query("DELETE FROM automation_rules")
     suspend fun clearAutomationRules()
+
+    // Opt-in Offline Notification Volume Counter (Room v8)
+    @Query("SELECT * FROM app_notification_counts ORDER BY countLast7Days DESC, lastPostedMs DESC")
+    fun observeAppNotificationStats(): Flow<List<AppNotificationStatEntity>>
+
+    @Query("SELECT * FROM app_notification_counts WHERE packageName = :packageName LIMIT 1")
+    suspend fun getAppNotificationStat(packageName: String): AppNotificationStatEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAppNotificationStat(stat: AppNotificationStatEntity)
+
+    @Query("DELETE FROM app_notification_counts")
+    suspend fun clearAppNotificationStats()
 }

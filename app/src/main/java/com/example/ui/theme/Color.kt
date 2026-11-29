@@ -70,6 +70,14 @@ val LiquidGlassMuted = Color(0xFF8B97A8)         // Calm muted metadata ink
 val ChartVioletDark = Color(0xFFA78BFA)          // Luminous frosted violet for Videos slice (dark)
 val ChartVioletLight = Color(0xFF7C3AED)         // High-contrast violet for Videos slice (light)
 
+// Apps Overview vibrant bento accents (layered over Liquid Glass base)
+val BentoEmeraldSurface = Color(0xFF43C884)      // Vibrant emerald Installed card & Grant Access CTA
+val BentoEmeraldOnSurface = Color(0xFF071A11)    // High-contrast dark ink on vibrant emerald
+val BentoAmberSurface = Color(0xFFF5A623)        // Warm vibrant amber-gold App Storage % card
+val BentoAmberOnSurface = Color(0xFF1F1302)      // High-contrast dark ink on vibrant amber
+val BentoCoralBadge = Color(0xFFF05568)          // Crisp coral metric badge & high-usage bar peak
+val BentoCoralOnBadge = Color(0xFFFFFFFF)        // High-contrast white ink on coral badge
+
 @Immutable
 data class GlassPalette(
     val isDark: Boolean,

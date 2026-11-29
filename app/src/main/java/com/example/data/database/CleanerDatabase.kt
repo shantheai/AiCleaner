@@ -24,9 +24,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DataIntegrityRecordEntity::class,
         BatteryTelemetryEntity::class,
         AppSizeSnapshotEntity::class,
-        AutomationRuleEntity::class
+        AutomationRuleEntity::class,
+        AppNotificationStatEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class CleanerDatabase : RoomDatabase() {
@@ -284,6 +285,22 @@ abstract class CleanerDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `app_notification_counts` (
+                        `packageName` TEXT PRIMARY KEY NOT NULL,
+                        `countLast7Days` INTEGER NOT NULL DEFAULT 0,
+                        `countTotal` INTEGER NOT NULL DEFAULT 0,
+                        `windowStartMs` INTEGER NOT NULL DEFAULT 0,
+                        `lastPostedMs` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): CleanerDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -297,7 +314,8 @@ abstract class CleanerDatabase : RoomDatabase() {
                         MIGRATION_3_4,
                         MIGRATION_4_5,
                         MIGRATION_5_6,
-                        MIGRATION_6_7
+                        MIGRATION_6_7,
+                        MIGRATION_7_8
                     )
                     .build()
                     .also { INSTANCE = it }

@@ -75,6 +75,7 @@ import com.example.domain.model.AiCoreState
 import com.example.domain.model.FileCategory
 import com.example.security.BiometricLockHelper
 import com.example.ui.apps.AppPrivacyAuditScreen
+import com.example.ui.apps.AppsOverviewScreen
 import com.example.ui.apps.AppsScreen
 import com.example.ui.automation.AutomationCenterScreen
 import com.example.ui.clean.CleanScreen
@@ -97,6 +98,9 @@ import com.example.ui.diagnostics.ChargingAnimationScreen
 import com.example.ui.diagnostics.DeviceHealthScreen
 import com.example.ui.diagnostics.HardwareLabScreen
 import com.example.ui.home.HomeScreen
+import com.example.ui.home.MediaOverviewScreen
+import com.example.ui.home.SleepModeScreen
+import com.example.ui.home.SmartTipsScreen
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.privacy.PrivacyCenterScreen
 import com.example.ui.rules.SmartRulesScreen
@@ -155,9 +159,15 @@ object CleanerRoutes {
     const val ABOUT = "about"
     const val VIDEO_CLEANER = "video_cleaner"
     const val CLEANING_HISTORY = "cleaning_history"
+    const val APPS_OVERVIEW = "apps_overview"
+    const val SLEEP_MODE = "sleep_mode"
+    const val SMART_TIPS = "smart_tips"
+    const val MEDIA_OVERVIEW = "media_overview"
+    const val APPS_FILTERED = "apps_filtered/{filterName}"
     const val CATEGORY_DETAIL = "category/{catName}"
 
     fun categoryRoute(category: FileCategory): String = "category/${category.name}"
+    fun appsFilteredRoute(filterName: String): String = "apps_filtered/$filterName"
 }
 
 private val MainNavDestinations = listOf(
@@ -239,6 +249,11 @@ fun CleanerAppRoot(
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val hasStorageAccess by viewModel.hasStorageAccess.collectAsStateWithLifecycle()
     val hasUsageAccess by viewModel.hasUsageAccess.collectAsStateWithLifecycle()
+    val hasNotificationAccess by viewModel.hasNotificationAccess.collectAsStateWithLifecycle()
+    val appsUsageOverview by viewModel.appsUsageOverview.collectAsStateWithLifecycle()
+    val selectedUsageTimeframe by viewModel.selectedUsageTimeframe.collectAsStateWithLifecycle()
+    val earliestAppSnapshotMs by viewModel.earliestAppSnapshotMs.collectAsStateWithLifecycle()
+    val appNotificationStats by viewModel.appNotificationStats.collectAsStateWithLifecycle()
     val cacheClearSession by viewModel.cacheClearSession.collectAsStateWithLifecycle()
     val deviceHealth by viewModel.deviceHealth.collectAsStateWithLifecycle()
     val benchmarkProgress by viewModel.benchmarkProgress.collectAsStateWithLifecycle()
@@ -472,6 +487,46 @@ fun CleanerAppRoot(
         }
     }
 
+    fun requestNotificationAccessNow() {
+        try {
+            context.startActivity(PermissionHelper.createNotificationListenerSettingsIntent())
+        } catch (_: Exception) {
+            viewModel.showBanner("Open Android Settings → Notification Access → Enable AI Cleaner.")
+        }
+    }
+
+    fun openAppNotificationSettingsNow(packageName: String) {
+        try {
+            context.startActivity(PermissionHelper.createAppNotificationSettingsIntent(packageName))
+        } catch (_: Exception) {
+            try {
+                context.startActivity(viewModel.appManager.createAppInfoIntent(packageName))
+            } catch (_: Exception) {
+                viewModel.showBanner("Could not open notification settings for this app.")
+            }
+        }
+    }
+
+    fun openBatteryUsageNow() {
+        try {
+            context.startActivity(PermissionHelper.createBatteryUsageIntent())
+        } catch (_: Exception) {
+            try {
+                context.startActivity(PermissionHelper.createBatterySaverSettingsIntent())
+            } catch (_: Exception) {
+                viewModel.showBanner("Open Android Settings → Battery to inspect per-app battery usage.")
+            }
+        }
+    }
+
+    fun openBatterySaverNow() {
+        try {
+            context.startActivity(PermissionHelper.createBatterySaverSettingsIntent())
+        } catch (_: Exception) {
+            viewModel.showBanner("Open Android Settings → Battery → Battery Saver.")
+        }
+    }
+
     fun triggerSmartScanWithPermissionCheck() {
         if (!hasStorageAccess && grantedFolders.isEmpty()) {
             showStoragePermissionDialog = true
@@ -632,7 +687,9 @@ fun CleanerAppRoot(
                             HomeScreen(
                                 storageSummary = storageSummary,
                                 deviceHealth = deviceHealth,
+                                scanProgress = scanProgress,
                                 scanResult = scanResult,
+                                installedApps = installedApps,
                                 aiCoreState = aiCoreState,
                                 recommendations = recommendations,
                                 latestScan = scanHistory.firstOrNull(),
@@ -653,6 +710,17 @@ fun CleanerAppRoot(
                                     if (!scanResult.hasCompletedScan && !scanProgress.isScanning) {
                                         triggerSmartScanWithPermissionCheck()
                                     }
+                                },
+                                onScanForCleanupsClick = {
+                                    triggerSmartScanWithPermissionCheck()
+                                },
+                                onStopScanClick = { viewModel.stopScan() },
+                                onOpenSleepMode = { navController.navigate(CleanerRoutes.SLEEP_MODE) },
+                                onOpenTips = { navController.navigate(CleanerRoutes.SMART_TIPS) },
+                                onOpenMediaOverview = { navController.navigate(CleanerRoutes.MEDIA_OVERVIEW) },
+                                onOpenAppsOverview = {
+                                    viewModel.refreshAppsUsageOverview()
+                                    navController.navigate(CleanerRoutes.APPS_OVERVIEW)
                                 },
                                 onOpenSwipeReview = { navController.navigate(CleanerRoutes.SWIPE_REVIEW) },
                                 onOpenCategory = { cat -> navController.navigate(CleanerRoutes.categoryRoute(cat)) },
@@ -865,6 +933,172 @@ fun CleanerAppRoot(
                                     }
                                 },
                                 onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = CleanerRoutes.APPS_FILTERED,
+                            arguments = listOf(navArgument("filterName") { type = NavType.StringType })
+                        ) { backStackEntry ->
+                            val filterName = backStackEntry.arguments?.getString("filterName")
+                            AppsScreen(
+                                apps = installedApps,
+                                appGrowthDeltas = appGrowthDeltas,
+                                isLoading = appsLoading,
+                                hasUsageAccess = hasUsageAccess,
+                                cacheClearSession = cacheClearSession,
+                                hindi = preferences.hindiEnabled,
+                                getAppIconBitmap = { pkg -> viewModel.getAppIconBitmap(pkg) },
+                                onRefresh = { viewModel.loadInstalledApps() },
+                                onRequestUsageAccess = { requestUsageAccessNow() },
+                                onOpenStorageSettings = { viewModel.openAndroidStorageSettings() },
+                                onOpenGuidedAppCache = { pkg, name -> viewModel.openGuidedAppCache(pkg, name) },
+                                onStartGuidedCacheQueue = { viewModel.startGuidedCacheQueue() },
+                                onAdvanceGuidedCacheQueue = { cleared -> viewModel.advanceGuidedCacheQueue(cleared) },
+                                onStopGuidedCacheQueue = { viewModel.stopGuidedCacheQueue() },
+                                onOpenPrivacyAudit = { navController.navigate(CleanerRoutes.APP_PRIVACY_AUDIT) },
+                                onOpenThreatLab = { navController.navigate(CleanerRoutes.THREAT_LAB) },
+                                onExtractApk = { app -> viewModel.extractAppApk(app) },
+                                onOpenAppInfo = { pkg ->
+                                    try {
+                                        context.startActivity(viewModel.appManager.createAppInfoIntent(pkg))
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Could not open Android App Info.")
+                                    }
+                                },
+                                onUninstallApp = { pkg ->
+                                    try {
+                                        context.startActivity(viewModel.appManager.createUninstallIntent(pkg))
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Could not launch uninstall prompt.")
+                                    }
+                                },
+                                onBack = { navController.popBackStack() },
+                                initialFilterName = filterName
+                            )
+                        }
+
+                        composable(CleanerRoutes.APPS_OVERVIEW) {
+                            AppsOverviewScreen(
+                                storageSummary = storageSummary,
+                                installedApps = installedApps,
+                                usageOverview = appsUsageOverview,
+                                selectedTimeframe = selectedUsageTimeframe,
+                                appGrowthDeltas = appGrowthDeltas,
+                                earliestSnapshotMs = earliestAppSnapshotMs,
+                                hasUsageAccess = hasUsageAccess,
+                                hasNotificationAccess = hasNotificationAccess,
+                                notificationStats = appNotificationStats,
+                                hindi = preferences.hindiEnabled,
+                                loadAppIcon = { pkg -> viewModel.getAppIconBitmap(pkg) },
+                                onBack = { navController.popBackStack() },
+                                onSelectTimeframe = { tf -> viewModel.setUsageTimeframe(tf) },
+                                onOpenAppsFiltered = { filter ->
+                                    navController.navigate(CleanerRoutes.appsFilteredRoute(filter))
+                                },
+                                onRequestUsageAccess = { requestUsageAccessNow() },
+                                onRequestNotificationAccess = { requestNotificationAccessNow() },
+                                onClearNotificationStats = { viewModel.clearNotificationStats() },
+                                onOpenAppInfo = { pkg ->
+                                    try {
+                                        context.startActivity(viewModel.appManager.createAppInfoIntent(pkg))
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Could not open Android App Info.")
+                                    }
+                                },
+                                onUninstallApp = { pkg ->
+                                    try {
+                                        context.startActivity(viewModel.appManager.createUninstallIntent(pkg))
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Could not launch uninstall prompt.")
+                                    }
+                                },
+                                onOpenAppNotificationSettings = { pkg -> openAppNotificationSettingsNow(pkg) },
+                                onOpenBatteryUsageSettings = { openBatteryUsageNow() }
+                            )
+                        }
+
+                        composable(CleanerRoutes.SLEEP_MODE) {
+                            SleepModeScreen(
+                                installedApps = installedApps,
+                                hasUsageAccess = hasUsageAccess,
+                                hindi = preferences.hindiEnabled,
+                                loadAppIcon = { pkg -> viewModel.getAppIconBitmap(pkg) },
+                                onBack = { navController.popBackStack() },
+                                onRequestUsageAccess = { requestUsageAccessNow() },
+                                onOpenAppInfo = { pkg ->
+                                    try {
+                                        context.startActivity(viewModel.appManager.createAppInfoIntent(pkg))
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Could not open Android App Info.")
+                                    }
+                                },
+                                onOpenBatterySaver = { openBatterySaverNow() },
+                                onOpenBatteryUsage = { openBatteryUsageNow() }
+                            )
+                        }
+
+                        composable(CleanerRoutes.SMART_TIPS) {
+                            SmartTipsScreen(
+                                storageSummary = storageSummary,
+                                scanResult = scanResult,
+                                installedApps = installedApps,
+                                recommendations = recommendations,
+                                hasNotificationAccess = hasNotificationAccess,
+                                notificationStats = appNotificationStats,
+                                hindi = preferences.hindiEnabled,
+                                onBack = { navController.popBackStack() },
+                                onRunSmartScan = {
+                                    navigateTopLevel(CleanerRoutes.CLEAN)
+                                    triggerSmartScanWithPermissionCheck()
+                                },
+                                onRecommendationClick = { rec ->
+                                    when {
+                                        rec.actionTarget == "request_storage_permission" -> requestFullStorageAccessNow()
+                                        rec.actionTarget == "grant_folder" -> safFolderLauncher.launch(null)
+                                        rec.actionTarget == "apps" -> navController.navigate(CleanerRoutes.APPS_OVERVIEW)
+                                        rec.actionTarget == "messenger" -> navController.navigate(CleanerRoutes.MESSENGER)
+                                        rec.actionTarget == "folder_explorer" -> navController.navigate(CleanerRoutes.FOLDER_EXPLORER)
+                                        rec.actionTarget == "privacy_toolkit" -> navController.navigate(CleanerRoutes.PRIVACY_TOOLKIT)
+                                        rec.actionTarget == "similar" -> navController.navigate(CleanerRoutes.SIMILAR)
+                                        rec.actionTarget == "clean" -> {
+                                            navigateTopLevel(CleanerRoutes.CLEAN)
+                                            triggerSmartScanWithPermissionCheck()
+                                        }
+                                        rec.actionTarget == "downloads" -> navController.navigate(CleanerRoutes.DOWNLOADS)
+                                        rec.actionTarget == "duplicates" -> navController.navigate(CleanerRoutes.DUPLICATES)
+                                        rec.actionTarget.startsWith("category:") -> navController.navigate(CleanerRoutes.LARGE_FILES)
+                                    }
+                                },
+                                onOpenAppsOverview = {
+                                    viewModel.refreshAppsUsageOverview()
+                                    navController.navigate(CleanerRoutes.APPS_OVERVIEW)
+                                },
+                                onOpenDuplicates = { navController.navigate(CleanerRoutes.DUPLICATES) },
+                                onOpenVideoCompressor = { navController.navigate(CleanerRoutes.COMPRESSOR) },
+                                onOpenLargeFiles = { navController.navigate(CleanerRoutes.LARGE_FILES) },
+                                onOpenClean = {
+                                    navigateTopLevel(CleanerRoutes.CLEAN)
+                                    triggerSmartScanWithPermissionCheck()
+                                }
+                            )
+                        }
+
+                        composable(CleanerRoutes.MEDIA_OVERVIEW) {
+                            MediaOverviewScreen(
+                                scanResult = scanResult,
+                                hindi = preferences.hindiEnabled,
+                                onBack = { navController.popBackStack() },
+                                onRunSmartScan = {
+                                    navigateTopLevel(CleanerRoutes.CLEAN)
+                                    triggerSmartScanWithPermissionCheck()
+                                },
+                                onOpenCategory = { cat -> navController.navigate(CleanerRoutes.categoryRoute(cat)) },
+                                onOpenVideoCleaner = { navController.navigate(CleanerRoutes.VIDEO_CLEANER) },
+                                onOpenSwipeReview = { navController.navigate(CleanerRoutes.SWIPE_REVIEW) },
+                                onOpenCompressor = { navController.navigate(CleanerRoutes.COMPRESSOR) },
+                                onOpenDuplicates = { navController.navigate(CleanerRoutes.DUPLICATES) },
+                                onOpenSimilarMedia = { navController.navigate(CleanerRoutes.SIMILAR) }
                             )
                         }
 

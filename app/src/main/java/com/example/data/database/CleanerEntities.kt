@@ -180,3 +180,16 @@ data class AutomationRuleEntity(
     val lastRunMs: Long = 0L,
     val lastResultSummary: String = "Never run yet"
 )
+
+/**
+ * Privacy-first local notification counter (Room v8): stores ONLY packageName and numeric counts.
+ * Zero notification titles, message bodies, or personal content are ever read or persisted.
+ */
+@Entity(tableName = "app_notification_counts")
+data class AppNotificationStatEntity(
+    @PrimaryKey val packageName: String,
+    val countLast7Days: Int = 0,
+    val countTotal: Int = 0,
+    val windowStartMs: Long = 0L,
+    val lastPostedMs: Long = 0L
+)

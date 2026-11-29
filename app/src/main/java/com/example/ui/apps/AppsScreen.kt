@@ -104,11 +104,16 @@ fun AppsScreen(
     onOpenAppInfo: (String) -> Unit,
     onUninstallApp: (String) -> Unit,
     onBack: (() -> Unit)? = null,
+    initialFilterName: String? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
     var query by remember { mutableStateOf("") }
-    var activeFilter by remember { mutableStateOf(AppFilterChip.BIGGEST) }
+    val resolvedInitialFilter = remember(initialFilterName) {
+        AppFilterChip.entries.firstOrNull { it.name.equals(initialFilterName, ignoreCase = true) }
+            ?: AppFilterChip.BIGGEST
+    }
+    var activeFilter by remember(resolvedInitialFilter) { mutableStateOf(resolvedInitialFilter) }
 
     val growthByPkg = remember(appGrowthDeltas) { appGrowthDeltas.associateBy { it.packageName } }
     val totalDetectedCache = remember(apps) { apps.sumOf { it.cacheBytes ?: 0L } }

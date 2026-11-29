@@ -211,6 +211,14 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
         return dao.getAppSizeSnapshotsSince(sevenDaysAgo)
     }
 
+    suspend fun getEarliestAppSnapshotTimestamp(): Long? = dao.getEarliestAppSnapshotTimestamp()
+
+    // Opt-in Offline Notification Volume Counter
+    fun observeAppNotificationStats(): Flow<List<com.example.data.database.AppNotificationStatEntity>> =
+        dao.observeAppNotificationStats()
+
+    suspend fun clearAppNotificationStats() = dao.clearAppNotificationStats()
+
     // Automation Center Rules (WorkManager)
     suspend fun saveAutomationRule(rule: com.example.data.database.AutomationRuleEntity) = dao.insertAutomationRule(rule)
     suspend fun setAutomationRuleEnabled(id: Long, enabled: Boolean) = dao.setAutomationRuleEnabled(id, enabled)
@@ -235,5 +243,6 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
         dao.clearIntegrityRecords()
         dao.clearBatteryTelemetry()
         dao.clearAppSizeSnapshots()
+        dao.clearAppNotificationStats()
     }
 }
