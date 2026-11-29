@@ -258,73 +258,16 @@ private fun LiquidGlassStorageSmartCardContent(
     }
 
     val surfaceModifier = if (useLiquidGlass) {
-        val topSmoked = Color(0x8C142542)
-        val midSmoked = Color(0x740B1528)
-        val bottomSmoked = Color(0x8607101F)
-        Modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(colors = listOf(topSmoked, midSmoked, bottomSmoked))
-            )
-            .drawBehind {
-                // Luminous category prism bloom refracting behind the icon corner
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            tokens.accent.copy(alpha = 0.22f),
-                            tokens.accent.copy(alpha = 0.05f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.16f, size.height * 0.20f),
-                        radius = size.maxDimension * 0.68f
-                    ),
-                    radius = size.maxDimension * 0.68f,
-                    center = Offset(size.width * 0.16f, size.height * 0.20f)
-                )
-                // Curved overhead glass sheen
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.11f),
-                            Color.White.copy(alpha = 0.02f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = size.height * 0.44f
-                    )
-                )
-                // Crisp top-edge specular light reflection
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.50f),
-                            tokens.accent.copy(alpha = 0.30f),
-                            Color.Transparent
-                        )
-                    ),
-                    start = Offset(size.width * 0.09f, 1.dp.toPx()),
-                    end = Offset(size.width * 0.91f, 1.dp.toPx()),
-                    strokeWidth = 1.15.dp.toPx()
-                )
-            }
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.44f),
-                        Color(0xFF7DD3FC).copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.07f),
-                        tokens.accent.copy(alpha = 0.28f)
-                    )
-                ),
-                shape = shape
-            )
+        Modifier.deepLiquidGlassSurface(
+            shape = shape,
+            elevated = false,
+            borderWidth = 0.5.dp
+        )
     } else {
         Modifier
             .clip(shape)
             .background(scheme.surface)
-            .border(width = 1.dp, color = scheme.outlineVariant, shape = shape)
+            .border(width = 0.5.dp, color = scheme.outlineVariant, shape = shape)
     }
 
     Box(
@@ -539,38 +482,14 @@ private fun SmartCardIconBadge(
     tokens: ResolvedAccentTokens,
     useLiquidGlass: Boolean
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(38.dp)
-            .clip(shape)
-            .background(tokens.container)
-            .then(
-                if (useLiquidGlass) {
-                    Modifier.border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.34f),
-                                tokens.accent.copy(alpha = 0.24f)
-                            )
-                        ),
-                        shape = shape
-                    )
-                } else {
-                    Modifier
-                }
-            )
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tokens.accent,
-            modifier = Modifier.size(20.dp)
-        )
-    }
+    val palette = LocalGlassPalette.current
+    // Plain monochrome 24dp outline icon — zero rainbow squircle icon boxes (Anti-AI Rule #1)
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = if (palette.isDark) palette.textPrimary.copy(alpha = 0.88f) else palette.textPrimary,
+        modifier = Modifier.size(24.dp)
+    )
 }
 
 @Composable

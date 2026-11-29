@@ -13,11 +13,11 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.aicleaner.vxqmrn"
+    applicationId = "com.aicleaner.shan"
     minSdk = 24
     targetSdk = 36
-    versionCode = 21
-    versionName = "2.0.1"
+    versionCode = 22
+    versionName = "2.1.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

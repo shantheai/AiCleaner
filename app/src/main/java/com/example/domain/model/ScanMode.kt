@@ -16,18 +16,18 @@ enum class ScanMode(
     val description: String
 ) {
     NORMAL(
-        displayName = "Normal Scan",
-        labelEn = "Normal Scan",
-        labelHi = "सामान्य स्कैन",
-        badgeLabel = "Fast",
+        displayName = "Quick Scan",
+        labelEn = "Quick Scan",
+        labelHi = "क्विक स्कैन",
+        badgeLabel = "Quick",
         description = "Fast scan • Depth 5 • .thumbnails included • Hashes files ≥ 512 KB"
     ),
     DEEP(
         displayName = "Deep Scan",
         labelEn = "Deep Scan",
         labelHi = "डीप स्कैन",
-        badgeLabel = "Forensic",
-        description = "Deep scan • Depth 16 • Hidden files + Magic Bytes + EXIF • Hashes ≥ 4 KB"
+        badgeLabel = "Thorough",
+        description = "Thorough scan • Depth 16 • Hidden files + binary headers + EXIF • Hashes ≥ 4 KB"
     )
 }
 

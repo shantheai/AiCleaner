@@ -717,7 +717,8 @@ fun CleanerAppRoot(
                                 onOpenThreatLab = { navController.navigate(CleanerRoutes.THREAT_LAB) },
                                 onOpenPrivateVault = { navController.navigate(CleanerRoutes.PRIVATE_VAULT) },
                                 onOpenAutomationCenter = { navController.navigate(CleanerRoutes.AUTOMATION_CENTER) },
-                                onOpenCleaningHistory = { navController.navigate(CleanerRoutes.CLEANING_HISTORY) }
+                                onOpenCleaningHistory = { navController.navigate(CleanerRoutes.CLEANING_HISTORY) },
+                                onOpenSearch = { navController.navigate(CleanerRoutes.SEARCH) }
                             )
                         }
 

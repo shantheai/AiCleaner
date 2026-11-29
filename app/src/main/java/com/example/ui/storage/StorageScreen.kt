@@ -268,11 +268,18 @@ fun StorageScreen(
             }
 
             item {
-                Text(
-                    text = FormatUtils.bilingual("Storage breakdown", "स्टोरेज विवरण", hindi),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.textPrimary
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = FormatUtils.bilingual("Storage breakdown", "स्टोरेज विवरण", hindi),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "Category totals reflect indexed accessible files only; Android system & private app data are excluded.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
+                }
             }
 
             items(categories, key = { it.category.name }) { cat ->
@@ -386,7 +393,7 @@ private fun StorageForecastCard(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "Currently at ${storageSummary.usedPercent}% used ($snapshotCount snapshot recorded). Forecasts appear once AI Cleaner records at least 2 snapshots over time.",
+                        text = "Currently at ${storageSummary.usedPercent}% used ($snapshotCount snapshot recorded). Forecasts appear once Ai Cleaner records at least 2 snapshots over time.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AI Cleaner</string>
+    <string name="app_name">Ai Cleaner</string>
     <string name="app_tagline">Smart Clean. More Space.</string>
 
     <!-- Navigation -->
@@ -50,11 +50,11 @@
     <string name="channel_weekly_summary_desc">Optional weekly overview of storage health</string>
 
     <!-- Quick Settings Tile & Widget -->
-    <string name="quick_tile_label">AI Cleaner Scan</string>
+    <string name="quick_tile_label">Ai Cleaner Scan</string>
     <string name="widget_storage_description">Live device storage monitor and 1-tap Smart Clean launcher</string>
 
     <!-- Static Launcher Shortcuts & Share Sheet -->
-    <string name="share_strip_trackers_label">Strip Trackers (AI Cleaner)</string>
+    <string name="share_strip_trackers_label">Strip Trackers (Ai Cleaner)</string>
     <string name="shortcut_deep_clean_short">Deep Clean</string>
     <string name="shortcut_deep_clean_long">Launch Smart Deep Clean</string>
     <string name="shortcut_charging_short">Charging</string>

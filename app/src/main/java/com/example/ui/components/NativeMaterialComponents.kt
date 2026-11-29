@@ -76,7 +76,7 @@ fun NativeTopBar(
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Surface(
-        color = if (useGlass) Color(0xC2060E1E) else palette.glassSurface,
+        color = if (useGlass) Color.Transparent else palette.glassSurface,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -104,7 +104,9 @@ fun NativeTopBar(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -112,7 +114,9 @@ fun NativeTopBar(
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = palette.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -125,16 +129,18 @@ fun NativeTopBar(
                     content = actions
                 )
             }
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = if (useGlass) Color.White.copy(alpha = 0.14f) else palette.glassBorder
-            )
+            if (!useGlass) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = palette.glassBorder
+                )
+            }
         }
     }
 }
 
 /**
- * Standard Android System Settings / Files section label.
+ * OriginOS 7 / M3 Section Label: 12.sp Uppercase Muted with restrained tracking.
  */
 @Composable
 fun NativeSectionHeader(
@@ -143,9 +149,14 @@ fun NativeSectionHeader(
 ) {
     val palette = LocalGlassPalette.current
     Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-        color = palette.primary,
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp)
+        ),
+        color = palette.textMuted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
     )
 }
@@ -270,8 +281,8 @@ fun NativeInsetDivider(
 ) {
     val palette = LocalGlassPalette.current
     HorizontalDivider(
-        thickness = 1.dp,
-        color = palette.glassBorder,
+        thickness = 0.5.dp,
+        color = if (palette.isDark) Color.White.copy(alpha = 0.10f) else palette.glassBorder,
         modifier = modifier.padding(start = startIndent)
     )
 }
@@ -367,9 +378,13 @@ fun NativeListRow(
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = trailingText,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = trailingTextColor ?: palette.textPrimary,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
         if (showChevron && onClick != null) {
@@ -572,27 +587,27 @@ fun CircularGaugeMeter(
             modifier = Modifier.size(ringSize)
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                val strokePx = 10.dp.toPx()
-                val inset = strokePx / 2f + 2.dp.toPx()
+                val strokePx = 6.dp.toPx()
+                val inset = strokePx / 2f + 3.dp.toPx()
                 val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                 val topLeft = Offset(inset, inset)
 
-                // Open-bottom speedometer / classic CCleaner 270-degree arc (135° start, 270° sweep)
+                // Thin-stroke 360-degree optical frosted ring (OriginOS 7 Fig 1)
                 drawArc(
-                    color = trackColor,
-                    startAngle = 135f,
-                    sweepAngle = 270f,
+                    color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else trackColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
 
-                val sweep = (animatedFraction * 270f).coerceAtLeast(if (clampedPercent > 0) 6f else 0f)
+                val sweep = (animatedFraction * 360f).coerceAtLeast(if (clampedPercent > 0) 6f else 0f)
                 if (sweep > 0f) {
                     drawArc(
                         color = activeColor,
-                        startAngle = 135f,
+                        startAngle = -90f,
                         sweepAngle = sweep,
                         useCenter = false,
                         topLeft = topLeft,
@@ -602,49 +617,47 @@ fun CircularGaugeMeter(
                 }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "$clampedPercent%",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = palette.textPrimary,
-                    maxLines = 1
-                )
-                Text(
-                    text = "used",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textMuted,
-                    maxLines = 1
-                )
-            }
+            Text(
+                text = "$clampedPercent%",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = palette.textPrimary,
+                maxLines = 1
+            )
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = usedLabel,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             color = palette.textMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
-        Text(
-            text = secondaryLabel,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = activeColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
+        if (secondaryLabel.isNotBlank()) {
+            Text(
+                text = secondaryLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = palette.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

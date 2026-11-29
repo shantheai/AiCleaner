@@ -555,8 +555,8 @@ fun PrivacyCenterScreen(
                         Glass3DIcon(icon = Icons.Rounded.Policy, tint = palette.primary, contentDescription = "Data control")
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("AI Cleaner Data & Keystore", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                            Text("Export or clear data owned by AI Cleaner only", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                            Text("Ai Cleaner Data & Keystore", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                            Text("Export or clear data owned by Ai Cleaner only", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -575,7 +575,7 @@ fun PrivacyCenterScreen(
                     ) {
                         Icon(Icons.Rounded.Key, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("View Android Keystore Aliases (${keystoreAliases.size})", color = palette.textPrimary)
+                        Text("View Ai Cleaner Keystore Aliases (${keystoreAliases.size})", color = palette.textPrimary)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
@@ -584,11 +584,11 @@ fun PrivacyCenterScreen(
                     ) {
                         Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = palette.danger, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Clear AI Cleaner data", color = palette.danger)
+                        Text("Clear Ai Cleaner data", color = palette.danger)
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Clears AI Cleaner's local database, preferences, Safe Trash, and Private Vault only. Does not erase other apps or personal files outside AI Cleaner.",
+                        text = "Clears Ai Cleaner's local database, preferences, Safe Trash, and Private Vault only. Does not erase other apps or personal files outside Ai Cleaner.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
@@ -633,11 +633,11 @@ fun PrivacyCenterScreen(
     if (showKeystoreDialog) {
         AlertDialog(
             onDismissRequest = { showKeystoreDialog = false },
-            title = { Text("Android Keystore Aliases (Inventory Only)") },
+            title = { Text("Ai Cleaner Keystore Aliases") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "Key material never leaves Android hardware Keystore. Only alias identifiers are listed:",
+                        "Lists Ai Cleaner's own Android Keystore alias identifiers only. Key material never leaves Android hardware Keystore:",
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (keystoreAliases.isEmpty()) {
@@ -679,10 +679,10 @@ fun PrivacyCenterScreen(
     if (wipeConfirmStep == 1) {
         AlertDialog(
             onDismissRequest = { wipeConfirmStep = 0 },
-            title = { Text("Clear AI Cleaner data?") },
+            title = { Text("Clear Ai Cleaner data?") },
             text = {
                 Text(
-                    "This clears data owned by AI Cleaner only: local scan/clean history, whitelist rules, preferences, Safe Trash items, Android Keystore aliases, and files/notes inside Private Vault. Your phone and files outside AI Cleaner are not touched."
+                    "This clears data owned by Ai Cleaner only: local scan/clean history, whitelist rules, preferences, Safe Trash items, Ai Cleaner's own Android Keystore aliases, and files/notes inside Private Vault. Your phone and files outside Ai Cleaner are not touched."
                 )
             },
             confirmButton = {
@@ -697,16 +697,16 @@ fun PrivacyCenterScreen(
     } else if (wipeConfirmStep == 2) {
         AlertDialog(
             onDismissRequest = { wipeConfirmStep = 0 },
-            title = { Text("Confirm clearing AI Cleaner data") },
+            title = { Text("Confirm clearing Ai Cleaner data") },
             text = {
-                Text("Items stored inside Private Vault and Safe Trash cannot be recovered once AI Cleaner data is cleared. Continue?")
+                Text("Items stored inside Private Vault and Safe Trash cannot be recovered once Ai Cleaner data is cleared. Continue?")
             },
             confirmButton = {
                 TextButton(onClick = {
                     wipeConfirmStep = 0
                     onWipeAllAppData()
                 }) {
-                    Text("Clear AI Cleaner data", fontWeight = FontWeight.SemiBold, color = palette.danger)
+                    Text("Clear Ai Cleaner data", fontWeight = FontWeight.SemiBold, color = palette.danger)
                 }
             },
             dismissButton = {

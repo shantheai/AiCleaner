@@ -8,7 +8,7 @@
         android:shortcutLongLabel="@string/shortcut_deep_clean_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
                 android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
@@ -24,7 +24,7 @@
         android:shortcutLongLabel="@string/shortcut_charging_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
                 android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
@@ -40,7 +40,7 @@
         android:shortcutLongLabel="@string/shortcut_hardware_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
                 android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
@@ -56,7 +56,7 @@
         android:shortcutLongLabel="@string/shortcut_link_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.aistudio.aicleaner.vxqmrn"
+            android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
                 android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"

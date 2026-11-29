@@ -275,25 +275,28 @@ fun AppsScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(
                                         onClick = onOpenStorageSettings,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier.weight(1f).testTag("apps_guided_queue_btn")
                                     ) {
-                                        Text("Storage Settings", color = palette.secondary)
+                                        Text("Storage Settings", color = palette.secondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                     }
                                     if (!hasUsageAccess) {
                                         OutlinedButton(
                                             onClick = onRequestUsageAccess,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                             modifier = Modifier.weight(1f).testTag("apps_grant_usage_access_btn")
                                         ) {
-                                            Text("Usage Stats", color = palette.primary)
+                                            Text("Usage Stats", color = palette.primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                         }
                                     } else {
                                         OutlinedButton(
                                             onClick = onOpenPrivacyAudit,
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                             modifier = Modifier.weight(1f).testTag("apps_open_audit_card_btn")
                                         ) {
                                             Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, tint = palette.warning, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Privacy Audit", color = palette.warning)
+                                            Text("Privacy Audit", color = palette.warning, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
@@ -373,7 +376,7 @@ fun AppsScreen(
                                 Text(
                                     text = when {
                                         activeFilter == AppFilterChip.DORMANT && !hasUsageAccess ->
-                                            "Grant App Storage Stats (Usage Access) above so AI Cleaner can detect apps unused for 30+ days."
+                                            "Grant App Storage Stats (Usage Access) above so Ai Cleaner can detect apps unused for 30+ days."
                                         activeFilter == AppFilterChip.GROWING ->
                                             "Baseline recorded! Check back after using your apps — any app growing by >1 MB over 7 days will appear here with exact delta badges."
                                         else -> "No apps match this filter."
@@ -501,34 +504,58 @@ private fun AppStorageCard(
         ) {
             OutlinedButton(
                 onClick = onAppInfo,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("app_info_${app.packageName}")
             ) {
                 Icon(Icons.Rounded.Info, contentDescription = null, tint = palette.primary, modifier = Modifier.size(15.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Info", color = palette.primary, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "Info",
+                    color = palette.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             if (!app.isSystemApp) {
                 OutlinedButton(
                     onClick = onExtractApk,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("app_backup_${app.packageName}")
                 ) {
                     Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.success, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("APK", color = palette.success, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "APK",
+                        color = palette.success,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 OutlinedButton(
                     onClick = onUninstall,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("app_uninstall_${app.packageName}")
                 ) {
                     Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.danger, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Remove", color = palette.danger, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Remove",
+                        color = palette.danger,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

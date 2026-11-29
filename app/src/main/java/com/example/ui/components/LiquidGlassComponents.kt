@@ -87,86 +87,57 @@ import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
 /**
- * Shared Deep Midnight Obsidian Liquid Glass surface treatment:
- * smoked translucent optical lens + subtle curved top specular glint + 360-degree refractive border.
+ * OriginOS 7 Optical Frosted Glass surface treatment:
+ * Clean White.copy(alpha = 0.06f) optical fill + 0.5.dp top-edge linear specular hairline
+ * (White 22% -> 4%) with zero literal droplets and zero neon glare.
  */
 fun Modifier.deepLiquidGlassSurface(
     shape: Shape,
     elevated: Boolean = false,
     accentBorder: Color? = null,
-    borderWidth: Dp = 1.dp
+    borderWidth: Dp = 0.5.dp
 ): Modifier {
-    val smokedFill = Brush.verticalGradient(
-        colors = if (elevated) {
-            listOf(
-                Color(0xA6192C4D),
-                Color(0x8C101E36),
-                Color(0x9E0B1528)
-            )
-        } else {
-            listOf(
-                Color(0x8A13233F),
-                Color(0x730A1426),
-                Color(0x84070F1E)
-            )
-        }
-    )
+    val fillColor = if (elevated) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.06f)
     val rimColors = if (accentBorder != null) {
         listOf(
-            Color.White.copy(alpha = 0.44f),
-            accentBorder.copy(alpha = 0.34f),
-            Color.White.copy(alpha = 0.08f),
-            accentBorder.copy(alpha = 0.38f)
+            accentBorder.copy(alpha = 0.36f),
+            Color.White.copy(alpha = 0.08f)
         )
     } else {
         listOf(
-            Color.White.copy(alpha = 0.42f),
-            Color(0xFF7DD3FC).copy(alpha = 0.16f),
-            Color.White.copy(alpha = 0.07f),
-            Color(0xFF38BDF8).copy(alpha = 0.22f)
+            Color.White.copy(alpha = 0.22f),
+            Color.White.copy(alpha = 0.04f)
         )
     }
     return this
         .clip(shape)
-        .background(smokedFill)
+        .background(fillColor)
         .drawBehind {
-            // Subtle curved overhead glass reflection sheen
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (elevated) 0.13f else 0.10f),
-                        Color.White.copy(alpha = 0.02f),
-                        Color.Transparent
-                    ),
-                    startY = 0f,
-                    endY = size.height * 0.42f
-                )
-            )
-            // Crisp specular top-edge light catch
+            // Subtle top-edge optical specular catch (0.5dp hairline)
             drawLine(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = 0.46f),
-                        Color(0xFFBAE6FD).copy(alpha = 0.28f),
-                        Color.Transparent
+                        Color.White.copy(alpha = 0.04f),
+                        Color.White.copy(alpha = 0.22f),
+                        Color.White.copy(alpha = 0.04f)
                     )
                 ),
-                start = Offset(size.width * 0.08f, 1.dp.toPx()),
-                end = Offset(size.width * 0.92f, 1.dp.toPx()),
-                strokeWidth = 1.dp.toPx()
+                start = Offset(size.width * 0.06f, 0.5.dp.toPx()),
+                end = Offset(size.width * 0.94f, 0.5.dp.toPx()),
+                strokeWidth = 0.5.dp.toPx()
             )
         }
         .border(
             width = borderWidth,
-            brush = Brush.linearGradient(colors = rimColors),
+            brush = Brush.verticalGradient(colors = rimColors),
             shape = shape
         )
 }
 
 /**
- * Clean solid Material 3 canvas background — or Deep Midnight Obsidian refractive backdrop
- * with layered luminous sapphire, emerald-cyan, and deep violet light orbs in Deep Liquid Glass mode.
+ * OriginOS 7 Optical Canvas:
+ * Base #0D1117 (Natural), #151B25 (Soft), or pure #000000 (AMOLED) with 1–2 muted slate-blue
+ * ambient gradients (10–12% alpha) for subtle refraction behind frosted sheets without neon glare.
  */
 @Composable
 fun LiquidGlassBackground(
@@ -175,110 +146,54 @@ fun LiquidGlassBackground(
 ) {
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
-    val useGlassBackdrop = palette.isLiquidGlass && !config.effectiveReducedTransparency
-
-    val orbDrift = if (useGlassBackdrop && !config.effectiveReducedMotion) {
-        val transition = rememberInfiniteTransition(label = "deep_glass_orb_drift")
-        val anim by transition.animateFloat(
-            initialValue = -1f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 16000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "orb_phase"
-        )
-        anim
-    } else {
-        0f
-    }
+    val isPureAmoled = palette.bgTop == Color.Black
+    val useAmbientWash = palette.isLiquidGlass && !isPureAmoled && !config.effectiveReducedTransparency
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .then(
-                if (useGlassBackdrop) {
-                    Modifier.background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                palette.bgTop,
-                                Color(0xFF071225),
-                                palette.bgBottom
-                            )
-                        )
+            .background(
+                if (useAmbientWash) {
+                    Brush.verticalGradient(
+                        colors = listOf(palette.bgTop, palette.bgBottom)
                     )
                 } else {
-                    Modifier.background(palette.bgTop)
+                    Brush.verticalGradient(colors = listOf(palette.bgTop, palette.bgTop))
                 }
             )
     ) {
-        if (useGlassBackdrop) {
+        if (useAmbientWash) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val dx = size.width * 0.05f * orbDrift
-                val dy = size.height * 0.03f * orbDrift
-
-                // Orb 1: Deep Luminous Sapphire & Sky Core (Top-Left)
-                val orb1Center = Offset(size.width * 0.14f + dx, size.height * 0.11f - dy)
+                // Muted slate-blue upper ambient wash (12% max alpha — subtle optical depth, zero neon glare)
+                val topCenter = Offset(size.width * 0.22f, size.height * 0.08f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF38BDF8).copy(alpha = 0.28f),
-                            Color(0xFF1D6BFF).copy(alpha = 0.22f),
+                            Color(0xFF3B82F6).copy(alpha = 0.12f),
+                            Color(0xFF1E3A5F).copy(alpha = 0.05f),
                             Color.Transparent
                         ),
-                        center = orb1Center,
+                        center = topCenter,
+                        radius = size.width * 0.85f
+                    ),
+                    radius = size.width * 0.85f,
+                    center = topCenter
+                )
+
+                // Soft cool-slate lower ambient wash (10% alpha behind floating dock)
+                val bottomCenter = Offset(size.width * 0.82f, size.height * 0.86f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF64748B).copy(alpha = 0.10f),
+                            Color(0xFF334155).copy(alpha = 0.04f),
+                            Color.Transparent
+                        ),
+                        center = bottomCenter,
                         radius = size.width * 0.78f
                     ),
                     radius = size.width * 0.78f,
-                    center = orb1Center
-                )
-
-                // Orb 2: Electric Aqua-Emerald Lens Bloom (Upper-Right)
-                val orb2Center = Offset(size.width * 0.90f - dx, size.height * 0.28f + dy)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF2DD4BF).copy(alpha = 0.24f),
-                            Color(0xFF06B6D4).copy(alpha = 0.15f),
-                            Color.Transparent
-                        ),
-                        center = orb2Center,
-                        radius = size.width * 0.70f
-                    ),
-                    radius = size.width * 0.70f,
-                    center = orb2Center
-                )
-
-                // Orb 3: Deep Optical Violet-Indigo Aura (Mid-Left)
-                val orb3Center = Offset(size.width * 0.12f - dx * 0.8f, size.height * 0.62f + dy)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF7C3AED).copy(alpha = 0.26f),
-                            Color(0xFF4F46E5).copy(alpha = 0.14f),
-                            Color.Transparent
-                        ),
-                        center = orb3Center,
-                        radius = size.width * 0.76f
-                    ),
-                    radius = size.width * 0.76f,
-                    center = orb3Center
-                )
-
-                // Orb 4: Floating Capsule Prism Backlight (Bottom-Right behind floating nav pill)
-                val orb4Center = Offset(size.width * 0.78f + dx * 0.7f, size.height * 0.90f - dy * 0.6f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF0EA5E9).copy(alpha = 0.26f),
-                            Color(0xFF6366F1).copy(alpha = 0.14f),
-                            Color.Transparent
-                        ),
-                        center = orb4Center,
-                        radius = size.width * 0.72f
-                    ),
-                    radius = size.width * 0.72f,
-                    center = orb4Center
+                    center = bottomCenter
                 )
             }
         }
@@ -564,22 +479,20 @@ fun GlassCategoryCard(
 }
 
 /**
- * Primary Solid Material 3 Action Button — 50dp height, 12dp corners, solid brand blue or danger red.
+ * Calm solid sky-blue primary CTA pill — 50dp height, high-contrast label, zero neon glow.
  */
 @Composable
 fun GlassCTA(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = Icons.Rounded.AutoAwesome,
+    icon: ImageVector? = null,
     enabled: Boolean = true,
     isDanger: Boolean = false,
     testTagName: String = "glass_cta"
 ) {
     val palette = LocalGlassPalette.current
-    val config = LocalGlassConfig.current
-    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency && enabled && !isDanger
-    val shape = RoundedCornerShape(if (useGlass) 18.dp else 14.dp)
+    val shape = RoundedCornerShape(16.dp)
     val bgColor = when {
         !enabled -> palette.glassElevated
         isDanger -> palette.danger
@@ -595,55 +508,10 @@ fun GlassCTA(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(50.dp)
             .testTag(testTagName)
-            .then(
-                if (useGlass) {
-                    Modifier.shadow(
-                        elevation = 10.dp,
-                        shape = shape,
-                        ambientColor = palette.primary.copy(alpha = 0.25f),
-                        spotColor = palette.primary.copy(alpha = 0.35f)
-                    )
-                } else {
-                    Modifier
-                }
-            )
             .clip(shape)
-            .then(
-                if (useGlass) {
-                    Modifier
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(palette.primary, palette.primaryEnd)
-                            )
-                        )
-                        .drawBehind {
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = 0.26f),
-                                        Color.Transparent
-                                    ),
-                                    startY = 0f,
-                                    endY = size.height * 0.52f
-                                )
-                            )
-                        }
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.72f),
-                                    Color.White.copy(alpha = 0.16f)
-                                )
-                            ),
-                            shape = shape
-                        )
-                } else {
-                    Modifier.background(bgColor)
-                }
-            )
+            .background(bgColor)
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -661,15 +529,19 @@ fun GlassCTA(
                     imageVector = icon,
                     contentDescription = null,
                     tint = textColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = textColor,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1094,73 +966,44 @@ fun GlassBottomBar(
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
 
     if (useGlass) {
-        val capsuleShape = RoundedCornerShape(34.dp)
-        val activePillShape = RoundedCornerShape(28.dp)
+        val capsuleShape = RoundedCornerShape(32.dp)
+        val activePillShape = RoundedCornerShape(26.dp)
 
         Box(
             contentAlignment = Alignment.Center,
             modifier = modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp)
-                    .shadow(
-                        elevation = 18.dp,
-                        shape = capsuleShape,
-                        ambientColor = Color(0xFF01040B),
-                        spotColor = palette.primary.copy(alpha = 0.28f)
-                    )
+                    .height(64.dp)
                     .clip(capsuleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xD612213B),
-                                Color(0xE2091325),
-                                Color(0xEC060D1B)
-                            )
-                        )
-                    )
+                    .background(palette.navBarSurface)
                     .drawBehind {
-                        // Curved top glass sheen across the floating capsule
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.14f),
-                                    Color.White.copy(alpha = 0.02f),
-                                    Color.Transparent
-                                ),
-                                startY = 0f,
-                                endY = size.height * 0.46f
-                            )
-                        )
                         drawLine(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
-                                    Color.Transparent,
-                                    Color.White.copy(alpha = 0.56f),
-                                    Color(0xFFBAE6FD).copy(alpha = 0.34f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0.04f),
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.04f)
                                 )
                             ),
-                            start = Offset(size.width * 0.12f, 1.dp.toPx()),
-                            end = Offset(size.width * 0.88f, 1.dp.toPx()),
-                            strokeWidth = 1.15.dp.toPx()
+                            start = Offset(size.width * 0.10f, 0.5.dp.toPx()),
+                            end = Offset(size.width * 0.90f, 0.5.dp.toPx()),
+                            strokeWidth = 0.5.dp.toPx()
                         )
                     }
                     .border(
-                        width = 1.1.dp,
-                        brush = Brush.linearGradient(
+                        width = 0.5.dp,
+                        brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.46f),
-                                Color(0xFF7DD3FC).copy(alpha = 0.20f),
-                                Color.White.copy(alpha = 0.09f),
-                                palette.primary.copy(alpha = 0.28f)
+                                Color.White.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = 0.05f)
                             )
                         ),
                         shape = capsuleShape
@@ -1179,25 +1022,7 @@ fun GlassBottomBar(
                             .clip(activePillShape)
                             .then(
                                 if (isSelected) {
-                                    Modifier
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(
-                                                    palette.primary.copy(alpha = 0.30f),
-                                                    palette.primaryEnd.copy(alpha = 0.16f)
-                                                )
-                                            )
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            brush = Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.White.copy(alpha = 0.45f),
-                                                    palette.primary.copy(alpha = 0.22f)
-                                                )
-                                            ),
-                                            shape = activePillShape
-                                        )
+                                    Modifier.background(Color.White.copy(alpha = 0.14f))
                                 } else {
                                     Modifier
                                 }
@@ -1205,7 +1030,7 @@ fun GlassBottomBar(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = androidx.compose.material3.ripple(
-                                    color = palette.primary,
+                                    color = Color.White,
                                     bounded = true
                                 ),
                                 role = Role.Tab,
@@ -1223,9 +1048,9 @@ fun GlassBottomBar(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                imageVector = dest.unselectedIcon,
                                 contentDescription = null,
-                                tint = if (isSelected) Color(0xFFE8FAFF) else palette.textMuted,
+                                tint = if (isSelected) Color.White else palette.textMuted,
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.height(2.dp))
@@ -1236,6 +1061,7 @@ fun GlassBottomBar(
                                 ),
                                 color = if (isSelected) Color.White else palette.textMuted,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

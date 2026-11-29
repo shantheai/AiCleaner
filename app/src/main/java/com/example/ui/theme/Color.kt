@@ -52,19 +52,19 @@ val AmoledGlass = Color(0xFF14181D)
 val AmoledGlassElevated = Color(0xFF1E242B)
 val AmoledBorder = Color(0xFF29313B)
 
-// Deep Midnight Obsidian Liquid Glass tokens (Flagship Spatial Dark Glass with Luminous Orbs)
-val LiquidGlassBgTop = Color(0xFF03060E)         // Ultra-deep midnight obsidian top
-val LiquidGlassBgBottom = Color(0xFF071122)      // Rich midnight sapphire-obsidian bottom
-val LiquidGlassSurface = Color(0xFF0E192E)       // Deep smoked obsidian glass base surface
-val LiquidGlassElevated = Color(0xFF172742)      // Elevated smoked glass chip / track surface
-val LiquidGlassBorder = Color(0x4D8CC8FF)        // Cool specular ice-blue glass rim
-val LiquidGlassPrimary = Color(0xFF38BDF8)       // Electric sky-cyan primary accent
-val LiquidGlassPrimaryEnd = Color(0xFF2DD4BF)    // Luminous aqua-emerald CTA finish
-val LiquidGlassPrimaryContainer = Color(0xFF0F2D49)
-val LiquidGlassOnPrimaryContainer = Color(0xFFD8F4FF)
-val LiquidGlassSecondary = Color(0xFF818CF8)     // Luminous periwinkle-indigo secondary
-val LiquidGlassText = Color(0xFFF4F8FF)          // Crisp high-contrast cool white ink
-val LiquidGlassMuted = Color(0xFF9EB3CE)         // Readable luminous ice-slate secondary ink
+// OriginOS 7 Optical Frosted Glass tokens — Natural (#0D1117), Soft (#141A24), AMOLED (#000000)
+val LiquidGlassBgTop = Color(0xFF0D1117)         // Natural deep slate-obsidian canvas
+val LiquidGlassBgBottom = Color(0xFF0B1018)      // Subtle muted obsidian bottom
+val LiquidGlassSurface = Color(0x0FFFFFFF)       // White 6% optical frosted surface
+val LiquidGlassElevated = Color(0x14FFFFFF)      // White 8% frosted track / control
+val LiquidGlassBorder = Color(0x24FFFFFF)        // Subtle specular top hairline
+val LiquidGlassPrimary = Color(0xFF7DD3FC)       // 1 calm sky-blue primary accent (#7DD3FC)
+val LiquidGlassPrimaryEnd = Color(0xFF7DD3FC)    // Solid calm accent (no neon gradient)
+val LiquidGlassPrimaryContainer = Color(0x247DD3FC)
+val LiquidGlassOnPrimaryContainer = Color(0xFFE0F2FE)
+val LiquidGlassSecondary = Color(0xFF94A3B8)     // Muted cool slate secondary
+val LiquidGlassText = Color(0xFFF1F5F9)          // Crisp high-contrast off-white ink
+val LiquidGlassMuted = Color(0xFF8B97A8)         // Calm muted metadata ink
 
 @Immutable
 data class GlassPalette(
@@ -122,61 +122,63 @@ val CrystalLightPalette = GlassPalette(
 )
 
 /**
- * Deep Midnight Obsidian Liquid Glass (Default Theme — deep smoked translucent glass lenses,
- * 360-degree specular rim reflections & vibrant luminous light orbs).
+ * Natural Optical Frosted Glass (Default — OriginOS 7 #0D1117 canvas, 6% frosted sheets,
+ * 0.5dp top specular rim, 1 calm sky-blue accent #7DD3FC).
  */
 val LiquidGlassPalette = GlassPalette(
     isDark = true,
     isLiquidGlass = true,
     bgTop = LiquidGlassBgTop,
     bgBottom = LiquidGlassBgBottom,
-    auroraPrimary = Color(0xFF1D6BFF),
-    auroraSecondary = Color(0xFF06D6A0),
-    glassSurface = LiquidGlassSurface,
-    glassElevated = LiquidGlassElevated,
-    glassBorder = LiquidGlassBorder,
-    glassHighlight = Color(0x70FFFFFF),
+    auroraPrimary = Color(0xFF3B82F6),
+    auroraSecondary = Color(0xFF64748B),
+    glassSurface = Color(0xFF151B23),
+    glassElevated = Color(0xFF1E2632),
+    glassBorder = Color(0x1EFFFFFF),
+    glassHighlight = Color(0x38FFFFFF),
     primary = LiquidGlassPrimary,
     primaryEnd = LiquidGlassPrimaryEnd,
     primaryContainer = LiquidGlassPrimaryContainer,
     onPrimaryContainer = LiquidGlassOnPrimaryContainer,
-    secondary = LiquidGlassSecondary,
-    accentMagenta = Color(0xFFA855F7),
-    success = Color(0xFF34D399),
+    secondary = Color(0xFF93C5FD),
+    accentMagenta = Color(0xFF94A3B8),
+    success = Color(0xFF4ADE80),
     warning = Color(0xFFFBBF24),
-    danger = Color(0xFFFB7185),
+    danger = Color(0xFFF87171),
     textPrimary = LiquidGlassText,
     textMuted = LiquidGlassMuted,
-    onPrimaryButton = Color(0xFF031826),
-    navBarSurface = Color(0xCC091325)
+    onPrimaryButton = Color(0xFF081826),
+    navBarSurface = Color(0xEB11161F)
 )
 
 /**
- * Neutral Dark Material 3 (#12161A canvas, #1A2026 surface, #60A5FA primary).
+ * Soft Optical Frosted Glass (OriginOS 7 Soft mode — lighter charcoal-slate canvas #151B25
+ * with airier 9% frosted sheets and calm #7DD3FC accent).
  */
 val ObsidianAuroraPalette = GlassPalette(
     isDark = true,
-    bgTop = ObsidianBg,
-    bgBottom = ObsidianBgDeep,
-    auroraPrimary = AuroraCyan,
-    auroraSecondary = AuroraViolet,
-    glassSurface = ObsidianGlass,
-    glassElevated = ObsidianGlassElevated,
-    glassBorder = ObsidianBorder,
-    glassHighlight = Color(0x12FFFFFF),
-    primary = AuroraCyan,
-    primaryEnd = AuroraCyan,
-    primaryContainer = AuroraPrimaryContainer,
-    onPrimaryContainer = AuroraOnPrimaryContainer,
-    secondary = AuroraViolet,
-    accentMagenta = AuroraMagenta,
-    success = StatusSuccess,
-    warning = StatusWarning,
-    danger = StatusDanger,
-    textPrimary = ObsidianText,
-    textMuted = ObsidianMuted,
-    onPrimaryButton = Color(0xFF062447),
-    navBarSurface = Color(0xFF161B21)
+    isLiquidGlass = true,
+    bgTop = Color(0xFF151B25),
+    bgBottom = Color(0xFF121822),
+    auroraPrimary = Color(0xFF60A5FA),
+    auroraSecondary = Color(0xFF94A3B8),
+    glassSurface = Color(0xFF1E2634),
+    glassElevated = Color(0xFF283244),
+    glassBorder = Color(0x26FFFFFF),
+    glassHighlight = Color(0x42FFFFFF),
+    primary = LiquidGlassPrimary,
+    primaryEnd = LiquidGlassPrimary,
+    primaryContainer = Color(0x287DD3FC),
+    onPrimaryContainer = Color(0xFFE0F2FE),
+    secondary = Color(0xFF93C5FD),
+    accentMagenta = Color(0xFF94A3B8),
+    success = Color(0xFF4ADE80),
+    warning = Color(0xFFFBBF24),
+    danger = Color(0xFFF87171),
+    textPrimary = Color(0xFFF8FAFC),
+    textMuted = Color(0xFF9AA7B8),
+    onPrimaryButton = Color(0xFF081826),
+    navBarSurface = Color(0xEB1A2230)
 )
 
 /**
@@ -208,31 +210,33 @@ val EmeraldIntelligencePalette = GlassPalette(
 )
 
 /**
- * AMOLED Black Theme.
+ * AMOLED Optical Frosted Glass (OriginOS 7 AMOLED mode — pure #000000 canvas, crisp 5% frosted sheets,
+ * 0.5dp top specular rim, calm #7DD3FC accent).
  */
 val AmoledBlackPalette = GlassPalette(
     isDark = true,
-    bgTop = AmoledBg,
-    bgBottom = AmoledBg,
-    auroraPrimary = AuroraCyan,
-    auroraSecondary = AuroraViolet,
-    glassSurface = AmoledGlass,
-    glassElevated = AmoledGlassElevated,
-    glassBorder = AmoledBorder,
-    glassHighlight = Color(0x10FFFFFF),
-    primary = AuroraCyan,
-    primaryEnd = AuroraCyan,
-    primaryContainer = AuroraPrimaryContainer,
-    onPrimaryContainer = AuroraOnPrimaryContainer,
-    secondary = AuroraViolet,
-    accentMagenta = AuroraMagenta,
-    success = StatusSuccess,
-    warning = StatusWarning,
-    danger = StatusDanger,
-    textPrimary = ObsidianText,
-    textMuted = ObsidianMuted,
-    onPrimaryButton = Color(0xFF062E6F),
-    navBarSurface = Color(0xFF0C0E11)
+    isLiquidGlass = true,
+    bgTop = Color(0xFF000000),
+    bgBottom = Color(0xFF000000),
+    auroraPrimary = Color(0xFF000000),
+    auroraSecondary = Color(0xFF000000),
+    glassSurface = Color(0xFF0E1116),
+    glassElevated = Color(0xFF171C23),
+    glassBorder = Color(0x1CFFFFFF),
+    glassHighlight = Color(0x30FFFFFF),
+    primary = LiquidGlassPrimary,
+    primaryEnd = LiquidGlassPrimary,
+    primaryContainer = Color(0x227DD3FC),
+    onPrimaryContainer = Color(0xFFE0F2FE),
+    secondary = Color(0xFF93C5FD),
+    accentMagenta = Color(0xFF94A3B8),
+    success = Color(0xFF4ADE80),
+    warning = Color(0xFFFBBF24),
+    danger = Color(0xFFF87171),
+    textPrimary = Color(0xFFF8FAFC),
+    textMuted = Color(0xFF8B97A8),
+    onPrimaryButton = Color(0xFF081826),
+    navBarSurface = Color(0xF2080A0D)
 )
 
 /**

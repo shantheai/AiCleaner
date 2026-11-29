@@ -1,5 +1,7 @@
 package com.example.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GppGood
@@ -37,13 +41,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
-import com.example.domain.model.AiCoreState
-import com.example.ui.components.AICore
 import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
@@ -107,12 +111,12 @@ fun AboutScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(
-                            text = "About AI Cleaner",
+                            text = "About Ai Cleaner",
                             style = MaterialTheme.typography.headlineMedium,
                             color = palette.textPrimary
                         )
                         Text(
-                            text = "Local-first • Free • Ad-free",
+                            text = "Offline-only • Free • Ad-free",
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.textMuted
                         )
@@ -120,7 +124,7 @@ fun AboutScreen(
                 }
             }
 
-            // Hero Editorial Identity Card
+            // Hero Editorial Identity Card (Clean Liquid Glass Emblem — no decorative wireframe orbs)
             item {
                 LiquidGlassCard(
                     cornerRadius = 20.dp,
@@ -134,13 +138,35 @@ fun AboutScreen(
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
                     ) {
-                        AICore(
-                            state = AiCoreState.IDLE,
-                            size = 88.dp
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            palette.primary.copy(alpha = 0.24f),
+                                            palette.secondary.copy(alpha = 0.20f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = palette.glassBorder,
+                                    shape = RoundedCornerShape(22.dp)
+                                )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CleaningServices,
+                                contentDescription = "Ai Cleaner emblem",
+                                tint = palette.primary,
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = "AI Cleaner",
+                            text = "Ai Cleaner",
                             style = MaterialTheme.typography.headlineLarge,
                             color = palette.textPrimary
                         )
@@ -161,7 +187,7 @@ fun AboutScreen(
                 }
             }
 
-            // Section 1: About AI Cleaner (Approved Spec Copy)
+            // Section 1: About Ai Cleaner
             item {
                 LiquidGlassCard(
                     cornerRadius = 20.dp,
@@ -176,14 +202,14 @@ fun AboutScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "About AI Cleaner",
+                            text = "About Ai Cleaner",
                             style = MaterialTheme.typography.titleMedium,
                             color = palette.textPrimary
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "AI Cleaner is built around a simple idea: your phone should feel easier to understand, manage and maintain — without confusing tools, intrusive advertisements or unnecessary subscriptions.",
+                        text = "Ai Cleaner is built around a simple idea: your phone should feel easier to understand, manage and maintain — without confusing tools, intrusive advertisements or unnecessary subscriptions.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textPrimary
                     )
@@ -221,7 +247,7 @@ fun AboutScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "“Hello, I’m Shahanur, the developer behind AI Cleaner. I wanted to create a cleaner and more thoughtful Android utility — one that gives people clear information about their storage, helps them manage files responsibly and respects their privacy. My goal is to make useful technology accessible to everyone, without advertisements or paid feature restrictions. AI Cleaner is built with a focus on simplicity, transparency and user control. Thank you for being part of this journey.”",
+                        text = "“Hello, I’m Shahanur, the developer behind Ai Cleaner. I wanted to create a cleaner and more thoughtful Android utility — one that gives people clear information about their storage, helps them manage files responsibly and respects their privacy. My goal is to make useful technology accessible to everyone, without advertisements or paid feature restrictions. Ai Cleaner is built with a focus on simplicity, transparency and user control. Thank you for being part of this journey.”",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textPrimary
                     )
@@ -250,7 +276,7 @@ fun AboutScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "AI Cleaner aims to explain what it finds, ask before destructive actions and be honest about what Android allows it to do. Your trust matters more than a flashy cleaning number.",
+                        text = "Ai Cleaner aims to explain what it finds, ask before destructive actions and be honest about what Android allows it to do. Your trust matters more than a flashy cleaning number.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textPrimary
                     )
@@ -284,24 +310,6 @@ fun AboutScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Privacy & Permission Centre", color = palette.textPrimary)
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedButton(
-                        onClick = onOpenCleaningHistory,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("about_cleaning_history_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = null,
-                            tint = palette.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Cleaning History & Local PDF Report", color = palette.textPrimary)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
