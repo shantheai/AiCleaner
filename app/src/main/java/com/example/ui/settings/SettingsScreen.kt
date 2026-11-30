@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.QueryStats
@@ -66,9 +67,9 @@ private data class SurfaceStyleOption(
 )
 
 /**
- * Tab 5 — Settings (Clean Configuration — OriginOS 7 Optical Frosted Glass Blueprint, Fig 5):
+ * Tab 5 — Settings (Clean Configuration — Optical Frosted Glass Layout):
  * - 3 grouped frosted sheets with 12sp uppercase muted headers, monochrome icons & 0.5dp hairlines:
- *   PERMISSIONS (Storage access, Usage access, Privacy & data),
+ *   PERMISSIONS (All files access, Linked SAF folders, Usage access, Privacy & data),
  *   SAFETY (Move to Safe Trash, single-line 7d | 15d | 30d Retention pill, Protected list,
  *           Confirm before clean, App lock),
  *   APPEARANCE (single-line Soft | Natural | AMOLED Surface style pill, Language, About Ai Cleaner)
@@ -167,13 +168,27 @@ fun SettingsScreen(
                         NativeSectionHeader(FormatUtils.bilingual("Permissions", "अनुमतियां", hindi))
                         NativeGroupedSection {
                             NativeListRow(
-                                title = FormatUtils.bilingual("Folder access (SAF)", "फ़ोल्डर एक्सेस (SAF)", hindi),
+                                title = FormatUtils.bilingual("All files access", "ऑल फ़ाइल्स एक्सेस", hindi),
                                 icon = Icons.Outlined.Storage,
                                 iconTint = palette.textPrimary,
-                                trailingText = if (grantedFolders.isNotEmpty()) "${grantedFolders.size} linked" else "Select folder",
+                                trailingText = when {
+                                    preferences.safOnlyMode -> "SAF-only"
+                                    hasFullStorageAccess -> "Allowed"
+                                    else -> "Not granted"
+                                },
+                                trailingTextColor = if (hasFullStorageAccess && !preferences.safOnlyMode) palette.primary else palette.textMuted,
+                                onClick = onRequestFullStorageAccess,
+                                testTagName = "settings_full_storage_btn"
+                            )
+                            NativeInsetDivider()
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Linked folders (SAF)", "जुड़े फ़ोल्डर (SAF)", hindi),
+                                icon = Icons.Outlined.FolderOpen,
+                                iconTint = palette.textPrimary,
+                                trailingText = if (grantedFolders.isNotEmpty()) "${grantedFolders.size} linked" else "Add folder",
                                 trailingTextColor = if (grantedFolders.isNotEmpty()) palette.primary else palette.textMuted,
                                 onClick = onGrantFolder,
-                                testTagName = "settings_full_storage_btn"
+                                testTagName = "settings_saf_folder_btn"
                             )
                             NativeInsetDivider()
                             NativeListRow(

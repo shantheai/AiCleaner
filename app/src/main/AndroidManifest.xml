@@ -12,8 +12,11 @@
     <!-- Optional runtime permission on Android 13+ for user-controlled storage threshold alerts -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Storage access relies strictly on zero-permission Storage Access Framework (SAF),
-         Android Photo Picker, and scoped app storage for maximum Google Play Protect safety -->
+    <!-- Full device storage access (Android 11+) for deep junk, empty folder, and uninstalled leftover scanning.
+         Requested only after prominent in-app disclosure, with zero-permission SAF & Photo Picker fallback. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
 
     <!-- Optional Usage Access for real App Size, User Data, Cache & Dormant App metrics -->
     <uses-permission

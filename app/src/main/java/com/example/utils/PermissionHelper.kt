@@ -5,15 +5,61 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Process
 import android.provider.Settings
 
 /**
- * Play-Protect-safe permission and Android Settings intent helper.
- * Relies strictly on zero-permission Storage Access Framework (SAF), Android Photo Picker,
+ * Permission and Android Settings intent helper.
+ * Supports Android 11+ All Files Access (MANAGE_EXTERNAL_STORAGE) with OEM fallback,
+ * alongside zero-permission Storage Access Framework (SAF), Android Photo Picker,
  * native Android Notification History / per-app Notification Settings, and opt-in Usage Access.
  */
 object PermissionHelper {
+
+    fun hasFullStorageAccess(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                Environment.isExternalStorageManager()
+            } catch (_: Exception) {
+                false
+            }
+        } else {
+            try {
+                @Suppress("DEPRECATION")
+                val root = Environment.getExternalStorageDirectory()
+                root != null && root.exists() && root.canRead()
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    fun createManageAllFilesIntent(context: Context): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+    }
+
+    fun createFallbackAllFilesIntent(): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            Intent(Settings.ACTION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+    }
 
     fun hasUsageStatsAccess(context: Context): Boolean {
         return try {

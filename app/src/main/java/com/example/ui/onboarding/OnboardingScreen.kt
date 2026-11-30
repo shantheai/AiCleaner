@@ -113,7 +113,7 @@ fun OnboardingScreen(
             coreState = AiCoreState.COMPLETE,
             bullets = listOf(
                 "Zero network transmission" to "Duplicate hashing, on-device TensorFlow Lite tagging, and EXIF maps run offline.",
-                "Scoped access supported" to "Use Android Photo Picker or pick individual folders via SAF without broad access.",
+                "All Files Access or SAF" to "Grant All Files Access for deep junk, empty-folder & leftover sweeps, or stay in scoped SAF mode.",
                 "No permissions assumed" to "Start exploring Home right now and grant storage access only when ready."
             )
         )
@@ -323,31 +323,31 @@ fun OnboardingScreen(
                             onClick = onGrantFolderAndStart,
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("onboarding_grant_folder")
+                                .testTag("onboarding_grant_all_files")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
+                                imageVector = Icons.Rounded.Storage,
                                 contentDescription = null,
                                 tint = palette.primary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pick Folder (SAF)", color = palette.primary)
+                            Text("All Files Access", color = palette.primary)
                         }
                         OutlinedButton(
                             onClick = onRunFirstScan,
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("onboarding_run_first_scan")
+                                .testTag("onboarding_grant_folder")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                imageVector = Icons.Rounded.FolderOpen,
                                 contentDescription = null,
                                 tint = palette.secondary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pick Photos", color = palette.secondary)
+                            Text("Pick Folder (SAF)", color = palette.secondary)
                         }
                     }
                 }

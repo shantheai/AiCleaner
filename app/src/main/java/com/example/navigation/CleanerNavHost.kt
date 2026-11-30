@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -459,8 +460,24 @@ fun CleanerAppRoot(
         )
     }
 
+    fun openAllFilesAccessSettingsNow() {
+        try {
+            context.startActivity(PermissionHelper.createManageAllFilesIntent(context))
+        } catch (_: Exception) {
+            try {
+                context.startActivity(PermissionHelper.createFallbackAllFilesIntent())
+            } catch (_: Exception) {
+                viewModel.showBanner("Open Android Settings → Special app access → All files access → Enable AI Cleaner.")
+            }
+        }
+    }
+
     fun requestFullStorageAccessNow() {
-        safFolderLauncher.launch(null)
+        if (hasStorageAccess) {
+            openAllFilesAccessSettingsNow()
+        } else {
+            showStoragePermissionDialog = true
+        }
     }
 
     fun requestUsageAccessNow() {
@@ -517,7 +534,7 @@ fun CleanerAppRoot(
     }
 
     fun triggerSmartScanWithPermissionCheck() {
-        if (!hasStorageAccess && grantedFolders.isEmpty()) {
+        if (!hasStorageAccess && grantedFolders.isEmpty() && !preferences.safOnlyMode) {
             showStoragePermissionDialog = true
         } else {
             viewModel.startSmartScan()
@@ -571,13 +588,11 @@ fun CleanerAppRoot(
             },
             onGrantFolderAndStart = {
                 viewModel.completeOnboarding()
-                safFolderLauncher.launch(null)
+                showStoragePermissionDialog = true
             },
             onRunFirstScan = {
                 viewModel.completeOnboarding()
-                photoPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                )
+                safFolderLauncher.launch(null)
             }
         )
         return
@@ -1788,7 +1803,7 @@ fun CleanerAppRoot(
             onDismissRequest = { showStoragePermissionDialog = false },
             title = {
                 Text(
-                    text = "Choose Folders or Media to Scan",
+                    text = "All Files Access Disclosure",
                     style = MaterialTheme.typography.titleLarge,
                     color = palette.textPrimary
                 )
@@ -1796,14 +1811,14 @@ fun CleanerAppRoot(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "AI Cleaner uses Android's zero-permission Storage Access Framework (SAF) and Photo Picker — never requesting broad All Files Access.",
+                        text = "AI Cleaner requests All Files Access (MANAGE_EXTERNAL_STORAGE) to scan shared device storage locally for junk files, exact duplicates, obsolete APKs, empty folders, and uninstalled app leftovers.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "• 100% On-Device: Zero internet permission — your files never leave your phone.\n" +
-                            "• Pick a Folder (SAF): Select Downloads, Documents, or DCIM to scan duplicates, APKs, and large files.\n" +
-                            "• Pick Photos / Videos: Select media directly through Android's built-in Photo Picker.",
+                        text = "• 100% Offline: Zero INTERNET permission — your files and metadata never leave your phone.\n" +
+                            "• Review Before Deleting: Personal media is never auto-deleted, and Safe Trash Vault keeps removed files recoverable.\n" +
+                            "• Optional SAF Fallback: Prefer folder-only access? Choose 'Use SAF Folder' below or enable SAF-Only Mode anytime in Privacy Center.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
@@ -1814,20 +1829,22 @@ fun CleanerAppRoot(
                     onClick = {
                         showStoragePermissionDialog = false
                         viewModel.acceptStorageDisclosure()
-                        safFolderLauncher.launch(null)
-                    }
+                        openAllFilesAccessSettingsNow()
+                    },
+                    modifier = Modifier.testTag("disclosure_allow_all_files_btn")
                 ) {
-                    Text("Select Folder (SAF)", color = palette.primary, fontWeight = FontWeight.Bold)
+                    Text("Allow All Files Access", color = palette.primary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = {
                         showStoragePermissionDialog = false
-                        launchPhotoPicker()
-                    }
+                        safFolderLauncher.launch(null)
+                    },
+                    modifier = Modifier.testTag("disclosure_saf_fallback_btn")
                 ) {
-                    Text("Pick Photos / Videos", color = palette.secondary, fontWeight = FontWeight.SemiBold)
+                    Text("Use SAF Folder", color = palette.secondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )

@@ -18,6 +18,7 @@ import com.example.domain.model.ScanResultSummary
 import com.example.domain.model.ScanStage
 import com.example.domain.model.ScannedFile
 import com.example.domain.model.ScannerConfig
+import com.example.utils.PermissionHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -73,14 +74,37 @@ class StorageScannerEngine(
                 }
             }
 
+            val hasFullStorage = !safOnlyMode && PermissionHelper.hasFullStorageAccess(context)
+
             emitThrottled(
                 ScanProgressState(
                     isScanning = true,
                     stage = ScanStage.DISCOVERING,
-                    currentFileLabel = "Checking app cache, granted SAF folders & selected media..."
+                    currentFileLabel = if (hasFullStorage) {
+                        "Scanning full device storage (All Files Access)..."
+                    } else {
+                        "Checking app cache, granted SAF folders & selected media..."
+                    }
                 ),
                 force = true
             )
+
+            if (hasFullStorage) {
+                storageProvider.enumerateExternalStorage(
+                    maxDepth = config.maxDepth,
+                    includeHiddenFiles = config.includeHiddenFiles
+                ) { raw ->
+                    addUniqueRaw(raw)
+                    emitThrottled(
+                        ScanProgressState(
+                            isScanning = true,
+                            stage = ScanStage.DISCOVERING,
+                            filesChecked = rawFiles.size,
+                            currentFileLabel = raw.name
+                        )
+                    )
+                }
+            }
 
             storageProvider.enumerateAppCacheFiles { raw ->
                 addUniqueRaw(raw)
@@ -307,8 +331,16 @@ class StorageScannerEngine(
             )
             val videoSimilarGroups = videoAnalyzer.findSimilarVideos(enrichedWithHash)
             val sensitiveDocCandidates = DocumentIntelligenceAnalyzer.analyze(enrichedWithHash)
-            val emptyFolders = emptyList<String>()
-            val residualFolders = emptyList<com.example.domain.model.ResidualFolderInfo>()
+            val emptyFolders = if (hasFullStorage) {
+                EmptyFolderSweeper.findEmptyFolders()
+            } else {
+                emptyList()
+            }
+            val residualFolders = if (hasFullStorage) {
+                residualHunter.findResidualFolders()
+            } else {
+                emptyList()
+            }
 
             val extraDuplicateIds = duplicateGroups
                 .flatMap { group ->
@@ -457,11 +489,17 @@ class StorageScannerEngine(
 
             val elapsedDurationMs = (SystemClock.elapsedRealtime() - scanStartedRealtimeMs).coerceAtLeast(1L)
             val coverageSummary = when {
+                hasFullStorage -> "Full Device Storage (All Files Access): internal storage, empty folders, residual leftovers & app cache"
+                safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only Mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache"
                 grantedFolders.isNotEmpty() -> "SAF scoped mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache"
                 pickedMediaUris.isNotEmpty() -> "Photo Picker scoped mode (${pickedMediaUris.size} selected item(s) + app cache)"
-                else -> "App-cache scope (select a folder via SAF or pick photos to scan more)"
+                else -> "Limited scope (grant All Files Access or select a folder via SAF to scan device storage)"
             }
-            val skippedCategoriesNote = "Zero-permission SAF & Photo Picker mode active: only user-selected folders, picked media, and app cache are inspected."
+            val skippedCategoriesNote = when {
+                hasFullStorage -> "Android system partitions and private /data/data app sandboxes are excluded by Android OS security."
+                safOnlyMode -> "SAF-Only Fallback Mode is enabled in Privacy Center. Turn it off to scan full device storage with All Files Access."
+                else -> "All Files Access is not granted yet. Grant All Files Access for full junk, empty folder & leftover scanning, or select folders via SAF."
+            }
 
             ScanResultSummary(
                 timestampMs = System.currentTimeMillis(),

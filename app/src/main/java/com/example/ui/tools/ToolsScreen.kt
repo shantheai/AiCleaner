@@ -34,7 +34,7 @@ import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
 /**
- * Tab 4 — Tools (Focused Utilities — OriginOS 7 Optical Frosted Glass Blueprint, Fig 4):
+ * Tab 4 — Tools (Focused Utilities — Optical Frosted Glass Layout):
  * - Top bar: "Tools" + optional outline Search icon
  * - 3 grouped frosted sheets with 12sp uppercase muted headers, monochrome 24dp outline icons,
  *   and 0.5dp hairlines: DEVICE, PRIVACY, AUTOMATION

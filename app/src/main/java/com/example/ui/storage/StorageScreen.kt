@@ -211,36 +211,46 @@ fun StorageScreen(
             }
 
             item {
-                val hasFolders = grantedFolders.isNotEmpty()
                 LiquidGlassCard(
                     cornerRadius = 20.dp,
                     contentPadding = 16.dp,
-                    accentBorder = if (!hasFolders) palette.primary else null
+                    accentBorder = if (!hasFullStorageAccess) palette.primary else null
                 ) {
                     Text(
-                        text = if (hasFolders) {
+                        text = if (hasFullStorageAccess) {
                             FormatUtils.bilingual(
-                                "${grantedFolders.size} SAF Folder(s) Linked",
-                                "${grantedFolders.size} SAF फ़ोल्डर जुड़े हैं",
+                                "All Files Access Active",
+                                "ऑल फ़ाइल्स एक्सेस सक्रिय है",
                                 hindi
                             )
                         } else {
-                            FormatUtils.bilingual("Select Folders or Pick Photos", "फ़ोल्डर चुनें या फ़ोटो चुनें", hindi)
+                            FormatUtils.bilingual("Enable All Files Access", "ऑल फ़ाइल्स एक्सेस चालू करें", hindi)
                         },
                         style = MaterialTheme.typography.titleSmall,
-                        color = if (hasFolders) palette.success else palette.primary
+                        color = if (hasFullStorageAccess) palette.success else palette.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (hasFolders) {
-                            "Scanning your selected SAF folders, Photo Picker items, and app cache locally with zero broad storage permissions."
+                        text = if (hasFullStorageAccess) {
+                            "Full offline device scanning is enabled for junk files, duplicates, empty folders, and uninstalled app leftovers." +
+                                if (grantedFolders.isNotEmpty()) " (${grantedFolders.size} SAF folder(s) also linked.)" else ""
                         } else {
-                            "Choose specific folders (Downloads, Documents, DCIM) via Android SAF or pick photos & videos using the zero-permission Android Photo Picker."
+                            "Grant All Files Access for full deep storage cleaning (junk, empty folders, uninstalled leftovers), or use SAF & Photo Picker fallback below."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    if (!hasFullStorageAccess) {
+                        GlassCTA(
+                            text = FormatUtils.bilingual("Grant All Files Access", "ऑल फ़ाइल्स एक्सेस दें", hindi),
+                            icon = Icons.Rounded.FolderOpen,
+                            onClick = onRequestFullStorageAccess,
+                            testTagName = "storage_grant_all_files_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = onGrantFolderClick,
@@ -248,7 +258,7 @@ fun StorageScreen(
                         ) {
                             androidx.compose.material3.Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Select Folder", color = palette.primary)
+                            Text("SAF Folder", color = palette.primary)
                         }
                         OutlinedButton(
                             onClick = onPickPhotosClick,

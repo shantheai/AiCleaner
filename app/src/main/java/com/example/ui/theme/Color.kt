@@ -3,13 +3,13 @@ package com.example.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// CCleaner-Inspired Crisp Light Emerald (Default Theme)
+// Crisp Light Emerald Theme (Light Mode Palette)
 val CrystalBg = Color(0xFFF5F7FA)             // Crisp cool neutral light canvas
 val CrystalBgDeep = Color(0xFFF5F7FA)
 val CrystalGlass = Color(0xFFFFFFFF)          // Pure white flat card & grouped list surface
 val CrystalGlassElevated = Color(0xFFEDF1F5)  // Subtle track / chip / search surface
 val CrystalBorder = Color(0xFFE2E8F0)         // Crisp 1dp hairline divider & card border
-val CrystalPrimary = Color(0xFF10A85B)        // Signature CCleaner emerald green primary CTA
+val CrystalPrimary = Color(0xFF10A85B)        // Vibrant emerald green primary CTA
 val CrystalPrimaryContainer = Color(0xFFE6F7EE)
 val CrystalOnPrimaryContainer = Color(0xFF0A5C32)
 val CrystalSecondary = Color(0xFF2563EB)      // Clean slate-blue for storage gauges & charts
@@ -37,7 +37,7 @@ val StatusDanger = Color(0xFFF87171)          // Accessible coral red on dark
 val ObsidianText = Color(0xFFECF1F6)          // High-contrast crisp light ink
 val ObsidianMuted = Color(0xFF94A3B8)         // Neutral slate secondary ink
 
-// Charcoal Emerald Dark (Matched CCleaner Dark Theme)
+// Charcoal Emerald Dark Theme
 val EmeraldBg = Color(0xFF111615)
 val EmeraldBgDeep = Color(0xFF111615)
 val EmeraldGlass = Color(0xFF18201E)
@@ -52,7 +52,7 @@ val AmoledGlass = Color(0xFF14181D)
 val AmoledGlassElevated = Color(0xFF1E242B)
 val AmoledBorder = Color(0xFF29313B)
 
-// OriginOS 7 Optical Frosted Glass tokens — Natural (#0D1117), Soft (#141A24), AMOLED (#000000)
+// Optical Frosted Glass tokens — Natural (#0D1117), Soft (#141A24), AMOLED (#000000)
 val LiquidGlassBgTop = Color(0xFF0D1117)         // Natural deep slate-obsidian canvas
 val LiquidGlassBgBottom = Color(0xFF0B1018)      // Subtle muted obsidian bottom
 val LiquidGlassSurface = Color(0x0FFFFFFF)       // White 6% optical frosted surface
@@ -106,7 +106,7 @@ data class GlassPalette(
 )
 
 /**
- * CCleaner-Inspired Crisp Light Emerald (#F5F7FA canvas, #FFFFFF cards, #10A85B emerald CTA).
+ * Crisp Light Emerald Theme (#F5F7FA canvas, #FFFFFF cards, #10A85B emerald CTA).
  */
 val CrystalLightPalette = GlassPalette(
     isDark = false,
@@ -134,7 +134,7 @@ val CrystalLightPalette = GlassPalette(
 )
 
 /**
- * Natural Optical Frosted Glass (Default — OriginOS 7 #0D1117 canvas, 6% frosted sheets,
+ * Natural Optical Frosted Glass (Default — #0D1117 canvas, 6% frosted sheets,
  * 0.5dp top specular rim, 1 calm sky-blue accent #7DD3FC).
  */
 val LiquidGlassPalette = GlassPalette(
@@ -164,7 +164,7 @@ val LiquidGlassPalette = GlassPalette(
 )
 
 /**
- * Soft Optical Frosted Glass (OriginOS 7 Soft mode — lighter charcoal-slate canvas #151B25
+ * Soft Optical Frosted Glass (Soft mode — lighter charcoal-slate canvas #151B25
  * with airier 9% frosted sheets and calm #7DD3FC accent).
  */
 val ObsidianAuroraPalette = GlassPalette(
@@ -222,7 +222,7 @@ val EmeraldIntelligencePalette = GlassPalette(
 )
 
 /**
- * AMOLED Optical Frosted Glass (OriginOS 7 AMOLED mode — pure #000000 canvas, crisp 5% frosted sheets,
+ * AMOLED Optical Frosted Glass (AMOLED mode — pure #000000 canvas, crisp 5% frosted sheets,
  * 0.5dp top specular rim, calm #7DD3FC accent).
  */
 val AmoledBlackPalette = GlassPalette(

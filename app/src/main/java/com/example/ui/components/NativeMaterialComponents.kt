@@ -140,7 +140,7 @@ fun NativeTopBar(
 }
 
 /**
- * OriginOS 7 / M3 Section Label: 12.sp Uppercase Muted with restrained tracking.
+ * Material 3 Section Label: 12.sp Uppercase Muted with restrained tracking.
  */
 @Composable
 fun NativeSectionHeader(
@@ -462,7 +462,7 @@ fun NativeSwitchRow(
 }
 
 /**
- * CCleaner / Files by Google style multi-segment horizontal storage bar.
+ * Multi-segment horizontal storage breakdown bar.
  */
 data class StorageBarSegment(
     val label: String,
@@ -536,7 +536,7 @@ fun SegmentedStorageBar(
 }
 
 /**
- * CCleaner-style circular arc gauge for live Storage and RAM telemetry on the Home dashboard.
+ * Circular arc gauge for live Storage and RAM telemetry on the Home dashboard.
  * Animates sweep cleanly unless reducedMotion is enabled, and scales color semantically at >=80% / >=90%.
  */
 @Composable
@@ -592,7 +592,7 @@ fun CircularGaugeMeter(
                 val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                 val topLeft = Offset(inset, inset)
 
-                // Thin-stroke 360-degree optical frosted ring (OriginOS 7 Fig 1)
+                // Thin-stroke 360-degree optical frosted ring
                 drawArc(
                     color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else trackColor,
                     startAngle = -90f,

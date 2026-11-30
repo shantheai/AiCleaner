@@ -80,7 +80,7 @@ import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
 /**
- * OriginOS 7 Optical Frosted Glass surface treatment:
+ * Optical Frosted Glass surface treatment:
  * Clean White.copy(alpha = 0.06f) optical fill + 0.5.dp top-edge linear specular hairline
  * (White 22% -> 4%) with zero literal droplets and zero neon glare.
  */
@@ -128,7 +128,7 @@ fun Modifier.deepLiquidGlassSurface(
 }
 
 /**
- * OriginOS 7 Optical Canvas:
+ * Optical Frosted Glass Canvas:
  * Base #0D1117 (Natural), #151B25 (Soft), or pure #000000 (AMOLED) with 1–2 muted slate-blue
  * ambient gradients (10–12% alpha) for subtle refraction behind frosted sheets without neon glare.
  */

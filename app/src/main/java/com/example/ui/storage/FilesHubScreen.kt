@@ -61,7 +61,7 @@ private data class FilesCategoryTileData(
 )
 
 /**
- * Tab 3 — Files (Media & Category Browser — OriginOS 7 Optical Frosted Glass Blueprint, Fig 3):
+ * Tab 3 — Files (Media & Category Browser — Optical Frosted Glass Layout):
  * - Top bar: "Files", subtitle "X GB free", outline folder explorer button
  * - Full-width frosted search capsule ("Search files and folders")
  * - 2-Up compact frosted media cards: Photo triage + Compress video

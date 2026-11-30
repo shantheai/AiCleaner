@@ -349,21 +349,26 @@ fun PrivacyCenterScreen(
             }
 
             item {
+                val effectiveStatus = when {
+                    preferences.safOnlyMode -> "PAUSED (SAF-ONLY)"
+                    hasFullStorageAccess -> "GRANTED"
+                    else -> "NOT GRANTED"
+                }
                 PermissionTransparencyCard(
-                    title = "Files & Media Access (SAF & Photo Picker)",
-                    granted = true,
-                    statusLabel = "ZERO-PERMISSION SAF",
-                    whyUsed = "Lets you discover large videos, downloads, archives, and duplicate files locally inside only the folders or media you select.",
+                    title = "All Files Access (MANAGE_EXTERNAL_STORAGE)",
+                    granted = hasFullStorageAccess && !preferences.safOnlyMode,
+                    statusLabel = effectiveStatus,
+                    whyUsed = "Enables full offline scanning of shared device storage for junk files, exact duplicates, obsolete APKs, empty folders, and uninstalled app leftovers.",
                     whatWeAccess = listOf(
-                        "Only folders you explicitly grant via Android Storage Access Framework",
-                        "Photos & videos you explicitly select via Android Photo Picker"
+                        "Shared internal storage files & folders you choose to scan locally",
+                        "Empty directories and orphaned leftovers from uninstalled apps"
                     ),
-                    scopedAlternative = "All Files Access and broad media permissions are completely removed for maximum Google Play Protect safety.",
+                    scopedAlternative = "Prefer folder-only access? Turn on SAF-Only Fallback Mode below to scan strictly user-selected SAF folders & Android Photo Picker.",
                     whatWeNeverDo = listOf(
-                        "Request All Files Access (MANAGE_EXTERNAL_STORAGE)",
-                        "Upload any file or filename to any server"
+                        "Upload any file, photo, or filename off your device (zero INTERNET permission)",
+                        "Auto-delete personal media without your explicit confirmation"
                     ),
-                    actionLabel = "Add Folder (SAF)",
+                    actionLabel = if (hasFullStorageAccess) "Manage / Revoke" else "Grant All Files Access",
                     onAction = onManageStoragePermission
                 )
             }
@@ -437,6 +442,13 @@ fun PrivacyCenterScreen(
                     }
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    PrivacySwitchRow(
+                        title = "SAF-Only Fallback Mode",
+                        subtitle = "Restrict scans strictly to user-picked SAF folders, Photo Picker items, and app cache — bypasses All Files Access",
+                        checked = preferences.safOnlyMode,
+                        onCheckedChange = onToggleSafOnlyMode,
+                        tag = "privacy_toggle_saf_only_mode"
+                    )
                     PrivacySwitchRow(
                         title = "Screenshot & Recorder Protection (FLAG_SECURE)",
                         subtitle = "Blocks screenshots, screen recording, and Recents previews on Vault & Privacy Lab",

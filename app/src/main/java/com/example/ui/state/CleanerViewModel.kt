@@ -273,13 +273,10 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
-    val hasStorageAccess: StateFlow<Boolean> = grantedFolders
-        .map { it.isNotEmpty() }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = false
-        )
+    private val _hasStorageAccess = MutableStateFlow(
+        com.example.utils.PermissionHelper.hasFullStorageAccess(appContext)
+    )
+    val hasStorageAccess: StateFlow<Boolean> = _hasStorageAccess.asStateFlow()
 
     private val _hasUsageAccess = MutableStateFlow(
         com.example.utils.PermissionHelper.hasUsageStatsAccess(appContext)
@@ -534,6 +531,10 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     fun onAppResumed() {
         val prefs = preferences.value
+        val prevStorage = _hasStorageAccess.value
+        val nowStorage = com.example.utils.PermissionHelper.hasFullStorageAccess(appContext)
+        _hasStorageAccess.value = nowStorage
+
         val prevUsage = _hasUsageAccess.value
         val nowUsage = com.example.utils.PermissionHelper.hasUsageStatsAccess(appContext)
         _hasUsageAccess.value = nowUsage
@@ -556,6 +557,15 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 privateVault.wipeAllVaultFiles()
                 lockVaultNow()
                 showBanner("Dead Man's Switch triggered after ${prefs.deadManSwitchDays} days of inactivity: Private Vault cleared.")
+            }
+        }
+
+        if (!prevStorage && nowStorage) {
+            if (prefs.safOnlyMode) {
+                showBanner("All Files Access granted! Turn off SAF-Only Mode in Privacy Center to scan full device storage.")
+            } else {
+                showBanner("All Files Access granted! Starting deep storage scan...")
+                startSmartScan()
             }
         }
 
@@ -2301,7 +2311,6 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         val hasProhibitedMedia = "android.permission.READ_EXTERNAL_STORAGE" in requestedPerms ||
             "android.permission.READ_MEDIA_IMAGES" in requestedPerms ||
             "android.permission.READ_MEDIA_VIDEO" in requestedPerms ||
-            "android.permission.MANAGE_EXTERNAL_STORAGE" in requestedPerms ||
             "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" in requestedPerms
         return PlayComplianceAudit(
             zeroNetworkManifest = !hasNetwork,
@@ -2468,12 +2477,24 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     ): List<SmartRecommendation> {
         val list = mutableListOf<SmartRecommendation>()
 
-        if (folders.isEmpty()) {
+        val safOnly = preferences.value.safOnlyMode
+        if (!hasFullStorageAccess && !safOnly) {
+            list.add(
+                SmartRecommendation(
+                    id = "rec_grant_storage",
+                    title = "Enable All Files Access for Deep Cleaning",
+                    description = "Unlock full device junk cleanup, empty folder sweeps, and uninstalled app leftovers — or continue with SAF folder picking.",
+                    sizeLabel = "Deep Scan",
+                    riskLevel = RiskLevel.SAFE_TO_CLEAN,
+                    actionTarget = "grant_folder"
+                )
+            )
+        } else if (safOnly && folders.isEmpty()) {
             list.add(
                 SmartRecommendation(
                     id = "rec_grant_folder",
-                    title = "Select a Folder to Scan (SAF)",
-                    description = "Pick Downloads, Documents, or DCIM via Android's zero-permission folder picker so AI Cleaner can analyse duplicates, APKs, and large files.",
+                    title = "Select a Folder to Scan (SAF Mode)",
+                    description = "SAF-Only Mode is active. Pick Downloads, Documents, or DCIM via Android's folder picker to scan duplicates, APKs, and large files.",
                     sizeLabel = "SAF Ready",
                     riskLevel = RiskLevel.SAFE_TO_CLEAN,
                     actionTarget = "grant_folder"

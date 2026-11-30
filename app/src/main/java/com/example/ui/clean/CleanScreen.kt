@@ -92,7 +92,7 @@ private data class CleanChecklistGroup(
 )
 
 /**
- * Tab 2 — Clean (Unified Scan & Checklist — OriginOS 7 Optical Frosted Glass Blueprint, Fig 2):
+ * Tab 2 — Clean (Unified Scan & Checklist — Optical Frosted Glass Layout):
  * - Top bar: "Clean" + available/reclaimable subtitle + top-right frosted "Safe Trash" pill
  * - Clean 2-segment frosted toggle: Quick | Deep (single-line, zero icons)
  * - 1 unified frosted checklist sheet: Temporary junk (if found), Duplicates, Large files,
