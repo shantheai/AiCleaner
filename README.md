@@ -15,7 +15,7 @@ A privacy-first, 100% offline Android storage manager and device cleaner built w
 - **Safe Trash Vault & Protected Whitelist**: Reversible deletion with configurable 7d / 15d / 30d retention, plus custom folder/extension whitelist rules so personal files are never auto-cleaned.
 - **Apps Overview & Guided Cache Cleanup**: Inspect installed app sizes, dormant apps, and growth trends; open native Android App Info, Notification History, and per-app mute settings with zero invasive services.
 - **Offline Privacy & Device Tools**: Hardware-backed Android Keystore Private Media Vault, EXIF GPS metadata scrubber, URL tracker stripper, offline charging/battery telemetry, and hardware diagnostics.
-- **Optical Frosted Glass & Emerald Light UI**: Material 3 adaptive interface supporting Light, Natural, Soft, and pure AMOLED themes, bilingual English/Hindi UI, Quick Settings Tile, and Home Screen Widget.
+- **Frosted Liquid Glass UI & 6-Theme Appearance Gallery**: System-wide translucent Frosted Liquid Glass interface with a floating glass navigation capsule, defaulting to **Pure AMOLED Glass** (`#000000`) alongside *Ocean Glass*, *Midnight Glass*, *Soft Slate*, *Emerald Glass*, and a classic flat **Crisp Emerald Light** theme — plus bilingual English/Hindi support, Quick Settings Tile, and Home Screen Widget. See [CHANGELOG.md](CHANGELOG.md) for full release notes.
 
 ---
 

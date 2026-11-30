@@ -57,8 +57,8 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.cleanerDataStore.data.map { prefs ->
-        val themeId = prefs[Keys.THEME_MODE] ?: AppThemeMode.LIQUID_GLASS.id
-        val theme = AppThemeMode.entries.find { it.id == themeId } ?: AppThemeMode.LIQUID_GLASS
+        val themeId = prefs[Keys.THEME_MODE] ?: AppThemeMode.AMOLED_BLACK.id
+        val theme = AppThemeMode.entries.find { it.id == themeId } ?: AppThemeMode.AMOLED_BLACK
         val hindiFlag = prefs[Keys.HINDI_ENABLED] ?: false
         val langCode = prefs[Keys.APP_LANGUAGE] ?: if (hindiFlag) com.example.domain.model.AppLanguage.HINDI.code else com.example.domain.model.AppLanguage.ENGLISH.code
         val language = com.example.domain.model.AppLanguage.entries.find { it.code == langCode }

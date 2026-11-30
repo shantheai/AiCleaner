@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -26,7 +28,9 @@ import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -40,8 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,29 +61,35 @@ import com.example.domain.model.AppThemeMode
 import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.OfflineUpdateState
 import com.example.domain.model.UserPreferences
+import com.example.ui.components.LiquidGlassSegmentedControl
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeListRow
 import com.example.ui.components.NativeSectionHeader
 import com.example.ui.components.NativeSwitchRow
 import com.example.ui.components.NativeTopBar
+import com.example.ui.components.deepLiquidGlassSurface
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
-private data class SurfaceStyleOption(
+private data class ThemeSwatchOption(
     val mode: AppThemeMode,
-    val label: String
+    val title: String,
+    val tag: String,
+    val bgStart: Color,
+    val bgEnd: Color,
+    val accent: Color,
+    val isGlassPreview: Boolean
 )
 
 /**
- * Tab 5 — Settings (Clean Configuration — Optical Frosted Glass Layout):
- * - 3 grouped frosted sheets with 12sp uppercase muted headers, monochrome icons & 0.5dp hairlines:
+ * Tab 5 — Settings (iOS 26/27 Frosted Liquid Glass Configuration):
+ * - 3 grouped frosted sheets with airy uppercase headers, custom Liquid Glass switches & segmented capsules:
  *   PERMISSIONS (All files access, Linked SAF folders, Usage access, Privacy & data),
- *   SAFETY (Move to Safe Trash, single-line 7d | 15d | 30d Retention pill, Protected list,
- *           Confirm before clean, App lock),
- *   APPEARANCE (single-line Soft | Natural | AMOLED Surface style pill, Language, About Ai Cleaner)
- * - Zero duplicate left theme circles, zero wrapped retention pills, zero duplicated Safe Trash /
- *   Private Vault / Automation / History rows, zero jargon.
+ *   SAFETY (Move to Safe Trash, 7d | 15d | 30d Retention capsule, Protected list, Confirm before clean, App lock),
+ *   APPEARANCE (6-Theme Visual Swatch Gallery: Pure AMOLED Glass default, 4 Frosted Liquid Glass themes,
+ *               1 Crisp Emerald Light Normal theme; Language; About Ai Cleaner)
  */
 @Composable
 fun SettingsScreen(
@@ -132,18 +147,63 @@ fun SettingsScreen(
     val hindi = preferences.hindiEnabled
     var showLanguageDialog by remember { mutableStateOf(false) }
 
-    val surfaceOptions = remember {
+    val themeSwatches = remember {
         listOf(
-            SurfaceStyleOption(AppThemeMode.OBSIDIAN_AURORA, "Soft"),
-            SurfaceStyleOption(AppThemeMode.LIQUID_GLASS, "Natural"),
-            SurfaceStyleOption(AppThemeMode.AMOLED_BLACK, "AMOLED")
+            ThemeSwatchOption(
+                mode = AppThemeMode.AMOLED_BLACK,
+                title = "AMOLED Glass",
+                tag = "OLED",
+                bgStart = Color(0xFF000000),
+                bgEnd = Color(0xFF0A0D12),
+                accent = Color(0xFF67B8FF),
+                isGlassPreview = true
+            ),
+            ThemeSwatchOption(
+                mode = AppThemeMode.LIQUID_GLASS,
+                title = "Ocean Glass",
+                tag = "Glass",
+                bgStart = Color(0xFF296297),
+                bgEnd = Color(0xFF0F6C66),
+                accent = Color(0xFF73DFB4),
+                isGlassPreview = true
+            ),
+            ThemeSwatchOption(
+                mode = AppThemeMode.OBSIDIAN_AURORA,
+                title = "Midnight Glass",
+                tag = "Glass",
+                bgStart = Color(0xFF0D1117),
+                bgEnd = Color(0xFF1D3456),
+                accent = Color(0xFF67B8FF),
+                isGlassPreview = true
+            ),
+            ThemeSwatchOption(
+                mode = AppThemeMode.OBSIDIAN_PURE,
+                title = "Soft Slate",
+                tag = "Glass",
+                bgStart = Color(0xFF1E293B),
+                bgEnd = Color(0xFF334155),
+                accent = Color(0xFF93C5FD),
+                isGlassPreview = true
+            ),
+            ThemeSwatchOption(
+                mode = AppThemeMode.EMERALD_INTELLIGENCE,
+                title = "Emerald Glass",
+                tag = "Glass",
+                bgStart = Color(0xFF08221B),
+                bgEnd = Color(0xFF0F513D),
+                accent = Color(0xFF73DFB4),
+                isGlassPreview = true
+            ),
+            ThemeSwatchOption(
+                mode = AppThemeMode.CRYSTAL_LIGHT,
+                title = "Emerald Light",
+                tag = "Normal",
+                bgStart = Color(0xFFF5F7FA),
+                bgEnd = Color(0xFFE6F7EE),
+                accent = Color(0xFF10A85B),
+                isGlassPreview = false
+            )
         )
-    }
-
-    val activeSurfaceMode = when (preferences.themeMode) {
-        AppThemeMode.OBSIDIAN_AURORA, AppThemeMode.CRYSTAL_LIGHT -> AppThemeMode.OBSIDIAN_AURORA
-        AppThemeMode.AMOLED_BLACK, AppThemeMode.OBSIDIAN_PURE -> AppThemeMode.AMOLED_BLACK
-        else -> AppThemeMode.LIQUID_GLASS
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -224,7 +284,7 @@ fun SettingsScreen(
                                 testTagName = "toggle_safe_trash"
                             )
                             NativeInsetDivider(startIndent = 16.dp)
-                            // Retention: single-line 7d | 15d | 30d segmented pill (never wraps)
+                            // Retention: recessed Liquid Glass 7d | 15d | 30d capsule pill
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -241,7 +301,7 @@ fun SettingsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
-                                SegmentedPillControl(
+                                LiquidGlassSegmentedControl(
                                     options = listOf("7d", "15d", "30d"),
                                     selectedIndex = when (preferences.trashRetentionDays) {
                                         7 -> 0
@@ -286,32 +346,59 @@ fun SettingsScreen(
                     }
                 }
 
-                // 3. APPEARANCE
+                // 3. APPEARANCE (Curated 6-Theme Visual Swatch Gallery)
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NativeSectionHeader(FormatUtils.bilingual("Appearance", "दिखावट", hindi))
                         NativeGroupedSection {
-                            // Surface style: single-line Soft | Natural | AMOLED segmented pill
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    .padding(horizontal = 16.dp, vertical = 16.dp)
                             ) {
-                                Text(
-                                    text = FormatUtils.bilingual("Surface style", "सरफेस स्टाइल", hindi),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = palette.textPrimary,
-                                    maxLines = 1
-                                )
-                                SegmentedPillControl(
-                                    options = surfaceOptions.map { it.label },
-                                    selectedIndex = surfaceOptions.indexOfFirst { it.mode == activeSurfaceMode }.coerceAtLeast(0),
-                                    enabled = true,
-                                    fullWidth = true,
-                                    testTags = surfaceOptions.map { "theme_${it.mode.id}" },
-                                    onSelect = { idx -> onSelectTheme(surfaceOptions[idx].mode) }
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = FormatUtils.bilingual("Theme & surface style", "थीम और सरफेस स्टाइल", hindi),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = preferences.themeMode.displayName,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.primary,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                // 2 x 3 Swatch Grid: 1 Pure AMOLED Glass + 4 Frosted Glass + 1 Normal Light
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    themeSwatches.chunked(2).forEach { pair ->
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            pair.forEach { option ->
+                                                ThemeSwatchTile(
+                                                    option = option,
+                                                    isSelected = preferences.themeMode == option.mode,
+                                                    onClick = { onSelectTheme(option.mode) },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                            if (pair.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             NativeInsetDivider(startIndent = 16.dp)
                             NativeListRow(
@@ -394,65 +481,103 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SegmentedPillControl(
-    options: List<String>,
-    selectedIndex: Int,
-    enabled: Boolean,
-    testTags: List<String>,
-    onSelect: (Int) -> Unit,
-    fullWidth: Boolean = false
+private fun ThemeSwatchTile(
+    option: ThemeSwatchOption,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val containerShape = RoundedCornerShape(12.dp)
-    val itemShape = RoundedCornerShape(9.dp)
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
+    val tileShape = RoundedCornerShape(18.dp)
+
+    val tileModifier = if (useGlass) {
+        modifier.deepLiquidGlassSurface(
+            shape = tileShape,
+            elevated = isSelected,
+            accentBorder = if (isSelected) palette.primary else null,
+            borderWidth = if (isSelected) 1.5.dp else 0.75.dp
+        )
+    } else {
+        modifier
+            .clip(tileShape)
+            .background(if (isSelected) palette.primaryContainer.copy(alpha = 0.55f) else palette.glassElevated)
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = if (isSelected) palette.primary else palette.glassBorder,
+                shape = tileShape
+            )
+    }
 
     Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = (if (fullWidth) Modifier.fillMaxWidth() else Modifier)
-            .clip(containerShape)
-            .background(if (palette.isDark) Color.White.copy(alpha = 0.06f) else palette.glassElevated)
-            .border(
-                width = 0.5.dp,
-                color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else palette.glassBorder,
-                shape = containerShape
-            )
-            .padding(3.dp)
-    ) {
-        options.forEachIndexed { idx, label ->
-            val isSelected = idx == selectedIndex
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = (if (fullWidth) Modifier.weight(1f) else Modifier)
-                    .height(34.dp)
-                    .clip(itemShape)
-                    .background(
-                        if (isSelected) {
-                            if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.glassSurface
-                        } else {
-                            Color.Transparent
-                        }
-                    )
-                    .clickable(enabled = enabled) { onSelect(idx) }
-                    .padding(horizontal = if (fullWidth) 8.dp else 12.dp)
-                    .testTag(testTags.getOrElse(idx) { "seg_$idx" })
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = when {
-                        !enabled -> palette.textMuted.copy(alpha = 0.45f)
-                        isSelected -> palette.textPrimary
-                        else -> palette.textMuted
-                    },
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+        modifier = tileModifier
+            .minimumInteractiveComponentSize()
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .testTag("theme_${option.mode.id}")
+            .semantics(mergeDescendants = true) {
+                selected = isSelected
+                contentDescription = "${option.title}, ${option.tag} theme"
             }
+    ) {
+        // Mini live gradient + frosted lens preview chip
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(option.bgStart, option.bgEnd)
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (option.isGlassPreview) Color.White.copy(alpha = 0.35f) else Color(0xFFCBD5E1),
+                    shape = CircleShape
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(option.accent)
+                    .border(
+                        width = 0.75.dp,
+                        color = Color.White.copy(alpha = if (option.isGlassPreview) 0.7f else 0.4f),
+                        shape = CircleShape
+                    )
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = option.title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                ),
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = option.tag,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isSelected) palette.primary else palette.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (isSelected) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = "Selected",
+                tint = palette.primary,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

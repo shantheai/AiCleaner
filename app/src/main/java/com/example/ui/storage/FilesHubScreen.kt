@@ -46,9 +46,13 @@ import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.FileCategory
 import com.example.domain.model.InstalledAppInfo
 import com.example.domain.model.ScanResultSummary
+import androidx.compose.foundation.shape.CircleShape
 import com.example.ui.components.FileDistributionDonutCard
+import com.example.ui.components.GlassIconButton
 import com.example.ui.components.NativeTopBar
+import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.components.nativeSurfaceTile
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -157,16 +161,12 @@ fun FilesHubScreen(
             title = FormatUtils.bilingual("Files", "फ़ाइल्स", hindi),
             subtitle = "${FormatUtils.formatBytes(storageSummary.freeBytes)} ${FormatUtils.bilingual("free", "खाली", hindi)}",
             actions = {
-                IconButton(
+                GlassIconButton(
+                    icon = Icons.Outlined.FolderOpen,
+                    contentDescription = "Browse folders",
                     onClick = onOpenFolderExplorer,
-                    modifier = Modifier.testTag("files_hub_folders")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FolderOpen,
-                        contentDescription = "Browse folders",
-                        tint = palette.textPrimary
-                    )
-                }
+                    testTagName = "files_hub_folders"
+                )
             }
         )
 
@@ -279,20 +279,38 @@ private fun FilesCompactMediaCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .nativeSurfaceTile(cornerRadius = 20.dp)
+            .nativeSurfaceTile(cornerRadius = 26.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
             .testTag(testTag)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = palette.textPrimary,
-            modifier = Modifier.size(24.dp)
-        )
+        if (useGlass) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.textPrimary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = title,
@@ -318,21 +336,39 @@ private fun FilesCategoryTile(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .nativeSurfaceTile(cornerRadius = 20.dp)
+            .nativeSurfaceTile(cornerRadius = 26.dp)
             .clickable(onClick = tile.onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp)
             .testTag(tile.testTag)
     ) {
-        Icon(
-            imageVector = tile.icon,
-            contentDescription = null,
-            tint = palette.textPrimary,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(modifier = Modifier.height(14.dp))
+        if (useGlass) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
+            ) {
+                Icon(
+                    imageVector = tile.icon,
+                    contentDescription = null,
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        } else {
+            Icon(
+                imageVector = tile.icon,
+                contentDescription = null,
+                tint = palette.textPrimary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = tile.title,
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),

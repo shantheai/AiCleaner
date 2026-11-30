@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.ScanResultSummary
+import com.example.ui.components.GlassIconButton
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeListRow
@@ -71,16 +72,12 @@ fun ToolsScreen(
             title = FormatUtils.bilingual("Tools", "टूल्स", hindi),
             actions = {
                 if (onOpenSearch != null) {
-                    IconButton(
+                    GlassIconButton(
+                        icon = Icons.Outlined.Search,
+                        contentDescription = "Search tools and files",
                         onClick = onOpenSearch,
-                        modifier = Modifier.testTag("tools_search_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = "Search tools and files",
-                            tint = palette.textPrimary
-                        )
-                    }
+                        testTagName = "tools_search_btn"
+                    )
                 }
             }
         )

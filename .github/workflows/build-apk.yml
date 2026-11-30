@@ -210,8 +210,8 @@ jobs:
           [ -z "$SAFE_REPO" ] && SAFE_REPO="aicleaner"
           VER_NAME="${{ steps.version.outputs.version_name }}"
 
-          APK_NAME="${SAFE_REPO}-v${VER_NAME}-build-${GITHUB_RUN_NUMBER}-release.apk"
-          AAB_NAME="${SAFE_REPO}-v${VER_NAME}-build-${GITHUB_RUN_NUMBER}-release.aab"
+          APK_NAME="${SAFE_REPO}-v${VER_NAME}-release.apk"
+          AAB_NAME="${SAFE_REPO}-v${VER_NAME}-release.aab"
           APK_DEST="${ASSET_DIR}/${APK_NAME}"
           AAB_DEST="${ASSET_DIR}/${AAB_NAME}"
 
@@ -240,26 +240,62 @@ jobs:
           APK_SHA256="${{ steps.verify.outputs.apk_sha256 }}"
           AAB_SHA256="${{ steps.verify.outputs.aab_sha256 }}"
 
-          TAG="v${VER_NAME}-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          TITLE="Release v${VER_NAME} (Build #${GITHUB_RUN_NUMBER})"
+          TAG="v${VER_NAME}"
+          TITLE="Ai Cleaner v${VER_NAME}"
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
 
-          gh release create "$TAG" "$APK_PATH" "$AAB_PATH" \
-            --title "$TITLE" \
-            --target "$GITHUB_SHA" \
-            --latest \
-            --notes "Signed Android Release build (R8 minified & resource-shrunk).
+          # Extract the matching version section from CHANGELOG.md when present
+          CHANGELOG_SECTION=""
+          if [ -f "CHANGELOG.md" ]; then
+            CHANGELOG_SECTION="$(awk -v ver="$VER_NAME" '
+              BEGIN { found=0 }
+              /^## \[/ {
+                if (found) exit
+                if (index($0, "[" ver "]") > 0) { found=1; next }
+              }
+              found { print }
+            ' CHANGELOG.md | sed '/^---$/d')"
+          fi
 
-          - **Version**: \`${VER_NAME}\` (versionCode \`${VER_CODE}\`)
-          - **Workflow run**: #${GITHUB_RUN_NUMBER} (attempt ${GITHUB_RUN_ATTEMPT})
-          - **Commit**: \`${GITHUB_SHA}\`
+          {
+            echo "## Ai Cleaner v${VER_NAME} (Build ${VER_CODE})"
+            echo ""
+            if [ -n "$CHANGELOG_SECTION" ]; then
+              printf '%s\n' "$CHANGELOG_SECTION"
+              echo ""
+            else
+              echo "Signed Android Release build (R8 minified & resource-shrunk, 100% offline)."
+              echo ""
+            fi
+            echo "---"
+            echo ""
+            echo "### Downloads & SHA-256 Verification"
+            echo ""
+            echo "| Artifact | Purpose | SHA-256 Checksum |"
+            echo "|---|---|---|"
+            echo "| \`${APK_NAME}\` | Direct Android sideload install (minSdk 24 / targetSdk 36) | \`${APK_SHA256}\` |"
+            echo "| \`${AAB_NAME}\` | Google Play Console App Bundle | \`${AAB_SHA256}\` |"
+            echo ""
+            echo "### Build Metadata"
+            echo "- **Version**: \`${VER_NAME}\` (\`versionCode ${VER_CODE}\`)"
+            echo "- **Commit**: \`${GITHUB_SHA}\`"
+            echo "- **CI Build**: Workflow run #${GITHUB_RUN_NUMBER}"
+            echo "- **Signing**: Cryptographically signed with the release upload key and verified via \`apksigner\` and \`jarsigner\`."
+          } > "$NOTES_FILE"
 
-          ### Artifacts & SHA-256 Verification
-          - **Release APK** (direct install): \`${APK_NAME}\`
-            \`${APK_SHA256}\`
-          - **Play Store AAB** (Google Play Console): \`${AAB_NAME}\`
-            \`${AAB_SHA256}\`
-
-          Cryptographically signed with the repository release upload key and verified via \`apksigner\` and \`jarsigner\`."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" "$AAB_PATH" --clobber
+            gh release edit "$TAG" \
+              --title "$TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          else
+            gh release create "$TAG" "$APK_PATH" "$AAB_PATH" \
+              --title "$TITLE" \
+              --target "$GITHUB_SHA" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          fi
 
           RELEASE_URL="$(gh release view "$TAG" --json url --jq .url)"
           echo "release_tag=$TAG" >> "$GITHUB_OUTPUT"

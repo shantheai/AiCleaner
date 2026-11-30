@@ -30,12 +30,12 @@ data class GlassConfig(
     val effectiveReducedTransparency: Boolean get() = reducedTransparency || performanceMode || highContrast
 }
 
-val LocalGlassPalette = staticCompositionLocalOf { LiquidGlassPalette }
+val LocalGlassPalette = staticCompositionLocalOf { AmoledBlackPalette }
 val LocalGlassConfig = staticCompositionLocalOf { GlassConfig() }
 
 @Composable
 fun AiCleanerTheme(
-    themeMode: AppThemeMode = AppThemeMode.LIQUID_GLASS,
+    themeMode: AppThemeMode = AppThemeMode.AMOLED_BLACK,
     reducedTransparency: Boolean = false,
     reducedMotion: Boolean = false,
     performanceMode: Boolean = false,
@@ -185,7 +185,7 @@ fun AiCleanerTheme(
                 secondaryContainer = ObsidianPurePalette.primaryContainer,
                 onSecondaryContainer = ObsidianPurePalette.onPrimaryContainer,
                 tertiary = ObsidianPurePalette.success,
-                background = Color.Black,
+                background = ObsidianPurePalette.bgTop,
                 onBackground = ObsidianPurePalette.textPrimary,
                 surface = ObsidianPurePalette.glassSurface,
                 onSurface = ObsidianPurePalette.textPrimary,

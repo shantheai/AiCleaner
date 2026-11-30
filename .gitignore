@@ -18,5 +18,6 @@ local.properties
 debug.keystore
 .aistudio/
 .build-outputs/
+public/
 *.apk
 *.aab

@@ -46,7 +46,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import com.example.BuildConfig
+import com.example.R
 import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
@@ -137,32 +143,30 @@ fun AboutScreen(
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_launcher_logo_art),
+                            contentDescription = "Ai Cleaner app icon",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(76.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            palette.primary.copy(alpha = 0.24f),
-                                            palette.secondary.copy(alpha = 0.20f)
-                                        )
-                                    )
+                                .size(86.dp)
+                                .shadow(
+                                    elevation = 14.dp,
+                                    shape = RoundedCornerShape(24.dp),
+                                    ambientColor = Color.Black.copy(alpha = 0.55f),
+                                    spotColor = Color.Black.copy(alpha = 0.65f)
                                 )
+                                .clip(RoundedCornerShape(24.dp))
                                 .border(
                                     width = 1.dp,
-                                    color = palette.glassBorder,
-                                    shape = RoundedCornerShape(22.dp)
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.45f),
+                                            Color.White.copy(alpha = 0.10f)
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(24.dp)
                                 )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CleaningServices,
-                                contentDescription = "Ai Cleaner emblem",
-                                tint = palette.primary,
-                                modifier = Modifier.size(38.dp)
-                            )
-                        }
+                        )
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = "Ai Cleaner",

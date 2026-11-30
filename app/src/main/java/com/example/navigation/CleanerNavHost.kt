@@ -623,10 +623,8 @@ fun CleanerAppRoot(
         LiquidGlassBackground {
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useNavigationRail && showMainNav) {
-                    val config = LocalGlassConfig.current
-                    val useGlassRail = palette.isLiquidGlass && !config.effectiveReducedTransparency
                     NavigationRail(
-                        containerColor = if (useGlassRail) Color(0xCC091325) else palette.navBarSurface,
+                        containerColor = palette.navBarSurface,
                         modifier = Modifier.fillMaxHeight().statusBarsPadding()
                     ) {
                         Spacer(modifier = Modifier.height(16.dp))

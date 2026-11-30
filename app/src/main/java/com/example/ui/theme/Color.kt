@@ -3,7 +3,7 @@ package com.example.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Crisp Light Emerald Theme (Light Mode Palette)
+// Crisp Emerald Light Theme (Normal Non-Glass Mode)
 val CrystalBg = Color(0xFFF5F7FA)             // Crisp cool neutral light canvas
 val CrystalBgDeep = Color(0xFFF5F7FA)
 val CrystalGlass = Color(0xFFFFFFFF)          // Pure white flat card & grouped list surface
@@ -19,52 +19,19 @@ val CrystalSuccess = Color(0xFF10A85B)        // Semantic emerald success
 val CrystalWarning = Color(0xFFD97706)        // Clean accessible amber warning
 val CrystalDanger = Color(0xFFDC2626)         // Crisp destructive red
 
-// Clean Neutral Dark (Optional Dark Theme — crisp charcoal with blue accents)
-val ObsidianBg = Color(0xFF12161A)            // Neutral charcoal dark canvas
-val ObsidianBgDeep = Color(0xFF12161A)
-val ObsidianGlass = Color(0xFF1A2026)         // Flat elevated dark card surface
-val ObsidianGlassElevated = Color(0xFF232B33) // Nested controls / chips / tracks
-val ObsidianBorder = Color(0xFF2E3842)        // Subtle neutral hairline divider
-val AuroraCyan = Color(0xFF60A5FA)            // Clean accessible dark blue accent
-val AuroraPrimaryContainer = Color(0xFF173252)
-val AuroraOnPrimaryContainer = Color(0xFFDBEAFE)
-val AuroraElectricBlue = Color(0xFF60A5FA)
-val AuroraViolet = Color(0xFF93C5FD)
-val AuroraMagenta = Color(0xFFA5B4FC)
-val StatusSuccess = Color(0xFF2AD17B)         // Accessible emerald mint on dark
-val StatusWarning = Color(0xFFFBBF24)         // Accessible amber on dark
-val StatusDanger = Color(0xFFF87171)          // Accessible coral red on dark
-val ObsidianText = Color(0xFFECF1F6)          // High-contrast crisp light ink
-val ObsidianMuted = Color(0xFF94A3B8)         // Neutral slate secondary ink
+// Shared iOS 26/27 Frosted Liquid Glass Accent Tokens (matched to reference mockups)
+val LiquidSkyPrimary = Color(0xFF67B8FF)         // Luminous sky-blue CTA, storage ring & ON switches
+val LiquidSkyPrimaryEnd = Color(0xFF4CA4F8)      // Deeper sky-blue bottom refraction edge
+val LiquidSkyContainer = Color(0x2A67B8FF)
+val LiquidSkyOnContainer = Color(0xFFE6F4FF)
+val LiquidMintSecondary = Color(0xFF73DFB4)      // Luminous mint-emerald memory ring & bar segment
+val LiquidIceMuted = Color(0xFF9FB4CC)           // Airy ice-blue secondary labels & uppercase headers
+val LiquidFrostText = Color(0xFFF8FAFC)          // Crisp high-contrast pure-white ink
+val LiquidOnSkyButton = Color(0xFF041422)        // Bold deep navy-black ink on luminous sky-blue CTA
 
-// Charcoal Emerald Dark Theme
-val EmeraldBg = Color(0xFF111615)
-val EmeraldBgDeep = Color(0xFF111615)
-val EmeraldGlass = Color(0xFF18201E)
-val EmeraldGlassElevated = Color(0xFF212B28)
-val EmeraldBorder = Color(0xFF2C3A35)
-val EmeraldPrimary = Color(0xFF2AD17B)
-val EmeraldSecondary = Color(0xFF60A5FA)
-
-// AMOLED Black tokens (True Black + Neutral Dark Surface)
-val AmoledBg = Color(0xFF000000)
-val AmoledGlass = Color(0xFF14181D)
-val AmoledGlassElevated = Color(0xFF1E242B)
-val AmoledBorder = Color(0xFF29313B)
-
-// Optical Frosted Glass tokens — Natural (#0D1117), Soft (#141A24), AMOLED (#000000)
-val LiquidGlassBgTop = Color(0xFF0D1117)         // Natural deep slate-obsidian canvas
-val LiquidGlassBgBottom = Color(0xFF0B1018)      // Subtle muted obsidian bottom
-val LiquidGlassSurface = Color(0x0FFFFFFF)       // White 6% optical frosted surface
-val LiquidGlassElevated = Color(0x14FFFFFF)      // White 8% frosted track / control
-val LiquidGlassBorder = Color(0x24FFFFFF)        // Subtle specular top hairline
-val LiquidGlassPrimary = Color(0xFF7DD3FC)       // 1 calm sky-blue primary accent (#7DD3FC)
-val LiquidGlassPrimaryEnd = Color(0xFF7DD3FC)    // Solid calm accent (no neon gradient)
-val LiquidGlassPrimaryContainer = Color(0x247DD3FC)
-val LiquidGlassOnPrimaryContainer = Color(0xFFE0F2FE)
-val LiquidGlassSecondary = Color(0xFF94A3B8)     // Muted cool slate secondary
-val LiquidGlassText = Color(0xFFF1F5F9)          // Crisp high-contrast off-white ink
-val LiquidGlassMuted = Color(0xFF8B97A8)         // Calm muted metadata ink
+val StatusSuccess = Color(0xFF4ADE80)            // Accessible emerald mint on dark
+val StatusWarning = Color(0xFFFBBF24)            // Accessible amber on dark
+val StatusDanger = Color(0xFFF87171)             // Accessible coral red on dark
 
 // Distinct semantic chart accents harmonized for dark glass & light themes
 val ChartVioletDark = Color(0xFFA78BFA)          // Luminous frosted violet for Videos slice (dark)
@@ -106,10 +73,11 @@ data class GlassPalette(
 )
 
 /**
- * Crisp Light Emerald Theme (#F5F7FA canvas, #FFFFFF cards, #10A85B emerald CTA).
+ * 1. Normal (Non-Glass) Theme: Crisp Emerald Light (#F5F7FA canvas, #FFFFFF cards, #10A85B emerald CTA).
  */
 val CrystalLightPalette = GlassPalette(
     isDark = false,
+    isLiquidGlass = false,
     bgTop = CrystalBg,
     bgBottom = CrystalBgDeep,
     auroraPrimary = CrystalPrimary,
@@ -134,96 +102,10 @@ val CrystalLightPalette = GlassPalette(
 )
 
 /**
- * Natural Optical Frosted Glass (Default — #0D1117 canvas, 6% frosted sheets,
- * 0.5dp top specular rim, 1 calm sky-blue accent #7DD3FC).
- */
-val LiquidGlassPalette = GlassPalette(
-    isDark = true,
-    isLiquidGlass = true,
-    bgTop = LiquidGlassBgTop,
-    bgBottom = LiquidGlassBgBottom,
-    auroraPrimary = Color(0xFF3B82F6),
-    auroraSecondary = Color(0xFF64748B),
-    glassSurface = Color(0xFF151B23),
-    glassElevated = Color(0xFF1E2632),
-    glassBorder = Color(0x1EFFFFFF),
-    glassHighlight = Color(0x38FFFFFF),
-    primary = LiquidGlassPrimary,
-    primaryEnd = LiquidGlassPrimaryEnd,
-    primaryContainer = LiquidGlassPrimaryContainer,
-    onPrimaryContainer = LiquidGlassOnPrimaryContainer,
-    secondary = Color(0xFF93C5FD),
-    accentMagenta = Color(0xFF94A3B8),
-    success = Color(0xFF4ADE80),
-    warning = Color(0xFFFBBF24),
-    danger = Color(0xFFF87171),
-    textPrimary = LiquidGlassText,
-    textMuted = LiquidGlassMuted,
-    onPrimaryButton = Color(0xFF081826),
-    navBarSurface = Color(0xEB11161F)
-)
-
-/**
- * Soft Optical Frosted Glass (Soft mode — lighter charcoal-slate canvas #151B25
- * with airier 9% frosted sheets and calm #7DD3FC accent).
- */
-val ObsidianAuroraPalette = GlassPalette(
-    isDark = true,
-    isLiquidGlass = true,
-    bgTop = Color(0xFF151B25),
-    bgBottom = Color(0xFF121822),
-    auroraPrimary = Color(0xFF60A5FA),
-    auroraSecondary = Color(0xFF94A3B8),
-    glassSurface = Color(0xFF1E2634),
-    glassElevated = Color(0xFF283244),
-    glassBorder = Color(0x26FFFFFF),
-    glassHighlight = Color(0x42FFFFFF),
-    primary = LiquidGlassPrimary,
-    primaryEnd = LiquidGlassPrimary,
-    primaryContainer = Color(0x287DD3FC),
-    onPrimaryContainer = Color(0xFFE0F2FE),
-    secondary = Color(0xFF93C5FD),
-    accentMagenta = Color(0xFF94A3B8),
-    success = Color(0xFF4ADE80),
-    warning = Color(0xFFFBBF24),
-    danger = Color(0xFFF87171),
-    textPrimary = Color(0xFFF8FAFC),
-    textMuted = Color(0xFF9AA7B8),
-    onPrimaryButton = Color(0xFF081826),
-    navBarSurface = Color(0xEB1A2230)
-)
-
-/**
- * Charcoal Emerald Dark Theme (Matched dark counterpart to Light Emerald).
- */
-val EmeraldIntelligencePalette = GlassPalette(
-    isDark = true,
-    bgTop = EmeraldBg,
-    bgBottom = EmeraldBgDeep,
-    auroraPrimary = EmeraldPrimary,
-    auroraSecondary = EmeraldSecondary,
-    glassSurface = EmeraldGlass,
-    glassElevated = EmeraldGlassElevated,
-    glassBorder = EmeraldBorder,
-    glassHighlight = Color(0x12FFFFFF),
-    primary = EmeraldPrimary,
-    primaryEnd = EmeraldPrimary,
-    primaryContainer = Color(0xFF133B27),
-    onPrimaryContainer = Color(0xFFC6F6DC),
-    secondary = EmeraldSecondary,
-    accentMagenta = AuroraViolet,
-    success = StatusSuccess,
-    warning = StatusWarning,
-    danger = StatusDanger,
-    textPrimary = ObsidianText,
-    textMuted = ObsidianMuted,
-    onPrimaryButton = Color(0xFF042412),
-    navBarSurface = Color(0xFF141B19)
-)
-
-/**
- * AMOLED Optical Frosted Glass (AMOLED mode — pure #000000 canvas, crisp 5% frosted sheets,
- * 0.5dp top specular rim, calm #7DD3FC accent).
+ * 2. Pure AMOLED Frosted Liquid Glass (Default):
+ * True #000000 OLED black canvas for maximum contrast & zero pixel draw, paired with
+ * luminous translucent iOS 26/27 frosted glass cards, directional specular bevels, and
+ * sky-blue (#67B8FF) + mint-emerald (#73DFB4) accents.
  */
 val AmoledBlackPalette = GlassPalette(
     isDark = true,
@@ -232,49 +114,142 @@ val AmoledBlackPalette = GlassPalette(
     bgBottom = Color(0xFF000000),
     auroraPrimary = Color(0xFF000000),
     auroraSecondary = Color(0xFF000000),
-    glassSurface = Color(0xFF0E1116),
-    glassElevated = Color(0xFF171C23),
-    glassBorder = Color(0x1CFFFFFF),
-    glassHighlight = Color(0x30FFFFFF),
-    primary = LiquidGlassPrimary,
-    primaryEnd = LiquidGlassPrimary,
-    primaryContainer = Color(0x227DD3FC),
-    onPrimaryContainer = Color(0xFFE0F2FE),
-    secondary = Color(0xFF93C5FD),
+    glassSurface = Color(0xFF10141A),
+    glassElevated = Color(0xFF19202A),
+    glassBorder = Color(0x2EFFFFFF),
+    glassHighlight = Color(0x52FFFFFF),
+    primary = LiquidSkyPrimary,
+    primaryEnd = LiquidSkyPrimaryEnd,
+    primaryContainer = LiquidSkyContainer,
+    onPrimaryContainer = LiquidSkyOnContainer,
+    secondary = LiquidMintSecondary,
     accentMagenta = Color(0xFF94A3B8),
-    success = Color(0xFF4ADE80),
-    warning = Color(0xFFFBBF24),
-    danger = Color(0xFFF87171),
-    textPrimary = Color(0xFFF8FAFC),
-    textMuted = Color(0xFF8B97A8),
-    onPrimaryButton = Color(0xFF081826),
-    navBarSurface = Color(0xF2080A0D)
+    success = LiquidMintSecondary,
+    warning = StatusWarning,
+    danger = StatusDanger,
+    textPrimary = LiquidFrostText,
+    textMuted = LiquidIceMuted,
+    onPrimaryButton = LiquidOnSkyButton,
+    navBarSurface = Color(0xEB0B0E14)
 )
 
 /**
- * Pure Black (OLED Minimal Surface Theme).
+ * 3. Ocean Frosted Liquid Glass:
+ * Deep ocean-blue (#0A223B) to emerald-teal (#072A2B) atmospheric backdrop matching the new
+ * frosted glass broom app icon, with pillowy refractive liquid glass panes.
+ */
+val LiquidGlassPalette = GlassPalette(
+    isDark = true,
+    isLiquidGlass = true,
+    bgTop = Color(0xFF0A223B),
+    bgBottom = Color(0xFF07282A),
+    auroraPrimary = Color(0xFF296297),
+    auroraSecondary = Color(0xFF0F6C66),
+    glassSurface = Color(0xFF132638),
+    glassElevated = Color(0xFF1B3347),
+    glassBorder = Color(0x30FFFFFF),
+    glassHighlight = Color(0x56FFFFFF),
+    primary = LiquidSkyPrimary,
+    primaryEnd = LiquidSkyPrimaryEnd,
+    primaryContainer = LiquidSkyContainer,
+    onPrimaryContainer = LiquidSkyOnContainer,
+    secondary = LiquidMintSecondary,
+    accentMagenta = Color(0xFF93C5FD),
+    success = LiquidMintSecondary,
+    warning = StatusWarning,
+    danger = StatusDanger,
+    textPrimary = LiquidFrostText,
+    textMuted = Color(0xFFA8C5DC),
+    onPrimaryButton = LiquidOnSkyButton,
+    navBarSurface = Color(0xE80A1C2C)
+)
+
+/**
+ * 4. Midnight Frosted Liquid Glass:
+ * Deep slate-obsidian (#0D1117 -> #0B1018) with cool slate-blue refraction wash.
+ */
+val ObsidianAuroraPalette = GlassPalette(
+    isDark = true,
+    isLiquidGlass = true,
+    bgTop = Color(0xFF0D1117),
+    bgBottom = Color(0xFF0A0F18),
+    auroraPrimary = Color(0xFF3B82F6),
+    auroraSecondary = Color(0xFF475569),
+    glassSurface = Color(0xFF151C26),
+    glassElevated = Color(0xFF1F2836),
+    glassBorder = Color(0x2CFFFFFF),
+    glassHighlight = Color(0x4EFFFFFF),
+    primary = LiquidSkyPrimary,
+    primaryEnd = LiquidSkyPrimaryEnd,
+    primaryContainer = LiquidSkyContainer,
+    onPrimaryContainer = LiquidSkyOnContainer,
+    secondary = LiquidMintSecondary,
+    accentMagenta = Color(0xFF94A3B8),
+    success = LiquidMintSecondary,
+    warning = StatusWarning,
+    danger = StatusDanger,
+    textPrimary = LiquidFrostText,
+    textMuted = LiquidIceMuted,
+    onPrimaryButton = LiquidOnSkyButton,
+    navBarSurface = Color(0xEA101620)
+)
+
+/**
+ * 5. Soft Slate Frosted Liquid Glass:
+ * Airier charcoal-slate canvas (#151C28 -> #111722) with brighter translucent frosted sheets.
  */
 val ObsidianPurePalette = GlassPalette(
     isDark = true,
-    bgTop = Color(0xFF000000),
-    bgBottom = Color(0xFF000000),
-    auroraPrimary = AuroraCyan,
-    auroraSecondary = AuroraViolet,
-    glassSurface = Color(0xFF0E1013),
-    glassElevated = Color(0xFF181B20),
-    glassBorder = Color(0xFF252930),
-    glassHighlight = Color(0x10FFFFFF),
-    primary = AuroraCyan,
-    primaryEnd = AuroraCyan,
-    primaryContainer = AuroraPrimaryContainer,
-    onPrimaryContainer = AuroraOnPrimaryContainer,
-    secondary = AuroraViolet,
-    accentMagenta = AuroraMagenta,
+    isLiquidGlass = true,
+    bgTop = Color(0xFF151C28),
+    bgBottom = Color(0xFF111722),
+    auroraPrimary = Color(0xFF60A5FA),
+    auroraSecondary = Color(0xFF94A3B8),
+    glassSurface = Color(0xFF1F2838),
+    glassElevated = Color(0xFF2A3548),
+    glassBorder = Color(0x34FFFFFF),
+    glassHighlight = Color(0x5AFFFFFF),
+    primary = LiquidSkyPrimary,
+    primaryEnd = LiquidSkyPrimaryEnd,
+    primaryContainer = LiquidSkyContainer,
+    onPrimaryContainer = LiquidSkyOnContainer,
+    secondary = LiquidMintSecondary,
+    accentMagenta = Color(0xFFA5B4FC),
+    success = LiquidMintSecondary,
+    warning = StatusWarning,
+    danger = StatusDanger,
+    textPrimary = Color(0xFFFFFFFF),
+    textMuted = Color(0xFFB4C4D8),
+    onPrimaryButton = LiquidOnSkyButton,
+    navBarSurface = Color(0xEA1A2332)
+)
+
+/**
+ * 6. Emerald Frosted Liquid Glass:
+ * Deep pine-emerald obsidian (#081713 -> #06110E) with translucent mint-glass highlights.
+ */
+val EmeraldIntelligencePalette = GlassPalette(
+    isDark = true,
+    isLiquidGlass = true,
+    bgTop = Color(0xFF081713),
+    bgBottom = Color(0xFF06110E),
+    auroraPrimary = Color(0xFF10B981),
+    auroraSecondary = Color(0xFF0D9488),
+    glassSurface = Color(0xFF12231E),
+    glassElevated = Color(0xFF1B302A),
+    glassBorder = Color(0x2EFFFFFF),
+    glassHighlight = Color(0x52FFFFFF),
+    primary = LiquidMintSecondary,
+    primaryEnd = Color(0xFF3FD09A),
+    primaryContainer = Color(0x2A73DFB4),
+    onPrimaryContainer = Color(0xFFD8FFF0),
+    secondary = LiquidSkyPrimary,
+    accentMagenta = Color(0xFF6EE7B7),
     success = StatusSuccess,
     warning = StatusWarning,
     danger = StatusDanger,
-    textPrimary = ObsidianText,
-    textMuted = ObsidianMuted,
-    onPrimaryButton = Color(0xFF062E6F),
-    navBarSurface = Color(0xFF000000)
+    textPrimary = LiquidFrostText,
+    textMuted = Color(0xFF9CC2B6),
+    onPrimaryButton = Color(0xFF042016),
+    navBarSurface = Color(0xEA0B1B17)
 )

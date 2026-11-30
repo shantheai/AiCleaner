@@ -1,8 +1,12 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -67,6 +73,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -80,57 +88,106 @@ import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
 /**
- * Optical Frosted Glass surface treatment:
- * Clean White.copy(alpha = 0.06f) optical fill + 0.5.dp top-edge linear specular hairline
- * (White 22% -> 4%) with zero literal droplets and zero neon glare.
+ * iOS 26/27 Frosted Liquid Glass surface treatment:
+ * Multi-layer pillowy translucent frost fill, soft ambient elevation shadow,
+ * subtle inner top specular sheen, and luminous directional bevel rim.
  */
 fun Modifier.deepLiquidGlassSurface(
     shape: Shape,
     elevated: Boolean = false,
     accentBorder: Color? = null,
-    borderWidth: Dp = 0.5.dp
+    borderWidth: Dp = 1.dp
 ): Modifier {
-    val fillColor = if (elevated) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.06f)
+    val fillBrush = if (elevated) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.18f),
+                Color.White.copy(alpha = 0.09f),
+                Color.White.copy(alpha = 0.13f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.12f),
+                Color.White.copy(alpha = 0.055f),
+                Color.White.copy(alpha = 0.085f)
+            )
+        )
+    }
     val rimColors = if (accentBorder != null) {
         listOf(
-            accentBorder.copy(alpha = 0.36f),
-            Color.White.copy(alpha = 0.08f)
+            accentBorder.copy(alpha = 0.56f),
+            Color.White.copy(alpha = 0.22f),
+            Color.White.copy(alpha = 0.08f),
+            accentBorder.copy(alpha = 0.28f)
+        )
+    } else if (elevated) {
+        listOf(
+            Color.White.copy(alpha = 0.48f),
+            Color.White.copy(alpha = 0.16f),
+            Color.White.copy(alpha = 0.08f),
+            Color.White.copy(alpha = 0.24f)
         )
     } else {
         listOf(
-            Color.White.copy(alpha = 0.22f),
-            Color.White.copy(alpha = 0.04f)
+            Color.White.copy(alpha = 0.36f),
+            Color.White.copy(alpha = 0.12f),
+            Color.White.copy(alpha = 0.06f),
+            Color.White.copy(alpha = 0.18f)
         )
     }
+    val shadowElevation = if (elevated) 14.dp else 10.dp
+
     return this
+        .shadow(
+            elevation = shadowElevation,
+            shape = shape,
+            clip = false,
+            ambientColor = Color.Black.copy(alpha = 0.55f),
+            spotColor = Color.Black.copy(alpha = 0.65f)
+        )
         .clip(shape)
-        .background(fillColor)
+        .background(brush = fillBrush)
         .drawBehind {
-            // Subtle top-edge optical specular catch (0.5dp hairline)
+            // Soft pillowy inner top refraction bloom
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (elevated) 0.11f else 0.065f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = (size.height * 0.32f).coerceAtLeast(18.dp.toPx())
+                )
+            )
+            // Luminous top-edge specular crescent catch
             drawLine(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
                         Color.White.copy(alpha = 0.04f),
-                        Color.White.copy(alpha = 0.22f),
+                        Color.White.copy(alpha = if (elevated) 0.46f else 0.34f),
                         Color.White.copy(alpha = 0.04f)
                     )
                 ),
-                start = Offset(size.width * 0.06f, 0.5.dp.toPx()),
-                end = Offset(size.width * 0.94f, 0.5.dp.toPx()),
-                strokeWidth = 0.5.dp.toPx()
+                start = Offset(size.width * 0.08f, 0.75.dp.toPx()),
+                end = Offset(size.width * 0.92f, 0.75.dp.toPx()),
+                strokeWidth = 0.85.dp.toPx()
             )
         }
         .border(
             width = borderWidth,
-            brush = Brush.verticalGradient(colors = rimColors),
+            brush = Brush.linearGradient(colors = rimColors),
             shape = shape
         )
 }
 
 /**
- * Optical Frosted Glass Canvas:
- * Base #0D1117 (Natural), #151B25 (Soft), or pure #000000 (AMOLED) with 1–2 muted slate-blue
- * ambient gradients (10–12% alpha) for subtle refraction behind frosted sheets without neon glare.
+ * Adaptive Backdrop Canvas:
+ * - Pure AMOLED Frosted Liquid Glass: True #000000 OLED black for maximum glass luminance & contrast.
+ * - Ocean / Midnight / Soft Slate / Emerald Liquid Glass: Smooth atmospheric vertical gradient
+ *   layered with soft multi-orb optical refractions matched to each theme's palette.
+ * - Normal Emerald Light or Reduced Transparency: Clean solid canvas.
  */
 @Composable
 fun LiquidGlassBackground(
@@ -157,35 +214,51 @@ fun LiquidGlassBackground(
     ) {
         if (useAmbientWash) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                // Muted slate-blue upper ambient wash (12% max alpha — subtle optical depth, zero neon glare)
-                val topCenter = Offset(size.width * 0.22f, size.height * 0.08f)
+                // Upper-left atmospheric orb (refracts softly behind top Hero glass sheet)
+                val topCenter = Offset(size.width * 0.18f, size.height * 0.10f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF3B82F6).copy(alpha = 0.12f),
-                            Color(0xFF1E3A5F).copy(alpha = 0.05f),
+                            palette.auroraPrimary.copy(alpha = 0.24f),
+                            palette.auroraPrimary.copy(alpha = 0.09f),
                             Color.Transparent
                         ),
                         center = topCenter,
-                        radius = size.width * 0.85f
+                        radius = size.width * 0.92f
                     ),
-                    radius = size.width * 0.85f,
+                    radius = size.width * 0.92f,
                     center = topCenter
                 )
 
-                // Soft cool-slate lower ambient wash (10% alpha behind floating dock)
-                val bottomCenter = Offset(size.width * 0.82f, size.height * 0.86f)
+                // Mid-right subtle counter-refraction orb
+                val midCenter = Offset(size.width * 0.88f, size.height * 0.48f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF64748B).copy(alpha = 0.10f),
-                            Color(0xFF334155).copy(alpha = 0.04f),
+                            palette.auroraSecondary.copy(alpha = 0.16f),
+                            palette.auroraSecondary.copy(alpha = 0.05f),
+                            Color.Transparent
+                        ),
+                        center = midCenter,
+                        radius = size.width * 0.72f
+                    ),
+                    radius = size.width * 0.72f,
+                    center = midCenter
+                )
+
+                // Lower ambient orb behind floating Liquid Glass navigation capsule
+                val bottomCenter = Offset(size.width * 0.32f, size.height * 0.90f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.auroraSecondary.copy(alpha = 0.20f),
+                            palette.auroraPrimary.copy(alpha = 0.06f),
                             Color.Transparent
                         ),
                         center = bottomCenter,
-                        radius = size.width * 0.78f
+                        radius = size.width * 0.84f
                     ),
-                    radius = size.width * 0.78f,
+                    radius = size.width * 0.84f,
                     center = bottomCenter
                 )
             }
@@ -195,8 +268,9 @@ fun LiquidGlassBackground(
 }
 
 /**
- * Clean Native Material 3 Flat Card — or Deep Midnight Obsidian Liquid Glass smoked lens
- * with 360-degree specular edge reflections when Deep Liquid Glass theme is active.
+ * Adaptive Surface Card:
+ * - Frosted Liquid Glass themes: Generous squircle corners (26dp+) with pillowy glass depth & specular bevels.
+ * - Normal Emerald Light / Reduced Transparency: Clean flat Material 3 card with 1dp hairline border.
  */
 @Composable
 fun LiquidGlassCard(
@@ -211,7 +285,11 @@ fun LiquidGlassCard(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val effectiveRadius = if (useGlass) 22.dp else if (cornerRadius > 16.dp) 16.dp else cornerRadius
+    val effectiveRadius = if (useGlass) {
+        if (cornerRadius < 26.dp) 26.dp else cornerRadius
+    } else {
+        if (cornerRadius > 16.dp) 16.dp else cornerRadius
+    }
     val shape = RoundedCornerShape(effectiveRadius)
 
     val cardModifier = if (useGlass) {
@@ -472,7 +550,11 @@ fun GlassCategoryCard(
 }
 
 /**
- * Calm solid sky-blue primary CTA pill — 50dp height, high-contrast label, zero neon glow.
+ * Primary CTA Capsule:
+ * - In Frosted Liquid Glass themes: Glossy rounded capsule (54dp) matching the iOS 26/27
+ *   mockup with top specular frost sheen, sky-blue (or emerald/danger) gradient fill, soft
+ *   luminous shadow, crisp rim highlight, and bold dark ink label.
+ * - In Normal Emerald Light / Reduced Transparency: Crisp solid Material 3 pill.
  */
 @Composable
 fun GlassCTA(
@@ -485,11 +567,18 @@ fun GlassCTA(
     testTagName: String = "glass_cta"
 ) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    val bgColor = when {
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
+    val shape = RoundedCornerShape(if (useGlass) 100.dp else 16.dp)
+    val baseColor = when {
         !enabled -> palette.glassElevated
         isDanger -> palette.danger
         else -> palette.primary
+    }
+    val bottomColor = when {
+        !enabled -> palette.glassElevated
+        isDanger -> palette.danger.copy(alpha = 0.85f)
+        else -> palette.primaryEnd
     }
     val textColor = when {
         !enabled -> palette.textMuted
@@ -497,14 +586,73 @@ fun GlassCTA(
         else -> palette.onPrimaryButton
     }
 
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
+    val ctaModifier = if (useGlass && enabled) {
+        modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(54.dp)
+            .testTag(testTagName)
+            .shadow(
+                elevation = 14.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = baseColor.copy(alpha = 0.48f),
+                spotColor = baseColor.copy(alpha = 0.52f)
+            )
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.40f),
+                        baseColor.copy(alpha = 0.88f),
+                        bottomColor
+                    )
+                )
+            )
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        baseColor.copy(alpha = 0.55f),
+                        baseColor.copy(alpha = 0.85f),
+                        bottomColor
+                    )
+                )
+            )
+            .drawBehind {
+                // Glossy upper-capsule frosted reflection band
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.42f),
+                            Color.White.copy(alpha = 0.08f),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = size.height * 0.52f
+                    )
+                )
+            }
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.68f),
+                        Color.White.copy(alpha = 0.16f)
+                    )
+                ),
+                shape = shape
+            )
+    } else {
+        modifier
+            .fillMaxWidth()
+            .height(52.dp)
             .testTag(testTagName)
             .clip(shape)
-            .background(bgColor)
+            .background(baseColor)
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = ctaModifier
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -528,8 +676,8 @@ fun GlassCTA(
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"
                 ),
                 color = textColor,
@@ -542,7 +690,7 @@ fun GlassCTA(
 }
 
 /**
- * Clean Native Material 3 48dp IconButton (zero square border clutter).
+ * Floating Circular Frosted Liquid Glass Orb IconButton (or clean M3 IconButton in Normal mode).
  */
 @Composable
 fun GlassIconButton(
@@ -554,17 +702,237 @@ fun GlassIconButton(
     testTagName: String? = null
 ) {
     val palette = LocalGlassPalette.current
-    IconButton(
-        onClick = onClick,
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
+
+    if (useGlass) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .minimumInteractiveComponentSize()
+                .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
+                .size(44.dp)
+                .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = androidx.compose.material3.ripple(color = Color.White, bounded = true),
+                    role = Role.Button,
+                    onClick = onClick
+                )
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint ?: palette.textPrimary,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+    } else {
+        IconButton(
+            onClick = onClick,
+            modifier = modifier
+                .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint ?: palette.textPrimary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+/**
+ * iOS 26/27 Frosted Liquid Glass Switch:
+ * Luminous translucent sky-blue (or theme primary) glass pill when ON, recessed frosted pill
+ * when OFF, with a floating crisp white circular thumb casting a soft drop shadow.
+ */
+@Composable
+fun LiquidGlassSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    testTagName: String? = null
+) {
+    val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 24.dp else 3.dp,
+        animationSpec = if (config.effectiveReducedMotion) {
+            tween(0)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        },
+        label = "liquid_switch_thumb"
+    )
+    val trackTop by animateColorAsState(
+        targetValue = when {
+            !enabled -> Color.White.copy(alpha = 0.08f)
+            checked -> palette.primary.copy(alpha = 0.94f)
+            else -> Color.White.copy(alpha = 0.14f)
+        },
+        animationSpec = if (config.effectiveReducedMotion) tween(0) else tween(180),
+        label = "liquid_switch_track_top"
+    )
+    val trackBottom by animateColorAsState(
+        targetValue = when {
+            !enabled -> Color.White.copy(alpha = 0.05f)
+            checked -> palette.primaryEnd.copy(alpha = 0.88f)
+            else -> Color.White.copy(alpha = 0.08f)
+        },
+        animationSpec = if (config.effectiveReducedMotion) tween(0) else tween(180),
+        label = "liquid_switch_track_bottom"
+    )
+    val pillShape = RoundedCornerShape(100.dp)
+
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
+            .semantics {
+                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+            }
+            .clickable(
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onCheckedChange(!checked) }
+            )
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint ?: palette.textPrimary,
-            modifier = Modifier.size(24.dp)
-        )
+        Box(
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier
+                .width(54.dp)
+                .height(32.dp)
+                .clip(pillShape)
+                .background(Brush.verticalGradient(listOf(trackTop, trackBottom)))
+                .border(
+                    width = 0.85.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (checked) 0.56f else 0.30f),
+                            Color.White.copy(alpha = if (checked) 0.16f else 0.08f)
+                        )
+                    ),
+                    shape = pillShape
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(26.dp)
+                    .shadow(
+                        elevation = 5.dp,
+                        shape = CircleShape,
+                        ambientColor = Color.Black.copy(alpha = 0.45f),
+                        spotColor = Color.Black.copy(alpha = 0.55f)
+                    )
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White,
+                                Color(0xFFF1F5F9)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 0.5.dp,
+                        color = Color.White.copy(alpha = 0.85f),
+                        shape = CircleShape
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * Recessed Frosted Liquid Glass Segmented Capsule Control (used for Quick | Deep and 7d | 15d | 30d).
+ * Renders an elevated glossy frosted active bubble inside a pill-shaped recessed glass track.
+ */
+@Composable
+fun LiquidGlassSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    fullWidth: Boolean = false,
+    testTags: List<String> = emptyList()
+) {
+    val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
+    val containerShape = RoundedCornerShape(100.dp)
+    val itemShape = RoundedCornerShape(100.dp)
+    val itemHeight = if (fullWidth) 42.dp else 34.dp
+
+    val containerModifier = if (useGlass) {
+        modifier
+            .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
+            .deepLiquidGlassSurface(shape = containerShape, elevated = false)
+            .padding(4.dp)
+    } else {
+        modifier
+            .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
+            .clip(containerShape)
+            .background(palette.glassElevated)
+            .border(0.75.dp, palette.glassBorder, containerShape)
+            .padding(3.dp)
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = containerModifier
+    ) {
+        options.forEachIndexed { idx, label ->
+            val isSelected = idx == selectedIndex
+            val activeModifier = if (isSelected) {
+                if (useGlass) {
+                    Modifier.deepLiquidGlassSurface(shape = itemShape, elevated = true)
+                } else {
+                    Modifier
+                        .shadow(2.dp, itemShape)
+                        .clip(itemShape)
+                        .background(palette.glassSurface)
+                }
+            } else {
+                Modifier.clip(itemShape)
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = (if (fullWidth) Modifier.weight(1f) else Modifier)
+                    .height(itemHeight)
+                    .then(activeModifier)
+                    .clickable(enabled = enabled) { onSelect(idx) }
+                    .padding(horizontal = if (fullWidth) 12.dp else 14.dp)
+                    .testTag(testTags.getOrElse(idx) { "seg_$idx" })
+            ) {
+                Text(
+                    text = label,
+                    style = (if (fullWidth) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium).copy(
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = when {
+                        !enabled -> palette.textMuted.copy(alpha = 0.45f)
+                        isSelected -> palette.textPrimary
+                        else -> palette.textMuted
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -942,9 +1310,10 @@ data class BottomNavDestination(
 
 /**
  * Adaptive Bottom Navigation:
- * - In Deep Liquid Glass mode: Floating curved liquid glass capsule pill hovering cleanly
- *   above Android system gesture insets with 360-degree specular rim and luminous active pill lens.
- * - In all other themes / Reduced Transparency: Crisp docked Material 3 NavigationBar.
+ * - In Frosted Liquid Glass themes: Detached floating Liquid Glass capsule hovering above Android
+ *   system gesture insets with multi-layer frost depth, directional specular rim, and a glossy
+ *   elevated bevelled active pill lens.
+ * - In Normal Emerald Light / Reduced Transparency: Crisp docked Material 3 NavigationBar.
  */
 @Composable
 fun GlassBottomBar(
@@ -959,8 +1328,8 @@ fun GlassBottomBar(
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
 
     if (useGlass) {
-        val capsuleShape = RoundedCornerShape(32.dp)
-        val activePillShape = RoundedCornerShape(26.dp)
+        val capsuleShape = RoundedCornerShape(34.dp)
+        val activePillShape = RoundedCornerShape(28.dp)
 
         Box(
             contentAlignment = Alignment.Center,
@@ -971,32 +1340,50 @@ fun GlassBottomBar(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(66.dp)
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = capsuleShape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.65f),
+                        spotColor = Color.Black.copy(alpha = 0.72f)
+                    )
                     .clip(capsuleShape)
                     .background(palette.navBarSurface)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.13f),
+                                Color.White.copy(alpha = 0.04f),
+                                Color.White.copy(alpha = 0.08f)
+                            )
+                        )
+                    )
                     .drawBehind {
                         drawLine(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.04f),
-                                    Color.White.copy(alpha = 0.22f),
-                                    Color.White.copy(alpha = 0.04f)
+                                    Color.White.copy(alpha = 0.06f),
+                                    Color.White.copy(alpha = 0.44f),
+                                    Color.White.copy(alpha = 0.06f)
                                 )
                             ),
-                            start = Offset(size.width * 0.10f, 0.5.dp.toPx()),
-                            end = Offset(size.width * 0.90f, 0.5.dp.toPx()),
-                            strokeWidth = 0.5.dp.toPx()
+                            start = Offset(size.width * 0.10f, 0.8.dp.toPx()),
+                            end = Offset(size.width * 0.90f, 0.8.dp.toPx()),
+                            strokeWidth = 0.9.dp.toPx()
                         )
                     }
                     .border(
-                        width = 0.5.dp,
-                        brush = Brush.verticalGradient(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.22f),
-                                Color.White.copy(alpha = 0.05f)
+                                Color.White.copy(alpha = 0.42f),
+                                Color.White.copy(alpha = 0.12f),
+                                Color.White.copy(alpha = 0.07f),
+                                Color.White.copy(alpha = 0.22f)
                             )
                         ),
                         shape = capsuleShape
@@ -1015,7 +1402,26 @@ fun GlassBottomBar(
                             .clip(activePillShape)
                             .then(
                                 if (isSelected) {
-                                    Modifier.background(Color.White.copy(alpha = 0.14f))
+                                    Modifier
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.White.copy(alpha = 0.24f),
+                                                    Color.White.copy(alpha = 0.11f),
+                                                    Color.White.copy(alpha = 0.15f)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            width = 0.8.dp,
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.White.copy(alpha = 0.48f),
+                                                    Color.White.copy(alpha = 0.10f)
+                                                )
+                                            ),
+                                            shape = activePillShape
+                                        )
                                 } else {
                                     Modifier
                                 }
@@ -1041,9 +1447,9 @@ fun GlassBottomBar(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = dest.unselectedIcon,
+                                imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
                                 contentDescription = null,
-                                tint = if (isSelected) Color.White else palette.textMuted,
+                                tint = if (isSelected) palette.primary else palette.textMuted,
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.height(2.dp))

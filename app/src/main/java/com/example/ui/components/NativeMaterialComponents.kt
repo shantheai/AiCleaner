@@ -152,18 +152,22 @@ fun NativeSectionHeader(
         text = title.uppercase(),
         style = MaterialTheme.typography.labelMedium.copy(
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp)
+            letterSpacing = androidx.compose.ui.unit.TextUnit(
+                if (palette.isLiquidGlass) 1.1f else 0.8f,
+                androidx.compose.ui.unit.TextUnitType.Sp
+            )
         ),
         color = palette.textMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
+        modifier = modifier.padding(start = 6.dp, top = 8.dp, bottom = 4.dp)
     )
 }
 
 /**
- * Flat grouped Material 3 surface card — or Deep Midnight Obsidian Liquid Glass smoked lens
- * with specular rim reflections when Deep Liquid Glass theme is active.
+ * Grouped Surface Sheet:
+ * - Frosted Liquid Glass themes: 30dp squircle pillowy glass container with specular bevel rim.
+ * - Normal Emerald Light / Reduced Transparency: Flat Material 3 card with 1dp hairline border.
  */
 @Composable
 fun NativeGroupedSection(
@@ -173,7 +177,7 @@ fun NativeGroupedSection(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val shape = RoundedCornerShape(if (useGlass) 22.dp else 16.dp)
+    val shape = RoundedCornerShape(if (useGlass) 30.dp else 16.dp)
 
     val sectionModifier = if (useGlass) {
         modifier
@@ -195,7 +199,7 @@ fun NativeGroupedSection(
 
 /**
  * Unified surface modifier for hub tiles, category cards, and search pills so every
- * card honors both clean Material 3 hairlines and Deep Midnight Obsidian Liquid Glass reflections.
+ * card honors both clean Material 3 hairlines and iOS 26/27 Frosted Liquid Glass depth.
  */
 @Composable
 fun Modifier.nativeSurfaceTile(
@@ -205,7 +209,7 @@ fun Modifier.nativeSurfaceTile(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val shape = RoundedCornerShape(if (useGlass && cornerRadius < 20.dp) 20.dp else cornerRadius)
+    val shape = RoundedCornerShape(if (useGlass && cornerRadius < 26.dp) 26.dp else cornerRadius)
     return if (useGlass) {
         this.deepLiquidGlassSurface(
             shape = shape,
@@ -415,6 +419,8 @@ fun NativeSwitchRow(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -452,12 +458,21 @@ fun NativeSwitchRow(
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTagName)
-        )
+        if (useGlass) {
+            LiquidGlassSwitch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = onCheckedChange,
+                testTagName = testTagName
+            )
+        } else {
+            Switch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.testTag(testTagName)
+            )
+        }
     }
 }
 
@@ -515,18 +530,20 @@ fun SegmentedStorageBar(
                 cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
             )
         } else {
-            val gapPx = 2.dp.toPx()
+            val gapPx = 3.dp.toPx()
+            val radius = CornerRadius(size.height / 2f, size.height / 2f)
             var x = 0f
             positiveSegments.forEachIndexed { idx, seg ->
                 val rawWidth = (seg.bytes.toFloat() / segmentTotal.toFloat()) * usedWidth
                 val drawWidth = (rawWidth - if (idx < positiveSegments.lastIndex) gapPx else 0f)
-                    .coerceAtLeast(2.dp.toPx())
+                    .coerceAtLeast(3.dp.toPx())
                     .coerceAtMost((usedWidth - x).coerceAtLeast(0f))
                 if (drawWidth > 0.5f) {
-                    drawRect(
+                    drawRoundRect(
                         color = seg.color,
                         topLeft = Offset(x, 0f),
-                        size = Size(drawWidth, size.height)
+                        size = Size(drawWidth, size.height),
+                        cornerRadius = radius
                     )
                     x += drawWidth + gapPx
                 }
@@ -568,7 +585,7 @@ fun CircularGaugeMeter(
         else -> accentColor
     }
     val trackColor = palette.glassElevated
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = RoundedCornerShape(18.dp)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -587,14 +604,14 @@ fun CircularGaugeMeter(
             modifier = Modifier.size(ringSize)
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                val strokePx = 6.dp.toPx()
+                val strokePx = if (palette.isLiquidGlass) 7.5.dp.toPx() else 6.dp.toPx()
                 val inset = strokePx / 2f + 3.dp.toPx()
                 val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                 val topLeft = Offset(inset, inset)
 
-                // Thin-stroke 360-degree optical frosted ring
+                // Recessed translucent circular ring track
                 drawArc(
-                    color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else trackColor,
+                    color = if (palette.isDark) Color.White.copy(alpha = 0.11f) else trackColor,
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -677,14 +694,14 @@ fun StickyCleanBottomBar(
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Surface(
-        color = if (useGlass) Color(0xD4081326) else palette.glassSurface,
+        color = if (useGlass) palette.navBarSurface else palette.glassSurface,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(
                 thickness = 1.dp,
-                color = if (useGlass) Color.White.copy(alpha = 0.20f) else palette.glassBorder
+                color = if (useGlass) Color.White.copy(alpha = 0.22f) else palette.glassBorder
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,

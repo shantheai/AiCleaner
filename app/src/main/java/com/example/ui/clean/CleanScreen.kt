@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -75,6 +76,7 @@ import com.example.domain.model.ScannedFile
 import com.example.scanner.FileClassifier
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassScanPanel
+import com.example.ui.components.LiquidGlassSegmentedControl
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeTopBar
@@ -285,64 +287,23 @@ fun CleanScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Clean 2-Segment Frosted Toggle: Quick | Deep
+                // 1. Recessed Frosted Liquid Glass 2-Segment Capsule: Quick | Deep
                 item {
-                    val toggleShape = RoundedCornerShape(14.dp)
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (useGlass) {
-                                    Modifier.deepLiquidGlassSurface(shape = toggleShape)
-                                } else {
-                                    Modifier
-                                        .clip(toggleShape)
-                                        .background(palette.glassElevated)
-                                        .border(0.5.dp, palette.glassBorder, toggleShape)
-                                }
-                            )
-                            .padding(4.dp)
-                    ) {
-                        ScanMode.entries.forEach { mode ->
-                            val isSelected = selectedScanMode == mode
-                            val label = if (mode == ScanMode.DEEP) {
+                    val modes = ScanMode.entries
+                    LiquidGlassSegmentedControl(
+                        options = modes.map { mode ->
+                            if (mode == ScanMode.DEEP) {
                                 FormatUtils.bilingual("Deep", "डीप", hindi)
                             } else {
                                 FormatUtils.bilingual("Quick", "क्विक", hindi)
                             }
-                            val segShape = RoundedCornerShape(10.dp)
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .clip(segShape)
-                                    .background(
-                                        if (isSelected) {
-                                            if (palette.isDark) Color.White.copy(alpha = 0.14f) else palette.glassSurface
-                                        } else {
-                                            Color.Transparent
-                                        }
-                                    )
-                                    .clickable(enabled = !scanProgress.isScanning && !cleanProgress.isCleaning) {
-                                        onSelectScanMode(mode)
-                                    }
-                                    .testTag("scan_mode_${mode.name.lowercase()}")
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                                    ),
-                                    color = if (isSelected) palette.textPrimary else palette.textMuted,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+                        },
+                        selectedIndex = modes.indexOf(selectedScanMode).coerceAtLeast(0),
+                        enabled = !scanProgress.isScanning && !cleanProgress.isCleaning,
+                        fullWidth = true,
+                        testTags = modes.map { "scan_mode_${it.name.lowercase()}" },
+                        onSelect = { idx -> onSelectScanMode(modes[idx]) }
+                    )
                 }
 
                 // 2. Active Progress or Completion Panel (shown ONLY when scanning, cleaning, or completed)
@@ -447,13 +408,12 @@ fun CleanScreen(
                                     ),
                                     modifier = Modifier.testTag("clean_checkbox_${group.id}")
                                 )
-                                Icon(
-                                    imageVector = group.icon,
-                                    contentDescription = null,
-                                    tint = palette.textPrimary,
-                                    modifier = Modifier.size(24.dp)
+                                CleanChecklistIconBadge(
+                                    icon = group.icon,
+                                    useGlass = useGlass,
+                                    tint = palette.textPrimary
                                 )
-                                Spacer(modifier = Modifier.width(14.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = group.title,
@@ -582,13 +542,12 @@ fun CleanScreen(
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                                 .testTag("clean_checklist_app_cache")
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Apps,
-                                contentDescription = null,
-                                tint = palette.textPrimary,
-                                modifier = Modifier.size(24.dp)
+                            CleanChecklistIconBadge(
+                                icon = Icons.Outlined.Apps,
+                                useGlass = useGlass,
+                                tint = palette.textPrimary
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = "App cache",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
@@ -631,13 +590,12 @@ fun CleanScreen(
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                                 .testTag("clean_checklist_empty_folders")
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.FolderOff,
-                                contentDescription = null,
-                                tint = palette.textPrimary,
-                                modifier = Modifier.size(24.dp)
+                            CleanChecklistIconBadge(
+                                icon = Icons.Outlined.FolderOff,
+                                useGlass = useGlass,
+                                tint = palette.textPrimary
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = "Empty folders",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
@@ -885,5 +843,35 @@ private fun CleanupReportPanel(
                 Text("Done", color = palette.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
+    }
+}
+
+@Composable
+private fun CleanChecklistIconBadge(
+    icon: ImageVector,
+    useGlass: Boolean,
+    tint: Color
+) {
+    if (useGlass) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(36.dp)
+                .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    } else {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }

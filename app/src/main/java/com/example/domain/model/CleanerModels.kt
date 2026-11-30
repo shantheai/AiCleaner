@@ -6,15 +6,18 @@ import androidx.compose.runtime.Stable
 import androidx.core.net.toUri
 
 /**
- * Native Material 3 Themes: Deep Liquid Glass (default), Light Emerald, Charcoal Emerald, AMOLED Black, Neutral Dark, and Follow System.
+ * Curated 6-Theme Appearance Gallery:
+ * - Pure AMOLED Frosted Liquid Glass (Default)
+ * - 4 Frosted Liquid Glass themes (Ocean, Midnight, Soft Slate, Emerald)
+ * - 1 Normal non-glass theme (Crisp Emerald Light)
  */
 enum class AppThemeMode(val id: String, val displayName: String, val subtitle: String) {
-    CRYSTAL_LIGHT("crystal_light", "Light Emerald", "Crisp light dashboard with emerald CTA"),
-    LIQUID_GLASS("liquid_glass", "Deep Liquid Glass", "Midnight obsidian glass with luminous light orbs (Default)"),
-    OBSIDIAN_AURORA("obsidian_aurora", "Neutral Dark", "Calm charcoal dark surfaces with blue accents"),
-    AMOLED_BLACK("amoled_black", "AMOLED Black", "True black canvas with neutral dark cards"),
-    OBSIDIAN_PURE("obsidian_pure", "Pure Black (OLED)", "Minimal OLED black with subtle outlines"),
-    EMERALD_INTELLIGENCE("emerald_intelligence", "Charcoal Emerald", "Dark charcoal cards with vibrant emerald accents"),
+    CRYSTAL_LIGHT("crystal_light", "Emerald Light", "Classic crisp light theme (Normal)"),
+    LIQUID_GLASS("liquid_glass", "Ocean Glass", "Deep ocean-blue to emerald-teal frosted glass"),
+    OBSIDIAN_AURORA("obsidian_aurora", "Midnight Glass", "Deep midnight obsidian frosted glass"),
+    AMOLED_BLACK("amoled_black", "AMOLED Glass", "Pure OLED black with frosted liquid glass (Default)"),
+    OBSIDIAN_PURE("obsidian_pure", "Soft Slate Glass", "Airier charcoal-slate frosted glass"),
+    EMERALD_INTELLIGENCE("emerald_intelligence", "Emerald Glass", "Deep pine-emerald obsidian frosted glass"),
     SYSTEM_DYNAMIC("system_dynamic", "Follow System", "Matches Android system theme & dynamic colors")
 }
 
@@ -676,7 +679,7 @@ data class SuspiciousPayloadFinding(
 
 @Immutable
 data class UserPreferences(
-    val themeMode: AppThemeMode = AppThemeMode.LIQUID_GLASS,
+    val themeMode: AppThemeMode = AppThemeMode.AMOLED_BLACK,
     val reducedTransparency: Boolean = false,
     val reducedMotion: Boolean = false,
     val performanceMode: Boolean = false,

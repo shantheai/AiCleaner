@@ -67,6 +67,7 @@ import com.example.domain.model.ScanResultSummary
 import com.example.domain.model.SmartRecommendation
 import com.example.ui.components.CircularGaugeMeter
 import com.example.ui.components.GlassCTA
+import com.example.ui.components.GlassIconButton
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeListRow
@@ -74,7 +75,10 @@ import com.example.ui.components.NativeSectionHeader
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.SegmentedStorageBar
 import com.example.ui.components.StorageBarSegment
+import com.example.ui.components.deepLiquidGlassSurface
+import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.theme.BentoCoralBadge
+import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -194,16 +198,12 @@ fun HomeScreen(
         NativeTopBar(
             title = FormatUtils.bilingual("Storage", "स्टोरेज", hindi),
             actions = {
-                IconButton(
+                GlassIconButton(
+                    icon = Icons.Outlined.Search,
+                    contentDescription = "Search files",
                     onClick = onOpenSearch,
-                    modifier = Modifier.testTag("home_search_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search files",
-                        tint = palette.textPrimary
-                    )
-                }
+                    testTagName = "home_search_button"
+                )
             }
         )
 
@@ -272,7 +272,7 @@ fun HomeScreen(
                             SegmentedStorageBar(
                                 segments = barSegments,
                                 usedFraction = storageSummary.usedPercent / 100f,
-                                height = 6.dp
+                                height = 8.dp
                             )
 
                             Spacer(modifier = Modifier.height(20.dp))
@@ -378,6 +378,8 @@ private fun RepeatableScanPillButton(
     onStopScan: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     val pillShape = RoundedCornerShape(100.dp)
     val isScanning = scanProgress.isScanning
     val borderColor = if (isScanning) BentoCoralBadge.copy(alpha = 0.6f) else palette.glassBorder
@@ -387,16 +389,25 @@ private fun RepeatableScanPillButton(
         palette.glassElevated
     }
 
+    val surfaceModifier = if (useGlass && !isScanning) {
+        Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = true)
+    } else if (useGlass && isScanning) {
+        Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = true, accentBorder = BentoCoralBadge)
+    } else {
+        Modifier
+            .clip(pillShape)
+            .background(bgColor)
+            .border(0.75.dp, borderColor, pillShape)
+    }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .heightIn(min = 48.dp)
-            .clip(pillShape)
-            .background(bgColor)
-            .border(0.75.dp, borderColor, pillShape)
+            .heightIn(min = 52.dp)
+            .then(surfaceModifier)
             .clickable(
                 role = Role.Button,
                 onClick = { if (isScanning) onStopScan() else onStartScan() }
@@ -440,7 +451,7 @@ private fun RepeatableScanPillButton(
             Icon(
                 imageVector = Icons.Outlined.Refresh,
                 contentDescription = null,
-                tint = palette.primary,
+                tint = if (useGlass) palette.textPrimary else palette.primary,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -460,8 +471,8 @@ private fun RepeatableScanPillButton(
 }
 
 /**
- * Unified 2x2 Frosted Quadrant Hub matching Screenshot 2 (Sleep Mode, Tips, Media + X GB, Apps + Y GB),
- * layered cleanly in Ai Cleaner's Deep Liquid Glass surface system with 0.5dp cross-hairline dividers.
+ * 4 Separate Floating 2x2 Liquid Glass Bento Cards (Sleep Mode, Tips, Media + X GB, Apps + Y GB)
+ * with 12dp breathing gaps and circular frosted icon orbs.
  */
 @Composable
 private fun HomeQuickHubQuadrantGrid(
@@ -473,72 +484,54 @@ private fun HomeQuickHubQuadrantGrid(
     onOpenMediaOverview: () -> Unit,
     onOpenAppsOverview: () -> Unit
 ) {
-    val palette = LocalGlassPalette.current
-    val dividerColor = if (palette.isDark) Color.White.copy(alpha = 0.12f) else palette.glassBorder
-
-    NativeGroupedSection(
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("home_quick_hub_grid")
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Top Row: Sleep Mode | Tips
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                HomeQuadrantTile(
-                    title = FormatUtils.bilingual("Sleep Mode", "स्लीप मोड", hindi),
-                    subtitle = null,
-                    icon = Icons.Outlined.Speed,
-                    testTag = "home_quadrant_sleep_mode",
-                    onClick = onOpenSleepMode,
-                    modifier = Modifier.weight(1f)
-                )
-                VerticalDivider(
-                    thickness = 0.5.dp,
-                    color = dividerColor,
-                    modifier = Modifier.height(132.dp)
-                )
-                HomeQuadrantTile(
-                    title = FormatUtils.bilingual("Tips", "सुझाव", hindi),
-                    subtitle = null,
-                    icon = Icons.Outlined.Lightbulb,
-                    testTag = "home_quadrant_tips",
-                    onClick = onOpenTips,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            HomeQuadrantTile(
+                title = FormatUtils.bilingual("Sleep Mode", "स्लीप मोड", hindi),
+                subtitle = null,
+                icon = Icons.Outlined.Speed,
+                testTag = "home_quadrant_sleep_mode",
+                onClick = onOpenSleepMode,
+                modifier = Modifier.weight(1f)
+            )
+            HomeQuadrantTile(
+                title = FormatUtils.bilingual("Tips", "सुझाव", hindi),
+                subtitle = null,
+                icon = Icons.Outlined.Lightbulb,
+                testTag = "home_quadrant_tips",
+                onClick = onOpenTips,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-
-            // Bottom Row: Media (+ X GB) | Apps (+ Y GB)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                HomeQuadrantTile(
-                    title = FormatUtils.bilingual("Media", "मीडिया", hindi),
-                    subtitle = mediaSubtitle,
-                    icon = Icons.Outlined.PhotoLibrary,
-                    testTag = "home_quadrant_media",
-                    onClick = onOpenMediaOverview,
-                    modifier = Modifier.weight(1f)
-                )
-                VerticalDivider(
-                    thickness = 0.5.dp,
-                    color = dividerColor,
-                    modifier = Modifier.height(138.dp)
-                )
-                HomeQuadrantTile(
-                    title = FormatUtils.bilingual("Apps", "ऐप्स", hindi),
-                    subtitle = appsSubtitle,
-                    icon = Icons.Outlined.Layers,
-                    testTag = "home_quadrant_apps",
-                    onClick = onOpenAppsOverview,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            HomeQuadrantTile(
+                title = FormatUtils.bilingual("Media", "मीडिया", hindi),
+                subtitle = mediaSubtitle,
+                icon = Icons.Outlined.PhotoLibrary,
+                testTag = "home_quadrant_media",
+                onClick = onOpenMediaOverview,
+                modifier = Modifier.weight(1f)
+            )
+            HomeQuadrantTile(
+                title = FormatUtils.bilingual("Apps", "ऐप्स", hindi),
+                subtitle = appsSubtitle,
+                icon = Icons.Outlined.Layers,
+                testTag = "home_quadrant_apps",
+                onClick = onOpenAppsOverview,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -553,14 +546,28 @@ private fun HomeQuadrantTile(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val badgeBg = if (palette.isDark) Color.White.copy(alpha = 0.11f) else palette.glassElevated
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
+
+    val iconOrbModifier = if (useGlass) {
+        Modifier
+            .size(54.dp)
+            .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
+    } else {
+        Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(palette.glassElevated)
+            .border(0.75.dp, palette.glassBorder, CircleShape)
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(if (subtitle != null) 138.dp else 132.dp)
+            .height(if (subtitle != null) 142.dp else 132.dp)
+            .nativeSurfaceTile(cornerRadius = 26.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 14.dp)
             .testTag(testTag)
@@ -570,23 +577,19 @@ private fun HomeQuadrantTile(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .background(badgeBg)
-                .border(0.5.dp, palette.glassBorder, CircleShape)
+            modifier = iconOrbModifier
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = palette.textPrimary,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(25.dp)
             )
         }
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
