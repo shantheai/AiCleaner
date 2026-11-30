@@ -62,7 +62,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.database.AppNotificationStatEntity
 import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.FileCategory
 import com.example.domain.model.InstalledAppInfo
@@ -436,8 +435,6 @@ fun SmartTipsScreen(
     scanResult: ScanResultSummary,
     installedApps: List<InstalledAppInfo>,
     recommendations: List<SmartRecommendation>,
-    hasNotificationAccess: Boolean,
-    notificationStats: List<AppNotificationStatEntity>,
     hindi: Boolean,
     onBack: () -> Unit,
     onRunSmartScan: () -> Unit,
@@ -451,7 +448,6 @@ fun SmartTipsScreen(
 ) {
     val palette = LocalGlassPalette.current
     val unusedCount = remember(installedApps) { installedApps.count { it.isDormant(30) } }
-    val noisyCount = remember(notificationStats) { notificationStats.count { it.countLast7Days >= 15 } }
     val largeVideoBytes = remember(scanResult.files) {
         scanResult.files
             .filter { it.category == FileCategory.VIDEOS && it.sizeBytes >= 25L * 1024L * 1024L }
@@ -619,25 +615,16 @@ fun SmartTipsScreen(
 
                         TipActionCard(
                             title = FormatUtils.bilingual("Review unused & noisy apps", "अनुपयोगी और शोर वाले ऐप्स देखें", hindi),
-                            description = when {
-                                unusedCount > 0 -> FormatUtils.bilingual(
-                                    "$unusedCount apps untouched for 30+ days. Review in Apps Overview.",
-                                    "$unusedCount ऐप्स 30+ दिनों से अनुपयोगी हैं। ऐप्स अवलोकन में देखें।",
+                            description = if (unusedCount > 0) {
+                                FormatUtils.bilingual(
+                                    "$unusedCount apps untouched for 30+ days. Review and mute apps in Apps Overview.",
+                                    "$unusedCount ऐप्स 30+ दिनों से अनुपयोगी हैं। ऐप्स अवलोकन में देखें और म्यूट करें।",
                                     hindi
                                 )
-                                !hasNotificationAccess -> FormatUtils.bilingual(
-                                    "Enable Notification Access in Apps Overview to spot and mute noisy apps.",
-                                    "शोर वाले ऐप्स को म्यूट करने के लिए ऐप्स अवलोकन में नोटिफिकेशन एक्सेस दें।",
-                                    hindi
-                                )
-                                noisyCount > 0 -> FormatUtils.bilingual(
-                                    "$noisyCount apps sent 15+ notifications this week. Mute them in one tap.",
-                                    "$noisyCount ऐप्स ने इस सप्ताह 15+ नोटिफिकेशन भेजे। एक टैप में म्यूट करें।",
-                                    hindi
-                                )
-                                else -> FormatUtils.bilingual(
-                                    "Inspect app storage, screen time, and notification habits.",
-                                    "ऐप स्टोरेज, स्क्रीन टाइम और नोटिफिकेशन की जांच करें।",
+                            } else {
+                                FormatUtils.bilingual(
+                                    "Inspect app storage, screen time, Android Notification History, and one-tap Mute controls.",
+                                    "ऐप स्टोरेज, स्क्रीन टाइम, नोटिफिकेशन हिस्ट्री और एक-टैप म्यूट नियंत्रण देखें।",
                                     hindi
                                 )
                             },

@@ -12,8 +12,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * NEW-16: Secure Clipboard with automatic clear timer (default 20s) and Android 13+ sensitive flag.
- * Also supports detecting & clearing OTP-like strings when the app is in the foreground.
+ * Write-only Secure Clipboard helper with Android 13+ EXTRA_IS_SENSITIVE masking
+ * and optional auto-clear timer for values explicitly copied by the user inside the app.
+ * Never reads the user's system clipboard.
  */
 object SecureClipboardManager {
 
@@ -58,32 +59,5 @@ object SecureClipboardManager {
         } catch (_: Exception) {
             // Safe ignore
         }
-    }
-
-    /**
-     * Pure-JVM testable detector for 4-to-8-digit OTP / verification codes on clipboard.
-     */
-    fun looksLikeOtpString(text: String?): Boolean {
-        if (text.isNullOrBlank()) return false
-        val trimmed = text.trim()
-        if (trimmed.length in 4..8 && trimmed.all { it.isDigit() }) return true
-        val otpRegex = Regex("\\b\\d{6}\\b")
-        val lower = trimmed.lowercase()
-        return (lower.contains("otp") || lower.contains("verification") || lower.contains("passcode")) &&
-            otpRegex.containsMatchIn(trimmed)
-    }
-
-    fun clearClipboardIfOtp(context: Context): Boolean {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
-        val clipText = try {
-            clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
-        } catch (_: Exception) {
-            null
-        }
-        if (looksLikeOtpString(clipText)) {
-            clearClipboardNow(context)
-            return true
-        }
-        return false
     }
 }

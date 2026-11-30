@@ -77,11 +77,7 @@ class StorageScannerEngine(
                 ScanProgressState(
                     isScanning = true,
                     stage = ScanStage.DISCOVERING,
-                    currentFileLabel = if (safOnlyMode) {
-                        "SAF-Only Privacy Mode: checking app cache & user-granted folders..."
-                    } else {
-                        "Checking app cache & device storage..."
-                    }
+                    currentFileLabel = "Checking app cache, granted SAF folders & selected media..."
                 ),
                 force = true
             )
@@ -96,24 +92,6 @@ class StorageScannerEngine(
                         currentFileLabel = raw.name
                     )
                 )
-            }
-
-            val hasFullStorage = !safOnlyMode && com.example.utils.PermissionHelper.hasFullStorageAccess(context)
-            if (hasFullStorage) {
-                storageProvider.enumerateExternalStorage(
-                    maxDepth = config.maxDepth,
-                    includeHiddenFiles = config.includeHiddenFiles
-                ) { raw ->
-                    addUniqueRaw(raw)
-                    emitThrottled(
-                        ScanProgressState(
-                            isScanning = true,
-                            stage = ScanStage.DISCOVERING,
-                            filesChecked = rawFiles.size,
-                            currentFileLabel = "${config.mode.badgeLabel}: ${raw.folderLabel}/${raw.name}"
-                        )
-                    )
-                }
             }
 
             for (folder in grantedFolders) {
@@ -329,8 +307,8 @@ class StorageScannerEngine(
             )
             val videoSimilarGroups = videoAnalyzer.findSimilarVideos(enrichedWithHash)
             val sensitiveDocCandidates = DocumentIntelligenceAnalyzer.analyze(enrichedWithHash)
-            val emptyFolders = if (hasFullStorage) EmptyFolderSweeper.findEmptyFolders() else emptyList()
-            val residualFolders = if (hasFullStorage) residualHunter.findResidualFolders() else emptyList()
+            val emptyFolders = emptyList<String>()
+            val residualFolders = emptyList<com.example.domain.model.ResidualFolderInfo>()
 
             val extraDuplicateIds = duplicateGroups
                 .flatMap { group ->
@@ -479,17 +457,11 @@ class StorageScannerEngine(
 
             val elapsedDurationMs = (SystemClock.elapsedRealtime() - scanStartedRealtimeMs).coerceAtLeast(1L)
             val coverageSummary = when {
-                hasFullStorage -> "Full shared storage + ${grantedFolders.size} SAF folder(s) + app cache"
-                safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only privacy mode (${grantedFolders.size} user-granted folder(s) + app cache)"
-                grantedFolders.isNotEmpty() -> "Scoped mode: ${grantedFolders.size} SAF folder(s), ${pickedMediaUris.size} picked item(s) & app cache"
+                grantedFolders.isNotEmpty() -> "SAF scoped mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache"
                 pickedMediaUris.isNotEmpty() -> "Photo Picker scoped mode (${pickedMediaUris.size} selected item(s) + app cache)"
-                else -> "App-cache-only scope (grant a folder via SAF or Full Storage for broader results)"
+                else -> "App-cache scope (select a folder via SAF or pick photos to scan more)"
             }
-            val skippedCategoriesNote = when {
-                hasFullStorage -> "Other apps' private /data/data directories are protected by Android and never accessed."
-                safOnlyMode -> "SAF-Only mode active: ungranted external storage folders, empty-folder sweeps, and residual app-folder checks were intentionally skipped."
-                else -> "Full storage access not granted: ungranted folders, empty-folder sweeps, and residual leftover scans were skipped. Pick folders via SAF or grant storage access to expand coverage."
-            }
+            val skippedCategoriesNote = "Zero-permission SAF & Photo Picker mode active: only user-selected folders, picked media, and app cache are inspected."
 
             ScanResultSummary(
                 timestampMs = System.currentTimeMillis(),

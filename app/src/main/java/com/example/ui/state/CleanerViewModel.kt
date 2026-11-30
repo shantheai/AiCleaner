@@ -108,6 +108,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -272,10 +273,13 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
-    private val _hasStorageAccess = MutableStateFlow(
-        com.example.utils.PermissionHelper.hasFullStorageAccess(appContext)
-    )
-    val hasStorageAccess: StateFlow<Boolean> = _hasStorageAccess.asStateFlow()
+    val hasStorageAccess: StateFlow<Boolean> = grantedFolders
+        .map { it.isNotEmpty() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false
+        )
 
     private val _hasUsageAccess = MutableStateFlow(
         com.example.utils.PermissionHelper.hasUsageStatsAccess(appContext)
@@ -373,24 +377,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private val _appsUsageOverview = MutableStateFlow(com.example.domain.model.AppsUsageOverviewSnapshot())
     val appsUsageOverview: StateFlow<com.example.domain.model.AppsUsageOverviewSnapshot> = _appsUsageOverview.asStateFlow()
 
-    private val _hasNotificationAccess = MutableStateFlow(
-        com.example.utils.PermissionHelper.hasNotificationListenerAccess(appContext)
-    )
-    val hasNotificationAccess: StateFlow<Boolean> = _hasNotificationAccess.asStateFlow()
 
-    val appNotificationStats: StateFlow<List<com.example.data.database.AppNotificationStatEntity>> =
-        historyRepository.observeAppNotificationStats()
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = emptyList()
-            )
-
-    private val _appTrackerReports = MutableStateFlow<List<com.example.domain.model.AppTrackerReport>>(emptyList())
-    val appTrackerReports: StateFlow<List<com.example.domain.model.AppTrackerReport>> = _appTrackerReports.asStateFlow()
-
-    private val _trackersBusy = MutableStateFlow(false)
-    val trackersBusy: StateFlow<Boolean> = _trackersBusy.asStateFlow()
 
     private val _apkSignatureReports = MutableStateFlow<List<com.example.domain.model.ApkSignatureReport>>(emptyList())
     val apkSignatureReports: StateFlow<List<com.example.domain.model.ApkSignatureReport>> = _apkSignatureReports.asStateFlow()
@@ -479,7 +466,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         _storageSummary,
         _scanResult,
         grantedFolders,
-        _hasStorageAccess,
+        hasStorageAccess,
         _installedApps
     ) { storage, scan, folders, fullAccess, apps ->
         buildRecommendations(storage, scan, folders, fullAccess, apps)
@@ -547,15 +534,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     fun onAppResumed() {
         val prefs = preferences.value
-        val prevStorage = _hasStorageAccess.value
         val prevUsage = _hasUsageAccess.value
-        val prevNotifAccess = _hasNotificationAccess.value
-        val nowStorage = com.example.utils.PermissionHelper.hasFullStorageAccess(appContext)
         val nowUsage = com.example.utils.PermissionHelper.hasUsageStatsAccess(appContext)
-        val nowNotifAccess = com.example.utils.PermissionHelper.hasNotificationListenerAccess(appContext)
-        _hasStorageAccess.value = nowStorage
         _hasUsageAccess.value = nowUsage
-        _hasNotificationAccess.value = nowNotifAccess
         refreshStorageStats()
         refreshDeviceHealth()
 
@@ -569,11 +550,6 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         }
         lastBackgroundedMs = 0L
 
-        // NEW-16: Auto-clear lingering OTP code on clipboard if clipboard guard enabled
-        if (prefs.clipboardAutoClearSec > 0) {
-            SecureClipboardManager.clearClipboardIfOtp(appContext)
-        }
-
         // NEW-15: Opt-in Dead Man's Switch inactivity check
         if (prefs.deadManSwitchDays > 0 && duressPinManager.isDeadManSwitchExpired(prefs.deadManSwitchDays)) {
             viewModelScope.launch {
@@ -583,16 +559,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-        if (!prevStorage && nowStorage) {
-            showBanner("Full storage access granted! Scanning your device...")
-            startSmartScan()
-        }
         if (!prevUsage && nowUsage) {
             showBanner("App usage access granted! Loading full app data, cache & dormant stats...")
             loadInstalledApps()
-        }
-        if (!prevNotifAccess && nowNotifAccess) {
-            showBanner("Notification access granted! Counting notifying apps locally on-device.")
         }
     }
 
@@ -742,23 +711,6 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     fun clearPendingSharedLink() {
         _pendingSharedLink.value = ""
-    }
-
-    fun runOfflineAppTrackerScan() {
-        if (_trackersBusy.value) return
-        viewModelScope.launch {
-            _trackersBusy.value = true
-            try {
-                val reports = trackerAndSignatureScanner.scanInstalledUserAppTrackers()
-                _appTrackerReports.value = reports
-                val withTrackers = reports.count { it.detectedTrackers.isNotEmpty() }
-                showBanner("Tracker scan complete: $withTrackers of ${reports.size} user apps contain known SDKs.")
-            } catch (_: Exception) {
-                showBanner("Could not scan installed APKs on this device.")
-            } finally {
-                _trackersBusy.value = false
-            }
-        }
     }
 
     fun runApkSignatureVerification() {
@@ -2348,7 +2300,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             android.Manifest.permission.ACCESS_NETWORK_STATE in requestedPerms
         val hasProhibitedMedia = "android.permission.READ_EXTERNAL_STORAGE" in requestedPerms ||
             "android.permission.READ_MEDIA_IMAGES" in requestedPerms ||
-            "android.permission.READ_MEDIA_VIDEO" in requestedPerms
+            "android.permission.READ_MEDIA_VIDEO" in requestedPerms ||
+            "android.permission.MANAGE_EXTERNAL_STORAGE" in requestedPerms ||
+            "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" in requestedPerms
         return PlayComplianceAudit(
             zeroNetworkManifest = !hasNetwork,
             noProhibitedMediaPermissions = !hasProhibitedMedia,
@@ -2514,15 +2468,15 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     ): List<SmartRecommendation> {
         val list = mutableListOf<SmartRecommendation>()
 
-        if (!hasFullStorageAccess) {
+        if (folders.isEmpty()) {
             list.add(
                 SmartRecommendation(
-                    id = "rec_grant_storage",
-                    title = "Grant Storage Permission to Scan Everything",
-                    description = "Allow local device storage access so AI Cleaner can analyse Downloads, WhatsApp, Photos, Videos, APKs, leftovers & duplicates.",
-                    sizeLabel = "Action Needed",
-                    riskLevel = RiskLevel.REVIEW_FIRST,
-                    actionTarget = "request_storage_permission"
+                    id = "rec_grant_folder",
+                    title = "Select a Folder to Scan (SAF)",
+                    description = "Pick Downloads, Documents, or DCIM via Android's zero-permission folder picker so AI Cleaner can analyse duplicates, APKs, and large files.",
+                    sizeLabel = "SAF Ready",
+                    riskLevel = RiskLevel.SAFE_TO_CLEAN,
+                    actionTarget = "grant_folder"
                 )
             )
         }
@@ -2631,19 +2585,6 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     sizeLabel = FormatUtils.formatBytes(scan.duplicateGroups.sumOf { it.potentialSavingsBytes }),
                     riskLevel = RiskLevel.REVIEW_FIRST,
                     actionTarget = "duplicates"
-                )
-            )
-        }
-
-        if (!hasFullStorageAccess && folders.isEmpty()) {
-            list.add(
-                SmartRecommendation(
-                    id = "rec_grant_folder",
-                    title = "Or Pick a Specific Folder (SAF)",
-                    description = "Prefer limited access? Select Downloads or DCIM individually via Android's folder picker.",
-                    sizeLabel = "SAF Ready",
-                    riskLevel = RiskLevel.SAFE_TO_CLEAN,
-                    actionTarget = "grant_folder"
                 )
             )
         }

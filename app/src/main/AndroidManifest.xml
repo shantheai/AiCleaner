@@ -12,10 +12,8 @@
     <!-- Optional runtime permission on Android 13+ for user-controlled storage threshold alerts -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Local device storage analysis for dedicated storage manager & cleaner (Android 11+) -->
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
+    <!-- Storage access relies strictly on zero-permission Storage Access Framework (SAF),
+         Android Photo Picker, and scoped app storage for maximum Google Play Protect safety -->
 
     <!-- Optional Usage Access for real App Size, User Data, Cache & Dormant App metrics -->
     <uses-permission
@@ -30,9 +28,7 @@
         </intent>
     </queries>
 
-    <permission
-        android:name="com.aistudio.aicleaner.permission.AUTOMATION"
-        android:protectionLevel="normal" />
+
 
     <application
         android:name=".AiCleanerApplication"
@@ -84,16 +80,7 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- Opt-in offline NotificationListenerService (counts notification volume per package only; zero content read) -->
-        <service
-            android:name=".service.AppNotificationCounterService"
-            android:exported="true"
-            android:label="@string/notification_listener_label"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+
 
         <!-- Liquid Glass Home Screen Storage Widget -->
         <receiver
@@ -108,16 +95,10 @@
                 android:resource="@xml/storage_widget_info" />
         </receiver>
 
-        <!-- NEW-39: Opt-in Tasker / Automation Intents (disabled by default until user enables) -->
+        <!-- Internal automation receiver kept non-exported to eliminate external intent surface -->
         <receiver
             android:name=".service.AutomationCommandReceiver"
-            android:exported="true"
-            android:permission="com.aistudio.aicleaner.permission.AUTOMATION">
-            <intent-filter>
-                <action android:name="com.aicleaner.action.SCAN" />
-                <action android:name="com.aicleaner.action.CLEAN_PROFILE" />
-            </intent-filter>
-        </receiver>
+            android:exported="false" />
         <!-- Disable default WorkManagerInitializer so AiCleanerApplication supplies jobSchedulerJobIdRange -->
         <provider
             android:name="androidx.startup.InitializationProvider"

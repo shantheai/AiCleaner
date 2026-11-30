@@ -147,8 +147,9 @@ class CleanerEngineUnitTest {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         // Must never throw SecurityException when SettingsScreen composes
         com.example.security.BiometricLockHelper.isDeviceSecurityAvailable(context)
-        com.example.utils.PermissionHelper.hasFullStorageAccess(context)
         com.example.utils.PermissionHelper.hasUsageStatsAccess(context)
+        com.example.utils.PermissionHelper.createNotificationHistorySettingsIntent()
+        com.example.utils.PermissionHelper.createAllAppsNotificationSettingsIntent()
         assertTrue(true)
     }
 }

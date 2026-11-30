@@ -167,12 +167,12 @@ fun SettingsScreen(
                         NativeSectionHeader(FormatUtils.bilingual("Permissions", "अनुमतियां", hindi))
                         NativeGroupedSection {
                             NativeListRow(
-                                title = FormatUtils.bilingual("Storage access", "स्टोरेज एक्सेस", hindi),
+                                title = FormatUtils.bilingual("Folder access (SAF)", "फ़ोल्डर एक्सेस (SAF)", hindi),
                                 icon = Icons.Outlined.Storage,
                                 iconTint = palette.textPrimary,
-                                trailingText = if (hasFullStorageAccess) "Allowed" else "Optional",
-                                trailingTextColor = if (hasFullStorageAccess) palette.primary else palette.textMuted,
-                                onClick = onRequestFullStorageAccess,
+                                trailingText = if (grantedFolders.isNotEmpty()) "${grantedFolders.size} linked" else "Select folder",
+                                trailingTextColor = if (grantedFolders.isNotEmpty()) palette.primary else palette.textMuted,
+                                onClick = onGrantFolder,
                                 testTagName = "settings_full_storage_btn"
                             )
                             NativeInsetDivider()

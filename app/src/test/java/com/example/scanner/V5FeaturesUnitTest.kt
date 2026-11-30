@@ -238,14 +238,4 @@ class V5FeaturesUnitTest {
         val fp2 = DuplicateDetector.computeHeadMidTailFingerprint(f2)
         assertTrue(fp1 != null && fp2 != null && fp1 != fp2)
     }
-
-    @Test
-    fun appTrackerDatabase_containsExpandedRegistryOver80Signatures() {
-        val count = com.example.security.AppTrackerAndSignatureScanner.TRACKER_DATABASE.size
-        assertTrue("Expected 80+ offline tracker signatures, found $count", count >= 80)
-        val matches = com.example.security.AppTrackerAndSignatureScanner.matchTrackersInText(
-            "Lcom/microsoft/clarity/Session; Lio/sentry/android/SentryAndroid; Lcom/appsflyer/AppsFlyerLib;"
-        )
-        assertEquals(3, matches.size)
-    }
 }

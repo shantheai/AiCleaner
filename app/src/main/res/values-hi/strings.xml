@@ -9,7 +9,6 @@
     <string name="channel_storage_critical_desc">जब डिवाइस स्टोरेज 95% से अधिक हो जाए तब उच्च-प्राथमिकता चेतावनी</string>
     <string name="channel_weekly_summary_name">साप्ताहिक स्टोरेज सारांश</string>
     <string name="channel_weekly_summary_desc">स्टोरेज स्वास्थ्य का वैकल्पिक साप्ताहिक सारांश</string>
-    <string name="notification_listener_label">Ai Cleaner नोटिफिकेशन काउंटर</string>
 
     <!-- Quick Settings Tile & Widget -->
     <string name="quick_tile_label">Ai Cleaner स्कैन</string>

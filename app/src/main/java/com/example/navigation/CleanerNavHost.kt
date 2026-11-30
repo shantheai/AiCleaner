@@ -249,11 +249,9 @@ fun CleanerAppRoot(
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val hasStorageAccess by viewModel.hasStorageAccess.collectAsStateWithLifecycle()
     val hasUsageAccess by viewModel.hasUsageAccess.collectAsStateWithLifecycle()
-    val hasNotificationAccess by viewModel.hasNotificationAccess.collectAsStateWithLifecycle()
     val appsUsageOverview by viewModel.appsUsageOverview.collectAsStateWithLifecycle()
     val selectedUsageTimeframe by viewModel.selectedUsageTimeframe.collectAsStateWithLifecycle()
     val earliestAppSnapshotMs by viewModel.earliestAppSnapshotMs.collectAsStateWithLifecycle()
-    val appNotificationStats by viewModel.appNotificationStats.collectAsStateWithLifecycle()
     val cacheClearSession by viewModel.cacheClearSession.collectAsStateWithLifecycle()
     val deviceHealth by viewModel.deviceHealth.collectAsStateWithLifecycle()
     val benchmarkProgress by viewModel.benchmarkProgress.collectAsStateWithLifecycle()
@@ -283,8 +281,6 @@ fun CleanerAppRoot(
     val keystoreAliases by viewModel.keystoreAliases.collectAsStateWithLifecycle()
     val batteryTelemetryHistory by viewModel.batteryTelemetryHistory.collectAsStateWithLifecycle()
     val appGrowthDeltas by viewModel.appGrowthDeltas.collectAsStateWithLifecycle()
-    val appTrackerReports by viewModel.appTrackerReports.collectAsStateWithLifecycle()
-    val trackersBusy by viewModel.trackersBusy.collectAsStateWithLifecycle()
     val apkSignatureReports by viewModel.apkSignatureReports.collectAsStateWithLifecycle()
     val signaturesBusy by viewModel.signaturesBusy.collectAsStateWithLifecycle()
     val payloadFindings by viewModel.payloadFindings.collectAsStateWithLifecycle()
@@ -464,19 +460,7 @@ fun CleanerAppRoot(
     }
 
     fun requestFullStorageAccessNow() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                context.startActivity(PermissionHelper.createManageAllFilesIntent(context))
-            } catch (_: Exception) {
-                try {
-                    context.startActivity(PermissionHelper.createFallbackAllFilesIntent())
-                } catch (_: Exception) {
-                    viewModel.showBanner("Open Android Settings → Apps → AI Cleaner → Permissions to allow storage access.")
-                }
-            }
-        } else {
-            safFolderLauncher.launch(null)
-        }
+        safFolderLauncher.launch(null)
     }
 
     fun requestUsageAccessNow() {
@@ -487,11 +471,16 @@ fun CleanerAppRoot(
         }
     }
 
-    fun requestNotificationAccessNow() {
+    fun openNotificationHistoryNow() {
         try {
-            context.startActivity(PermissionHelper.createNotificationListenerSettingsIntent())
+            context.startActivity(PermissionHelper.createNotificationHistorySettingsIntent())
         } catch (_: Exception) {
-            viewModel.showBanner("Open Android Settings → Notification Access → Enable AI Cleaner.")
+            try {
+                context.startActivity(PermissionHelper.createAllAppsNotificationSettingsIntent())
+                viewModel.showBanner("Opened Android App Notification Settings.")
+            } catch (_: Exception) {
+                viewModel.showBanner("Open Android Settings → Notifications → Notification History.")
+            }
         }
     }
 
@@ -586,8 +575,9 @@ fun CleanerAppRoot(
             },
             onRunFirstScan = {
                 viewModel.completeOnboarding()
-                if (hasStorageAccess) viewModel.startSmartScan()
-                else requestFullStorageAccessNow()
+                photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
             }
         )
         return
@@ -987,8 +977,6 @@ fun CleanerAppRoot(
                                 appGrowthDeltas = appGrowthDeltas,
                                 earliestSnapshotMs = earliestAppSnapshotMs,
                                 hasUsageAccess = hasUsageAccess,
-                                hasNotificationAccess = hasNotificationAccess,
-                                notificationStats = appNotificationStats,
                                 hindi = preferences.hindiEnabled,
                                 loadAppIcon = { pkg -> viewModel.getAppIconBitmap(pkg) },
                                 onBack = { navController.popBackStack() },
@@ -997,8 +985,7 @@ fun CleanerAppRoot(
                                     navController.navigate(CleanerRoutes.appsFilteredRoute(filter))
                                 },
                                 onRequestUsageAccess = { requestUsageAccessNow() },
-                                onRequestNotificationAccess = { requestNotificationAccessNow() },
-                                onClearNotificationStats = { viewModel.clearNotificationStats() },
+                                onOpenNotificationHistory = { openNotificationHistoryNow() },
                                 onOpenAppInfo = { pkg ->
                                     try {
                                         context.startActivity(viewModel.appManager.createAppInfoIntent(pkg))
@@ -1044,8 +1031,6 @@ fun CleanerAppRoot(
                                 scanResult = scanResult,
                                 installedApps = installedApps,
                                 recommendations = recommendations,
-                                hasNotificationAccess = hasNotificationAccess,
-                                notificationStats = appNotificationStats,
                                 hindi = preferences.hindiEnabled,
                                 onBack = { navController.popBackStack() },
                                 onRunSmartScan = {
@@ -1721,8 +1706,6 @@ fun CleanerAppRoot(
                         composable(CleanerRoutes.THREAT_LAB) {
                             LinkAndPayloadLabScreen(
                                 sharedLinkInitial = pendingSharedLink,
-                                appTrackerReports = appTrackerReports,
-                                trackersBusy = trackersBusy,
                                 apkSignatureReports = apkSignatureReports,
                                 signaturesBusy = signaturesBusy,
                                 payloadFindings = payloadFindings,
@@ -1730,7 +1713,6 @@ fun CleanerAppRoot(
                                 hindi = preferences.hindiEnabled,
                                 onBack = { navController.popBackStack() },
                                 onCopyText = { label, value -> viewModel.copySensitiveToClipboard(label, value) },
-                                onRunTrackerScan = { viewModel.runOfflineAppTrackerScan() },
                                 onRunSignatureVerify = { viewModel.runApkSignatureVerification() },
                                 onRunPayloadScan = { viewModel.runHiddenPayloadScan() },
                                 onClearSharedLink = { viewModel.clearPendingSharedLink() }
@@ -1806,7 +1788,7 @@ fun CleanerAppRoot(
             onDismissRequest = { showStoragePermissionDialog = false },
             title = {
                 Text(
-                    text = "Local Storage Access Disclosure",
+                    text = "Choose Folders or Media to Scan",
                     style = MaterialTheme.typography.titleLarge,
                     color = palette.textPrimary
                 )
@@ -1814,14 +1796,14 @@ fun CleanerAppRoot(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "AI Cleaner requests All Files Access solely to scan local folders for junk files, duplicates, old APKs, WhatsApp/Telegram media, and large videos.",
+                        text = "AI Cleaner uses Android's zero-permission Storage Access Framework (SAF) and Photo Picker — never requesting broad All Files Access.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textPrimary
                     )
                     Text(
                         text = "• 100% On-Device: Zero internet permission — your files never leave your phone.\n" +
-                            "• Reversible Safety: Confirmed items move to Trash Vault first.\n" +
-                            "• Optional: You can decline and still clean photos & videos using Android's zero-permission Photo Picker.",
+                            "• Pick a Folder (SAF): Select Downloads, Documents, or DCIM to scan duplicates, APKs, and large files.\n" +
+                            "• Pick Photos / Videos: Select media directly through Android's built-in Photo Picker.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
@@ -1832,10 +1814,10 @@ fun CleanerAppRoot(
                     onClick = {
                         showStoragePermissionDialog = false
                         viewModel.acceptStorageDisclosure()
-                        requestFullStorageAccessNow()
+                        safFolderLauncher.launch(null)
                     }
                 ) {
-                    Text("Allow All Files Access", color = palette.primary, fontWeight = FontWeight.Bold)
+                    Text("Select Folder (SAF)", color = palette.primary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1845,7 +1827,7 @@ fun CleanerAppRoot(
                         launchPhotoPicker()
                     }
                 ) {
-                    Text("Use Photo Picker Instead", color = palette.secondary, fontWeight = FontWeight.SemiBold)
+                    Text("Pick Photos / Videos", color = palette.secondary, fontWeight = FontWeight.SemiBold)
                 }
             }
         )

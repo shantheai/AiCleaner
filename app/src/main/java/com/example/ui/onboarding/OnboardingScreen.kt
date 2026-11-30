@@ -347,7 +347,7 @@ fun OnboardingScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Storage Access", color = palette.secondary)
+                            Text("Pick Photos", color = palette.secondary)
                         }
                     }
                 }

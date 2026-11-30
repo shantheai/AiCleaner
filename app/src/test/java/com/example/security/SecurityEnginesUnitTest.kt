@@ -82,17 +82,4 @@ class SecurityEnginesUnitTest {
         assertEquals(15, rem)
         assertNotEquals(0, OfflineTotpGenerator.secondsRemaining(timeMillis = 60_000L, periodSec = 30))
     }
-
-    @Test
-    fun secureClipboard_detectsOtpStringsAccurately() {
-        assertTrue(SecureClipboardManager.looksLikeOtpString("482910"))
-        assertTrue(SecureClipboardManager.looksLikeOtpString("1234"))
-        assertTrue(SecureClipboardManager.looksLikeOtpString("Your bank OTP is 987654. Do not share."))
-        assertTrue(SecureClipboardManager.looksLikeOtpString("Verification code: 554433"))
-
-        assertFalse(SecureClipboardManager.looksLikeOtpString("Hello world"))
-        assertFalse(SecureClipboardManager.looksLikeOtpString("Meeting at 10am tomorrow"))
-        assertFalse(SecureClipboardManager.looksLikeOtpString(null))
-        assertFalse(SecureClipboardManager.looksLikeOtpString(""))
-    }
 }

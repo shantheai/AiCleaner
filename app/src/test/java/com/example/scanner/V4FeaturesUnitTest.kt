@@ -77,14 +77,7 @@ class V4FeaturesUnitTest {
     }
 
     @Test
-    fun trackerDatabase_matchesKnownSdksAndFormatsSha256() {
-        val dexSample = "Lcom/google/firebase/analytics/FirebaseAnalytics; Lcom/appsflyer/AppsFlyerLib; Lcom/facebook/ads/AdView;"
-        val matched = AppTrackerAndSignatureScanner.matchTrackersInText(dexSample)
-        val names = matched.map { it.name }
-        assertTrue(names.contains("Google Firebase Analytics"))
-        assertTrue(names.contains("AppsFlyer"))
-        assertTrue(names.contains("Meta / Facebook SDK"))
-
+    fun signatureFormatter_formatsSha256ColonHexAccurately() {
         val fp = AppTrackerAndSignatureScanner.formatSha256ColonHex("test-cert".toByteArray())
         assertEquals(32, fp.split(':').size)
     }

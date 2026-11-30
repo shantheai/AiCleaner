@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -60,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.database.AppNotificationStatEntity
 import com.example.domain.model.AppGrowthDelta
 import com.example.domain.model.AppsUsageOverviewSnapshot
 import com.example.domain.model.DeviceStorageSummary
@@ -92,7 +92,7 @@ private enum class OverviewSheetKind {
  * 2. Drainers (Data, Storage, Battery) with stacked app icons & coral badges
  * 3. Usage (Last 7 days dropdown, 7-day emerald-to-coral bar chart, Times opened / Screen time / Unused)
  * 4. Growing (Honest 5-day snapshot calibration countdown -> live growth deltas)
- * 5. Notifying (GRANT ACCESS -> privacy-first local NotificationListenerService ranking + Mute shortcut)
+ * 5. Notifying (Zero-permission Android Notification History + per-app Mute Settings list)
  */
 @Composable
 fun AppsOverviewScreen(
@@ -103,16 +103,13 @@ fun AppsOverviewScreen(
     appGrowthDeltas: List<AppGrowthDelta>,
     earliestSnapshotMs: Long?,
     hasUsageAccess: Boolean,
-    hasNotificationAccess: Boolean,
-    notificationStats: List<AppNotificationStatEntity>,
     hindi: Boolean,
     loadAppIcon: (String) -> ImageBitmap?,
     onBack: () -> Unit,
     onSelectTimeframe: (UsageTimeframe) -> Unit,
     onOpenAppsFiltered: (String) -> Unit,
     onRequestUsageAccess: () -> Unit,
-    onRequestNotificationAccess: () -> Unit,
-    onClearNotificationStats: () -> Unit,
+    onOpenNotificationHistory: () -> Unit,
     onOpenAppInfo: (String) -> Unit,
     onUninstallApp: (String) -> Unit,
     onOpenAppNotificationSettings: (String) -> Unit,
@@ -163,11 +160,26 @@ fun AppsOverviewScreen(
         }
     }
 
-    val activeNotificationRows = remember(notificationStats, appByPkg) {
-        notificationStats
-            .filter { it.countLast7Days > 0 }
-            .sortedByDescending { it.countLast7Days }
-            .take(12)
+    val quickMuteApps = remember(usageOverview.topByOpens, usageOverview.topByScreenTime, userApps, appByPkg) {
+        val prioritized = LinkedHashMap<String, Pair<InstalledAppInfo, String>>()
+        usageOverview.topByOpens.forEach { item ->
+            val info = appByPkg[item.packageName]
+            if (info != null && !info.isSystemApp && prioritized.size < 8) {
+                prioritized[info.packageName] = info to "${item.launchCount} opens · ${formatDurationHm(item.screenTimeMs)}"
+            }
+        }
+        usageOverview.topByScreenTime.forEach { item ->
+            val info = appByPkg[item.packageName]
+            if (info != null && !info.isSystemApp && info.packageName !in prioritized && prioritized.size < 8) {
+                prioritized[info.packageName] = info to "Active ${formatDurationHm(item.screenTimeMs)}"
+            }
+        }
+        userApps.sortedByDescending { it.totalReportedBytes }.forEach { info ->
+            if (info.packageName !in prioritized && prioritized.size < 8) {
+                prioritized[info.packageName] = info to FormatUtils.formatBytes(info.totalReportedBytes)
+            }
+        }
+        prioritized.values.toList()
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -667,7 +679,7 @@ fun AppsOverviewScreen(
                     }
                 }
 
-                // 5. Notifying Section (Opt-in Notification Access -> Top-Notifying Apps + Mute Shortcut)
+                // 5. Notifying Section (Zero-Permission Android Notification History + Per-App Mute Controls)
                 item(key = "apps_overview_notifying") {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -681,179 +693,139 @@ fun AppsOverviewScreen(
                             onInfoClick = {
                                 infoDialogState = FormatUtils.bilingual("Notifying", "नोटिफिकेशन", hindi) to
                                     FormatUtils.bilingual(
-                                        "Counts ONLY how many notifications each app posts locally on your device so you can quickly mute noisy apps. Message text and titles are never read or saved.",
-                                        "यह केवल आपके डिवाइस पर स्थानीय रूप से प्रत्येक ऐप के नोटिफिकेशन की संख्या गिनता है ताकि आप शोर वाले ऐप्स को म्यूट कर सकें। संदेश का टेक्स्ट कभी पढ़ा या सहेजा नहीं जाता।",
+                                        "Manage noisy apps safely with zero Notification Access permissions. Open Android's built-in Notification History or jump straight to any app's Mute settings.",
+                                        "बिना किसी नोटिफिकेशन एक्सेस अनुमति के शोर वाले ऐप्स को सुरक्षित रूप से प्रबंधित करें। एंड्रॉइड का नोटिफिकेशन हिस्ट्री खोलें या किसी भी ऐप की म्यूट सेटिंग्स पर जाएं।",
                                         hindi
                                     )
                             }
                         )
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        if (!hasNotificationAccess) {
-                            Text(
-                                text = FormatUtils.bilingual(
-                                    "Notification access is needed to display apps sending you most notifications",
-                                    "सबसे अधिक नोटिफिकेशन भेजने वाले ऐप्स दिखाने के लिए नोटिफिकेशन एक्सेस आवश्यक है",
-                                    hindi
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textMuted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp)
+                        Text(
+                            text = FormatUtils.bilingual(
+                                "Inspect recent alerts in Android Notification History or mute frequent apps in one tap — zero background listener permissions required",
+                                "एंड्रॉइड नोटिफिकेशन हिस्ट्री में हाल के अलर्ट देखें या एक टैप में ऐप्स को म्यूट करें — किसी बैकग्राउंड अनुमति की आवश्यकता नहीं",
+                                hindi
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Button(
+                            onClick = onOpenNotificationHistory,
+                            shape = RoundedCornerShape(100.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BentoEmeraldSurface,
+                                contentColor = BentoEmeraldOnSurface
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("apps_overview_open_notification_history_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.History,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp)
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(
-                                onClick = onRequestNotificationAccess,
-                                shape = RoundedCornerShape(100.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = BentoEmeraldSurface,
-                                    contentColor = BentoEmeraldOnSurface
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .testTag("apps_overview_grant_notification_access_btn")
-                            ) {
-                                Text(
-                                    text = FormatUtils.bilingual("GRANT ACCESS", "एक्सेस दें", hindi),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.8.sp
-                                    )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = FormatUtils.bilingual("OPEN NOTIFICATION HISTORY", "नोटिफिकेशन हिस्ट्री खोलें", hindi),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.6.sp
                                 )
-                            }
-                        } else {
-                            // Granted state: show ranked top-notifying apps + direct Mute shortcut
+                            )
+                        }
+
+                        if (quickMuteApps.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(14.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(BentoEmeraldSurface)
-                                    )
-                                    Text(
-                                        text = FormatUtils.bilingual(
-                                            "Active · Counts only (offline)",
-                                            "सक्रिय · केवल गिनती (ऑफ़लाइन)",
-                                            hindi
-                                        ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textMuted
-                                    )
-                                }
-                                if (activeNotificationRows.isNotEmpty()) {
-                                    TextButton(
-                                        onClick = onClearNotificationStats,
-                                        modifier = Modifier.testTag("apps_overview_reset_notif_stats_btn")
-                                    ) {
-                                        Text(
-                                            text = FormatUtils.bilingual("Reset", "रीसेट", hindi),
-                                            color = palette.primary,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = FormatUtils.bilingual("Quick Mute Controls", "त्वरित म्यूट नियंत्रण", hindi),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textMuted
+                                )
+                                Text(
+                                    text = FormatUtils.bilingual("Zero Permissions", "शून्य अनुमति", hindi),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BentoEmeraldSurface
+                                )
                             }
-
                             Spacer(modifier = Modifier.height(8.dp))
-
-                            if (activeNotificationRows.isEmpty()) {
-                                LiquidGlassCard(
-                                    cornerRadius = 16.dp,
-                                    contentPadding = 16.dp,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = FormatUtils.bilingual(
-                                            "Notification access is active. As apps post notifications, the noisiest apps will appear here with one-tap Mute shortcuts.",
-                                            "नोटिफिकेशन एक्सेस सक्रिय है। जैसे ही ऐप्स नोटिफिकेशन भेजेंगे, सबसे अधिक नोटिफिकेशन वाले ऐप्स यहां म्यूट शॉर्टकट के साथ दिखेंगे।",
-                                            hindi
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = palette.textMuted,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            } else {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    activeNotificationRows.forEach { stat ->
-                                        val appName = appByPkg[stat.packageName]?.appName ?: stat.packageName
-                                        val bmp = remember(stat.packageName) { loadAppIcon(stat.packageName) }
-                                        LiquidGlassCard(
-                                            cornerRadius = 16.dp,
-                                            contentPadding = 12.dp,
-                                            onClick = { onOpenAppNotificationSettings(stat.packageName) },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("apps_overview_notifying_row_${stat.packageName}")
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                quickMuteApps.forEach { (app, subtitle) ->
+                                    val bmp = remember(app.packageName) { loadAppIcon(app.packageName) }
+                                    LiquidGlassCard(
+                                        cornerRadius = 16.dp,
+                                        contentPadding = 12.dp,
+                                        onClick = { onOpenAppNotificationSettings(app.packageName) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("apps_overview_notifying_row_${app.packageName}")
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
+                                            AppIconBadgeTile(
+                                                bitmap = bmp,
+                                                sizeDp = 40,
+                                                cornerDp = 10,
+                                                borderDp = 1.5f
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = app.appName,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = palette.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = subtitle,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                                    color = palette.textMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(RoundedCornerShape(100.dp))
+                                                    .background(BentoCoralBadge.copy(alpha = 0.16f))
+                                                    .border(0.75.dp, BentoCoralBadge.copy(alpha = 0.55f), RoundedCornerShape(100.dp))
+                                                    .clickable(role = Role.Button) {
+                                                        onOpenAppNotificationSettings(app.packageName)
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
                                             ) {
-                                                AppIconBadgeTile(
-                                                    bitmap = bmp,
-                                                    sizeDp = 40,
-                                                    cornerDp = 10,
-                                                    borderDp = 1.5f
+                                                Icon(
+                                                    imageVector = Icons.Outlined.NotificationsOff,
+                                                    contentDescription = null,
+                                                    tint = BentoCoralBadge,
+                                                    modifier = Modifier.size(15.dp)
                                                 )
-                                                Spacer(modifier = Modifier.width(12.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = appName,
-                                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                        color = palette.textPrimary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = FormatUtils.bilingual(
-                                                            "${stat.countLast7Days} notifications (7d)",
-                                                            "${stat.countLast7Days} नोटिफिकेशन (7 दिन)",
-                                                            hindi
-                                                        ),
-                                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                                        color = palette.textMuted
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                    modifier = Modifier
-                                                        .minimumInteractiveComponentSize()
-                                                        .clip(RoundedCornerShape(100.dp))
-                                                        .background(BentoCoralBadge.copy(alpha = 0.16f))
-                                                        .border(0.75.dp, BentoCoralBadge.copy(alpha = 0.55f), RoundedCornerShape(100.dp))
-                                                        .clickable(role = Role.Button) {
-                                                            onOpenAppNotificationSettings(stat.packageName)
-                                                        }
-                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.NotificationsOff,
-                                                        contentDescription = null,
-                                                        tint = BentoCoralBadge,
-                                                        modifier = Modifier.size(15.dp)
-                                                    )
-                                                    Text(
-                                                        text = FormatUtils.bilingual("Mute", "म्यूट", hindi),
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = BentoCoralBadge
-                                                    )
-                                                }
+                                                Text(
+                                                    text = FormatUtils.bilingual("Mute", "म्यूट", hindi),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = BentoCoralBadge
+                                                )
                                             }
                                         }
                                     }

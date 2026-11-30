@@ -350,24 +350,20 @@ fun PrivacyCenterScreen(
 
             item {
                 PermissionTransparencyCard(
-                    title = "Files & Media Access (Storage / SAF)",
-                    granted = hasFullStorageAccess,
-                    statusLabel = when {
-                        preferences.safOnlyMode -> "SAF-ONLY MODE"
-                        hasFullStorageAccess -> "GRANTED"
-                        else -> "SAF FALLBACK"
-                    },
-                    whyUsed = "Lets you discover large videos, downloads, archives, and duplicate files locally.",
+                    title = "Files & Media Access (SAF & Photo Picker)",
+                    granted = true,
+                    statusLabel = "ZERO-PERMISSION SAF",
+                    whyUsed = "Lets you discover large videos, downloads, archives, and duplicate files locally inside only the folders or media you select.",
                     whatWeAccess = listOf(
-                        "File names, sizes, modified dates & folder structure",
-                        "File bytes locally for SHA-256 duplicate & EXIF header checks"
+                        "Only folders you explicitly grant via Android Storage Access Framework",
+                        "Photos & videos you explicitly select via Android Photo Picker"
                     ),
-                    scopedAlternative = "Use Android Photo Picker or pick individual folders via SAF — works without full storage access.",
+                    scopedAlternative = "All Files Access and broad media permissions are completely removed for maximum Google Play Protect safety.",
                     whatWeNeverDo = listOf(
-                        "Upload any file or filename to any server",
-                        "Access other apps' private /data/data sandboxes"
+                        "Request All Files Access (MANAGE_EXTERNAL_STORAGE)",
+                        "Upload any file or filename to any server"
                     ),
-                    actionLabel = if (hasFullStorageAccess) "Manage / Revoke" else "Configure Access",
+                    actionLabel = "Add Folder (SAF)",
                     onAction = onManageStoragePermission
                 )
             }
@@ -449,25 +445,11 @@ fun PrivacyCenterScreen(
                         tag = "privacy_toggle_flag_secure"
                     )
                     PrivacySwitchRow(
-                        title = "SAF-Only Strict Storage Mode",
-                        subtitle = "Gracefully scans only user-selected SAF folders & MediaStore (ignores All Files Access)",
-                        checked = preferences.safOnlyMode,
-                        onCheckedChange = onToggleSafOnlyMode,
-                        tag = "privacy_toggle_saf_only"
-                    )
-                    PrivacySwitchRow(
                         title = "Failed Vault Unlock Log (Log-Only Mode)",
                         subtitle = "Records timestamp of failed PIN attempts locally — zero hidden camera permissions",
                         checked = preferences.intruderLogEnabled,
                         onCheckedChange = onToggleIntruderLog,
                         tag = "privacy_toggle_intruder_log"
-                    )
-                    PrivacySwitchRow(
-                        title = "Tasker / Automation Intents (Opt-in)",
-                        subtitle = "Allows com.aicleaner.action.SCAN & CLEAN_PROFILE broadcasts when enabled",
-                        checked = preferences.taskerIntentsEnabled,
-                        onCheckedChange = onToggleTaskerIntents,
-                        tag = "privacy_toggle_tasker"
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -476,6 +458,11 @@ fun PrivacyCenterScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Secure Clipboard Auto-Clear", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                     }
+                    Text(
+                        text = "Applies only to values you copy inside Ai Cleaner (write-only; never reads your system clipboard).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0 to "Off", 20 to "20s", 45 to "45s").forEach { (sec, label) ->

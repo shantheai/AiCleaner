@@ -5,8 +5,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +24,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -52,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.ApkSignatureReport
-import com.example.domain.model.AppTrackerReport
 import com.example.domain.model.SuspiciousPayloadFinding
 import com.example.security.OfflinePrivacyAnalyzers
 import com.example.ui.components.Glass3DIcon
@@ -64,7 +60,6 @@ import com.example.utils.FormatUtils
 
 private enum class ThreatLabTab(val label: String) {
     LINK_CLEANER("Link Cleaner"),
-    APP_TRACKERS("App Trackers"),
     APK_CERTS("APK Certs"),
     POLYGLOT("Hidden Payloads")
 }
@@ -72,16 +67,12 @@ private enum class ThreatLabTab(val label: String) {
 /**
  * 100% Offline Privacy & Threat Inspection Lab (Zero Internet Permission):
  * 1. Offline Link Tracker Stripper (works via Android Share Sheet ACTION_SEND or paste)
- * 2. Exodus-Style Offline App Tracker & Ad SDK DEX Scanner
- * 3. APK Signing Certificate SHA-256 & Tamper Mismatch Verifier
- * 4. Hidden Payload / Polyglot & Extension-Spoof Binary Detector
+ * 2. APK Signing Certificate SHA-256 & Tamper Mismatch Verifier
+ * 3. Hidden Payload / Polyglot & Extension-Spoof Binary Detector
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LinkAndPayloadLabScreen(
     sharedLinkInitial: String,
-    appTrackerReports: List<AppTrackerReport>,
-    trackersBusy: Boolean,
     apkSignatureReports: List<ApkSignatureReport>,
     signaturesBusy: Boolean,
     payloadFindings: List<SuspiciousPayloadFinding>,
@@ -89,7 +80,6 @@ fun LinkAndPayloadLabScreen(
     hindi: Boolean,
     onBack: () -> Unit,
     onCopyText: (String, String) -> Unit,
-    onRunTrackerScan: () -> Unit,
     onRunSignatureVerify: () -> Unit,
     onRunPayloadScan: () -> Unit,
     onClearSharedLink: () -> Unit
@@ -106,7 +96,6 @@ fun LinkAndPayloadLabScreen(
 
     LaunchedEffect(activeTab) {
         when (activeTab) {
-            ThreatLabTab.APP_TRACKERS -> if (appTrackerReports.isEmpty() && !trackersBusy) onRunTrackerScan()
             ThreatLabTab.APK_CERTS -> if (apkSignatureReports.isEmpty() && !signaturesBusy) onRunSignatureVerify()
             ThreatLabTab.POLYGLOT -> if (payloadFindings.isEmpty() && !payloadsBusy) onRunPayloadScan()
             ThreatLabTab.LINK_CLEANER -> Unit
@@ -136,12 +125,12 @@ fun LinkAndPayloadLabScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = FormatUtils.bilingual("Link, Trackers & APK Lab", "लिंक, ट्रैकर और APK लैब", hindi),
+                            text = FormatUtils.bilingual("Link & APK Privacy Lab", "लिंक और APK गोपनीयता लैब", hindi),
                             style = MaterialTheme.typography.headlineMedium,
                             color = palette.textPrimary
                         )
                         Text(
-                            text = "100% Offline • Strip URL Trackers • App SDKs • APK Signatures • Polyglots",
+                            text = "100% Offline • Strip URL Trackers • APK Signatures • Hidden Payloads",
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.success
                         )
@@ -232,81 +221,6 @@ fun LinkAndPayloadLabScreen(
                                         Icon(Icons.Rounded.Share, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text("Share Clean", color = palette.success)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ThreatLabTab.APP_TRACKERS -> {
-                    item {
-                        LiquidGlassCard(cornerRadius = 22.dp, accentBorder = palette.warning) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Glass3DIcon(icon = Icons.Rounded.Radar, tint = palette.warning, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text("Offline App Tracker & SDK Scanner", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                                        Text(
-                                            text = "Exodus-style local DEX scan against 30+ ad, analytics & attribution SDK signatures.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = palette.textMuted
-                                        )
-                                    }
-                                }
-                                GlassIconButton(
-                                    icon = Icons.Rounded.Refresh,
-                                    contentDescription = "Rescan Trackers",
-                                    onClick = onRunTrackerScan,
-                                    testTagName = "trackers_refresh_btn"
-                                )
-                            }
-                            if (trackersBusy) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = palette.warning)
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text("Inspecting installed user APK DEX signatures offline...", style = MaterialTheme.typography.bodySmall, color = palette.warning)
-                                }
-                            }
-                        }
-                    }
-
-                    if (!trackersBusy && appTrackerReports.isEmpty()) {
-                        item {
-                            LiquidGlassCard(cornerRadius = 20.dp) {
-                                Text("No user-installed APKs scanned yet. Tap Refresh above to inspect embedded trackers.", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
-                            }
-                        }
-                    } else {
-                        items(appTrackerReports, key = { "trk_${it.packageName}" }) { rep ->
-                            val tint = when {
-                                rep.detectedTrackers.size >= 4 -> palette.danger
-                                rep.detectedTrackers.isNotEmpty() -> palette.warning
-                                else -> palette.success
-                            }
-                            LiquidGlassCard(cornerRadius = 20.dp, contentPadding = 14.dp, accentBorder = tint.copy(alpha = 0.55f)) {
-                                Text(rep.appName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.textPrimary)
-                                Text(
-                                    text = if (rep.detectedTrackers.isEmpty()) {
-                                        "0 known trackers matched (${rep.scannedDexCount} DEX checked)"
-                                    } else {
-                                        "${rep.detectedTrackers.size} SDK(s) detected • ${rep.categories.joinToString(", ")}"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tint
-                                )
-                                if (rep.detectedTrackers.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        rep.detectedTrackers.forEach { t ->
-                                            Text(
-                                                text = "[$t]",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = palette.textPrimary
-                                            )
-                                        }
                                     }
                                 }
                             }

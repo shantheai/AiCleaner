@@ -211,39 +211,35 @@ fun StorageScreen(
             }
 
             item {
+                val hasFolders = grantedFolders.isNotEmpty()
                 LiquidGlassCard(
                     cornerRadius = 20.dp,
                     contentPadding = 16.dp,
-                    accentBorder = if (!hasFullStorageAccess) palette.warning else null
+                    accentBorder = if (!hasFolders) palette.primary else null
                 ) {
                     Text(
-                        text = if (hasFullStorageAccess) {
-                            FormatUtils.bilingual("Shared Storage Access Enabled", "स्टोरेज एक्सेस सक्रिय है", hindi)
+                        text = if (hasFolders) {
+                            FormatUtils.bilingual(
+                                "${grantedFolders.size} SAF Folder(s) Linked",
+                                "${grantedFolders.size} SAF फ़ोल्डर जुड़े हैं",
+                                hindi
+                            )
                         } else {
-                            FormatUtils.bilingual("Allow Storage Access or Select Folders", "स्टोरेज अनुमति दें या फ़ोल्डर चुनें", hindi)
+                            FormatUtils.bilingual("Select Folders or Pick Photos", "फ़ोल्डर चुनें या फ़ोटो चुनें", hindi)
                         },
                         style = MaterialTheme.typography.titleSmall,
-                        color = if (hasFullStorageAccess) palette.success else palette.warning
+                        color = if (hasFolders) palette.success else palette.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (hasFullStorageAccess) {
-                            "Scanning accessible shared media, Downloads, Documents, APKs, empty folders, and user-selected directories locally."
+                        text = if (hasFolders) {
+                            "Scanning your selected SAF folders, Photo Picker items, and app cache locally with zero broad storage permissions."
                         } else {
-                            "Grant shared storage access or select specific folders via Android SAF to inspect accessible files locally on your device."
+                            "Choose specific folders (Downloads, Documents, DCIM) via Android SAF or pick photos & videos using the zero-permission Android Photo Picker."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
-                    if (!hasFullStorageAccess) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        GlassCTA(
-                            text = FormatUtils.bilingual("Configure Storage Access", "स्टोरेज अनुमति दें", hindi),
-                            icon = Icons.Rounded.FolderOpen,
-                            onClick = onRequestFullStorageAccess,
-                            testTagName = "storage_grant_full_access_btn"
-                        )
-                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
