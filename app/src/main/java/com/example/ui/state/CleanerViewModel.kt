@@ -235,6 +235,38 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             initialValue = emptyList()
         )
 
+    val chargingSessions: StateFlow<List<com.example.data.database.ChargingSessionEntity>> =
+        historyRepository.chargingSessions.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val fileDistributionCache: StateFlow<com.example.data.database.FileDistributionCacheEntity?> =
+        historyRepository.fileDistributionCache.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
+    private val _isBackgroundRefreshingFiles = MutableStateFlow(false)
+    val isBackgroundRefreshingFiles: StateFlow<Boolean> = _isBackgroundRefreshingFiles.asStateFlow()
+
+    private val _lastCompletedScanMode = MutableStateFlow<ScanMode?>(null)
+    val lastCompletedScanMode: StateFlow<ScanMode?> = _lastCompletedScanMode.asStateFlow()
+
+    private val _memoryTrimResult = MutableStateFlow<com.example.domain.model.MemoryTrimResult?>(null)
+    val memoryTrimResult: StateFlow<com.example.domain.model.MemoryTrimResult?> = _memoryTrimResult.asStateFlow()
+
+    private val _memoryTrimBusy = MutableStateFlow(false)
+    val memoryTrimBusy: StateFlow<Boolean> = _memoryTrimBusy.asStateFlow()
+
+    private var lastBackgroundRefreshMs: Long = 0L
+    private var backgroundRefreshJob: kotlinx.coroutines.Job? = null
+    private var batteryHighTempAlertActive: Boolean = false
+    private var batteryLowAlertShownThisSession: Boolean = false
+    private var batterySlowChargeAlertShownThisSession: Boolean = false
+
     val cacheClearSession: StateFlow<CacheClearSessionState> = CacheClearCoordinator.sessionState
 
     private val _storageSummary = MutableStateFlow(storageProvider.getDeviceStorageSummary())
@@ -519,6 +551,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 _offlineUpdateState.value = offlineUpdateManager.inspectCurrentState()
                 refreshOfflineMapArchiveState()
             }
+            triggerSilentBackgroundFileRefreshIfNeeded()
         }
     }
 
@@ -573,6 +606,8 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             showBanner("App usage access granted! Loading full app data, cache & dormant stats...")
             loadInstalledApps()
         }
+
+        triggerSilentBackgroundFileRefreshIfNeeded()
     }
 
     fun refreshStorageStats() {
@@ -587,6 +622,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             val updated = deviceHealthProvider.collectSnapshot(lastBenchmark = lastBenchmarkResult)
             _deviceHealth.value = updated
+            val prefs = preferences.value
             val isCharging = updated.batteryStatusLabel.equals("Charging", ignoreCase = true) ||
                 updated.batteryStatusLabel.equals("Full", ignoreCase = true)
             historyRepository.recordBatteryTelemetryIfDue(
@@ -597,6 +633,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 wattageWatts = updated.batteryWattageWatts ?: 0f,
                 isCharging = isCharging,
                 plugTypeLabel = updated.batteryPlugTypeLabel,
+                retentionDays = prefs.batteryHistoryRetentionDays,
                 force = forceLogSample
             )
             if (forceLogSample) {
@@ -604,15 +641,88 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     showBanner("Battery telemetry logged (${updated.batteryLevelPercent}% • ${"%.1f".format(updated.batteryTempCelsius)}°C).")
                 }
             }
-            if (preferences.value.batteryLimit80AlertEnabled &&
-                updated.batteryLevelPercent >= 80 &&
+            val targetPct = prefs.batteryChargeTargetPercent.coerceIn(80, 100)
+            if (prefs.batteryLimit80AlertEnabled &&
+                updated.batteryLevelPercent >= targetPct &&
                 updated.batteryStatusLabel.equals("Charging", ignoreCase = true) &&
                 !battery80AlertShownThisSession
             ) {
                 battery80AlertShownThisSession = true
                 withContext(Dispatchers.Main) {
-                    showBanner("Battery reached ${updated.batteryLevelPercent}% — unplug charger to preserve long-term battery health.")
+                    showBanner("Battery reached ${updated.batteryLevelPercent}% (target $targetPct%) — reminder to unplug charger.")
                 }
+            } else if (!updated.batteryStatusLabel.equals("Charging", ignoreCase = true)) {
+                battery80AlertShownThisSession = false
+                batterySlowChargeAlertShownThisSession = false
+            }
+
+            if (prefs.batteryHighTempAlertEnabled && updated.batteryTempCelsius >= prefs.batteryHighTempThresholdC) {
+                if (!batteryHighTempAlertActive) {
+                    batteryHighTempAlertActive = true
+                    withContext(Dispatchers.Main) {
+                        showBanner("Battery temperature reached ${"%.1f".format(updated.batteryTempCelsius)}°C (limit ${prefs.batteryHighTempThresholdC}°C).")
+                    }
+                }
+            } else if (batteryHighTempAlertActive && updated.batteryTempCelsius <= (prefs.batteryHighTempThresholdC - 3)) {
+                batteryHighTempAlertActive = false
+                if (prefs.batteryTempRecoveryAlertEnabled) {
+                    withContext(Dispatchers.Main) {
+                        showBanner("Battery temperature recovered to ${"%.1f".format(updated.batteryTempCelsius)}°C.")
+                    }
+                }
+            }
+
+            if (prefs.batteryLowAlertEnabled &&
+                !isCharging &&
+                updated.batteryLevelPercent in 1..prefs.batteryLowThresholdPercent &&
+                !batteryLowAlertShownThisSession
+            ) {
+                batteryLowAlertShownThisSession = true
+                withContext(Dispatchers.Main) {
+                    showBanner("Low battery reminder: ${updated.batteryLevelPercent}% remaining.")
+                }
+            } else if (isCharging || updated.batteryLevelPercent > prefs.batteryLowThresholdPercent + 5) {
+                batteryLowAlertShownThisSession = false
+            }
+
+            if (prefs.batterySlowChargingAlertEnabled &&
+                updated.isSlowOrBadCableSuspected &&
+                !batterySlowChargeAlertShownThisSession
+            ) {
+                batterySlowChargeAlertShownThisSession = true
+                withContext(Dispatchers.Main) {
+                    showBanner("Slow charging observed — inspect your cable or adapter.")
+                }
+            }
+        }
+    }
+
+    fun trimBackgroundMemoryProcesses() {
+        if (_memoryTrimBusy.value) return
+        viewModelScope.launch {
+            _memoryTrimBusy.value = true
+            try {
+                val userPackages = _installedApps.value
+                    .filter { !it.isSystemApp }
+                    .map { it.packageName }
+                val result = withContext(Dispatchers.IO) {
+                    deviceHealthProvider.trimBackgroundProcesses(userPackages)
+                }
+                _memoryTrimResult.value = result
+                val refreshed = withContext(Dispatchers.IO) {
+                    deviceHealthProvider.collectSnapshot(lastBenchmark = lastBenchmarkResult)
+                }
+                _deviceHealth.value = refreshed
+                val deltaText = if (result.reclaimedBytes > 0L) {
+                    "Available RAM increased by ${FormatUtils.formatBytes(result.reclaimedBytes)}."
+                } else {
+                    "Requested background trim across ${result.packagesTrimmed} app(s); Android kept active caches managed."
+                }
+                showBanner(deltaText)
+            } catch (_: Exception) {
+                showBanner("Unable to trim background processes on this device.")
+            } finally {
+                _memoryTrimBusy.value = false
             }
         }
     }
@@ -620,7 +730,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     fun clearBatteryTelemetryHistory() {
         viewModelScope.launch(Dispatchers.IO) {
             historyRepository.clearBatteryTelemetry()
-            withContext(Dispatchers.Main) { showBanner("7-day battery & thermal log cleared.") }
+            withContext(Dispatchers.Main) { showBanner("Battery telemetry and charging session history cleared.") }
         }
     }
 
@@ -1753,6 +1863,8 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     fun startSmartScan() {
         if (_scanProgress.value.isScanning) return
+        backgroundRefreshJob?.cancel()
+        _isBackgroundRefreshingFiles.value = false
         _lastCleanResult.value = null
         val activeConfig = ScannerConfig.forMode(_selectedScanMode.value)
         scanJob?.cancel()
@@ -1776,6 +1888,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 .toSet()
 
             if (result.hasCompletedScan) {
+                _lastCompletedScanMode.value = result.scanMode
+                lastBackgroundRefreshMs = System.currentTimeMillis()
+                persistFileDistributionSnapshot(result)
                 historyRepository.recordScan(
                     ScanHistoryEntity(
                         timestampMs = result.timestampMs,
@@ -1802,6 +1917,95 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+    }
+
+    /**
+     * Silently refreshes the file distribution index in the background when storage access is already
+     * granted so the Files tab keeps fresh figures without flashing 0 B or interrupting the user.
+     */
+    fun triggerSilentBackgroundFileRefreshIfNeeded(force: Boolean = false) {
+        if (_scanProgress.value.isScanning || _cleanProgress.value.isCleaning || _isBackgroundRefreshingFiles.value) {
+            return
+        }
+        val now = System.currentTimeMillis()
+        val cooldownMs = 10L * 60L * 1000L
+        if (!force && _scanResult.value.hasCompletedScan && (now - lastBackgroundRefreshMs) < cooldownMs) {
+            return
+        }
+        backgroundRefreshJob?.cancel()
+        backgroundRefreshJob = viewModelScope.launch {
+            val prefs = prefsRepository.getPreferencesOnce()
+            val folders = historyRepository.getGrantedFoldersOnce()
+            val hasFull = com.example.utils.PermissionHelper.hasFullStorageAccess(appContext)
+            val canScanSilently = (hasFull && !prefs.safOnlyMode) || folders.isNotEmpty()
+            if (!canScanSilently) return@launch
+
+            _isBackgroundRefreshingFiles.value = true
+            try {
+                val rules = historyRepository.getWhitelistOnce()
+                val result = scannerEngine.runSmartScan(
+                    grantedFolders = folders,
+                    pickedMediaUris = _pickedMediaUris.value,
+                    whitelistRules = rules,
+                    safOnlyMode = prefs.safOnlyMode,
+                    config = ScannerConfig.forMode(ScanMode.NORMAL),
+                    onProgress = { /* Silent background refresh: never hijack Clean tab progress UI */ }
+                )
+                if (result.hasCompletedScan && !_scanProgress.value.isScanning && !_cleanProgress.value.isCleaning) {
+                    _scanResult.value = result
+                    _lastCompletedScanMode.value = result.scanMode
+                    lastBackgroundRefreshMs = System.currentTimeMillis()
+                    persistFileDistributionSnapshot(result)
+                    refreshStorageStats()
+                }
+            } catch (_: Exception) {
+            } finally {
+                _isBackgroundRefreshingFiles.value = false
+            }
+        }
+    }
+
+    private suspend fun persistFileDistributionSnapshot(result: ScanResultSummary) {
+        if (!result.hasCompletedScan) return
+        val images = result.files.filter { it.category == com.example.domain.model.FileCategory.IMAGES }
+        val videos = result.files.filter { it.category == com.example.domain.model.FileCategory.VIDEOS }
+        val audio = result.files.filter { it.category == com.example.domain.model.FileCategory.AUDIO }
+        val documents = result.files.filter { it.category == com.example.domain.model.FileCategory.DOCUMENTS }
+        val archives = result.files.filter { it.category == com.example.domain.model.FileCategory.ARCHIVES }
+        val downloads = result.files.filter { it.category == com.example.domain.model.FileCategory.DOWNLOADS }
+        val accountedIds = buildSet {
+            images.forEach { add(it.id) }
+            videos.forEach { add(it.id) }
+            audio.forEach { add(it.id) }
+            documents.forEach { add(it.id) }
+            archives.forEach { add(it.id) }
+            downloads.forEach { add(it.id) }
+        }
+        val other = result.files.filter { it.id !in accountedIds }
+        historyRepository.saveFileDistributionCache(
+            com.example.data.database.FileDistributionCacheEntity(
+                id = 1,
+                updatedAtMs = if (result.timestampMs > 0L) result.timestampMs else System.currentTimeMillis(),
+                scanMode = result.scanMode.name,
+                totalFilesScanned = result.files.size,
+                imagesBytes = images.sumOf { it.sizeBytes },
+                imagesCount = images.size,
+                videosBytes = videos.sumOf { it.sizeBytes },
+                videosCount = videos.size,
+                audioBytes = audio.sumOf { it.sizeBytes },
+                audioCount = audio.size,
+                documentsBytes = documents.sumOf { it.sizeBytes },
+                documentsCount = documents.size,
+                archivesBytes = archives.sumOf { it.sizeBytes },
+                archivesCount = archives.size,
+                downloadsBytes = downloads.sumOf { it.sizeBytes },
+                downloadsCount = downloads.size,
+                otherBytes = other.sumOf { it.sizeBytes },
+                otherCount = other.size,
+                burstGroupCount = result.similarMediaGroups.size,
+                potentiallyRecoverableBytes = result.potentiallyRecoverableBytes
+            )
+        )
     }
 
     fun stopScan() {
@@ -2042,6 +2246,12 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 reviewFirstBytes = remaining.filter { it.riskLevel == RiskLevel.REVIEW_FIRST }.sumOf { it.sizeBytes },
                 protectedBytes = remaining.filter { it.riskLevel == RiskLevel.PROTECTED }.sumOf { it.sizeBytes }
             )
+        }
+        val updated = _scanResult.value
+        if (updated.hasCompletedScan) {
+            viewModelScope.launch(Dispatchers.IO) {
+                persistFileDistributionSnapshot(updated)
+            }
         }
     }
 
@@ -2453,10 +2663,53 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     fun setBatteryLimit80AlertEnabled(enabled: Boolean) = viewModelScope.launch {
         prefsRepository.setBatteryLimit80AlertEnabled(enabled)
         if (!enabled) battery80AlertShownThisSession = false
+        val target = preferences.value.batteryChargeTargetPercent
         showBanner(
-            if (enabled) "80% Battery Limit Alert enabled: AI Cleaner will alert you when charging reaches 80%."
-            else "80% Battery Limit Alert turned off."
+            if (enabled) "Charge target reminder enabled ($target% — notification only)."
+            else "Charge target reminder turned off."
         )
+    }
+
+    fun setBatteryChargeTargetPercent(percent: Int) = viewModelScope.launch {
+        prefsRepository.setBatteryChargeTargetPercent(percent)
+        battery80AlertShownThisSession = false
+    }
+
+    fun setBatteryLowAlertEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepository.setBatteryLowAlertEnabled(enabled)
+        if (!enabled) batteryLowAlertShownThisSession = false
+    }
+
+    fun setBatteryLowThresholdPercent(percent: Int) = viewModelScope.launch {
+        prefsRepository.setBatteryLowThresholdPercent(percent)
+        batteryLowAlertShownThisSession = false
+    }
+
+    fun setBatteryHighTempAlertEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepository.setBatteryHighTempAlertEnabled(enabled)
+        if (!enabled) batteryHighTempAlertActive = false
+    }
+
+    fun setBatteryHighTempThresholdC(tempC: Int) = viewModelScope.launch {
+        prefsRepository.setBatteryHighTempThresholdC(tempC)
+        batteryHighTempAlertActive = false
+    }
+
+    fun setBatteryTempRecoveryAlertEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepository.setBatteryTempRecoveryAlertEnabled(enabled)
+    }
+
+    fun setBatteryUnusualDrainAlertEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepository.setBatteryUnusualDrainAlertEnabled(enabled)
+    }
+
+    fun setBatterySlowChargingAlertEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepository.setBatterySlowChargingAlertEnabled(enabled)
+        if (!enabled) batterySlowChargeAlertShownThisSession = false
+    }
+
+    fun setBatteryHistoryRetentionDays(days: Int) = viewModelScope.launch {
+        prefsRepository.setBatteryHistoryRetentionDays(days)
     }
     fun completeOnboarding() = viewModelScope.launch { prefsRepository.setOnboardingCompleted(true) }
 

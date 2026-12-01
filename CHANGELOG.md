@@ -4,6 +4,22 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.1.3] — Memory Inspector, 6-Section Battery Hub, Persistent Files & Clean Re-Scan
+
+**Release Tag:** `v2.1.3` • **Version Code:** `24`
+
+### New Features & Upgrades
+- **Always-Visible Clean Tab Re-Scan**: Added a frosted glass Re-scan button in the Clean tab header plus a contextual Re-scan bar beneath the `Quick | Deep` toggle so switching scan modes can immediately re-scan even when cleanup items are already selected.
+- **Persistent Files Tab & Silent Background Auto-Refresh**: Persisted the last scan's file distribution and category counts locally (Room v9 non-destructive migration) so the donut chart and category tiles never reset to `0` on app restart, paired with throttled silent background auto-refresh when storage access is granted.
+- **Dedicated Memory Inspector Window**: Tapping the Memory ring on Home now opens a dedicated Frosted Liquid Glass Memory Inspector displaying live Android RAM telemetry (Total, Used, Available, Low-Memory threshold), ranked recently active & installed apps, one-tap guided Android App Info Force Stop, and safe background process trimming with honest available-RAM delta reporting.
+- **Upgraded 6-Section Battery & Charging Hub**: Rebuilt Tools → Battery & Charging with scrollable frosted glass sub-tabs (*Overview*, *Charging*, *Health*, *Usage*, *Thermal*) plus a top-right *Battery Settings* view:
+  - Fixed the 6-metric telemetry grid (*Power*, *Voltage*, *Current*, *Health*, *Temperature*, *Thermal*) so labels and tabular readings never clip or truncate.
+  - Added locally persisted **Charging Session History**, honest time-to-80% / 100% estimates, and `80% / 85% / 90% / 100%` reminder-only charge targets.
+  - Added a **Battery Health Laboratory** with API-guarded Android 14+ cycle count, rated vs. estimated capacity provenance, local voltage trend chart, and a transparent **Diagnostics Availability Panel** (`Available`, `Estimated`, `Unsupported`, `Permission required`).
+  - Added **Usage Analytics** (`%/hr` drain rate, `6h / 24h / 7d` real local battery-level charts, and opt-in foreground screen-time insights) and a **Thermal Monitor** with configurable temperature & smart alert thresholds.
+
+---
+
 ## [2.1.2] — Frosted Liquid Glass Redesign & Curated 6-Theme Gallery
 
 **Release Tag:** `v2.1.2` • **Version Code:** `23`

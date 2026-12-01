@@ -261,4 +261,33 @@ interface CleanerDao {
 
     @Query("DELETE FROM app_notification_counts")
     suspend fun clearAppNotificationStats()
+
+    // Persisted Files Tab Distribution Cache (Room v9)
+    @Query("SELECT * FROM file_distribution_cache WHERE id = 1 LIMIT 1")
+    fun observeFileDistributionCache(): Flow<FileDistributionCacheEntity?>
+
+    @Query("SELECT * FROM file_distribution_cache WHERE id = 1 LIMIT 1")
+    suspend fun getFileDistributionCacheOnce(): FileDistributionCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFileDistributionCache(cache: FileDistributionCacheEntity)
+
+    @Query("DELETE FROM file_distribution_cache")
+    suspend fun clearFileDistributionCache()
+
+    // Persisted Charging Session History (Room v9)
+    @Query("SELECT * FROM charging_sessions ORDER BY startTimestampMs DESC LIMIT 40")
+    fun observeChargingSessions(): Flow<List<ChargingSessionEntity>>
+
+    @Query("SELECT * FROM charging_sessions WHERE isOngoing = 1 ORDER BY startTimestampMs DESC LIMIT 1")
+    suspend fun getOngoingChargingSession(): ChargingSessionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertChargingSession(session: ChargingSessionEntity): Long
+
+    @Query("DELETE FROM charging_sessions WHERE startTimestampMs < :olderThanMs")
+    suspend fun pruneOldChargingSessions(olderThanMs: Long)
+
+    @Query("DELETE FROM charging_sessions")
+    suspend fun clearChargingSessions()
 }

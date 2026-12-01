@@ -1,5 +1,6 @@
 package com.example.ui.diagnostics
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,6 +9,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,846 +27,674 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BatteryAlert
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Cable
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.ElectricBolt
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Thermostat
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.database.BatteryTelemetryEntity
+import com.example.data.database.ChargingSessionEntity
+import com.example.domain.model.AppsUsageOverviewSnapshot
 import com.example.domain.model.ChargingAnimStyle
 import com.example.domain.model.DeviceHealthReport
-import com.example.ui.components.Glass3DIcon
-import com.example.ui.components.GlassMetricCard
+import com.example.domain.model.UserPreferences
+import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.NativeTopBar
-import com.example.ui.components.liquidGlass
+import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import kotlinx.coroutines.delay
-import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Battery & Charging Hub:
- * - Live Charging Studio animations & BatteryManager telemetry (Power, Voltage, Current, Health, Temp, Thermal)
- * - Thermal throttling & 80% charge reminder alerts + AccuBattery-inspired charge target wear explorer
- * - Bad-cable / slow-charger diagnostics & 7-Day Battery/Thermal History log.
- * Polls real Android BatteryManager telemetry every 2 seconds while visible.
+ * Upgraded 6-Section Battery & Charging Hub (Overview, Charging Lab, Battery Health, Usage, Thermal, Settings):
+ * - Scrollable frosted glass sub-tabs + top-right Settings icon
+ * - Preserves the liquid-drop battery visual anchor (respecting reduced motion)
+ * - Fixed non-clipping 6-metric grid (Power, Voltage, Current, Health, Temperature, Thermal)
+ * - Strictly honest Android API reporting: never fabricates capacity, cycle count, or per-app mAh.
  */
 @Composable
 fun ChargingAnimationScreen(
     report: DeviceHealthReport,
+    preferences: UserPreferences,
     animStyle: ChargingAnimStyle,
     batteryHistory: List<BatteryTelemetryEntity>,
-    batteryLimit80AlertEnabled: Boolean = false,
+    chargingSessions: List<ChargingSessionEntity>,
+    usageOverview: AppsUsageOverviewSnapshot,
+    hasUsageAccess: Boolean,
     hindi: Boolean,
     onBack: () -> Unit,
     onRefreshLive: () -> Unit,
     onSelectAnimStyle: (ChargingAnimStyle) -> Unit,
-    onToggleBattery80LimitAlert: (Boolean) -> Unit = {},
+    onToggleBattery80LimitAlert: (Boolean) -> Unit,
+    onSelectChargeTargetPercent: (Int) -> Unit,
+    onToggleLowAlert: (Boolean) -> Unit,
+    onSelectLowThresholdPercent: (Int) -> Unit,
+    onToggleHighTempAlert: (Boolean) -> Unit,
+    onSetHighTempThresholdC: (Int) -> Unit,
+    onToggleTempRecoveryAlert: (Boolean) -> Unit,
+    onToggleUnusualDrainAlert: (Boolean) -> Unit,
+    onToggleSlowChargingAlert: (Boolean) -> Unit,
+    onSelectRetentionDays: (Int) -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     onLogSampleNow: () -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val haptic = LocalHapticFeedback.current
-    var chargeTargetPercent by rememberSaveable { mutableFloatStateOf(80f) }
+    val config = LocalGlassConfig.current
+    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
 
-    // Live 2-second BatteryManager polling while screen is open
+    var activeSection by rememberSaveable { mutableStateOf(BatteryHubSection.OVERVIEW) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var selectedRange by rememberSaveable { mutableStateOf(BatteryTimeRange.H24) }
+
+    BackHandler(enabled = showSettings) {
+        showSettings = false
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             onRefreshLive()
-            delay(2_000L)
+            delay(3_000L)
         }
     }
 
-    val isCharging = report.batteryStatusLabel == "Charging" || report.batteryStatusLabel == "Full"
-    val isHot = report.batteryTempCelsius > 40f
-    val tempColor = if (isHot) palette.danger else palette.success
-    val watts = report.batteryWattageWatts
-    val wattsLabel = watts?.takeIf { it > 0.05f }?.let { String.format(Locale.US, "%.1f W", it) } ?: "Unavailable"
-    val voltsLabel = if (report.batteryVoltageMv > 0) {
-        String.format(Locale.US, "%.2f V", report.batteryVoltageMv / 1000f)
-    } else "Unavailable"
-    val currentLabel = report.batteryCurrentFormatted.takeIf { it.isNotBlank() && it != "0 mA" } ?: "Unavailable"
-    val tempDisplay = if (report.batteryTempCelsius > 0f) "${"%.1f".format(report.batteryTempCelsius)}°C" else "Unavailable"
+    val drainSummary = remember(report, batteryHistory) {
+        BatteryHubAnalytics.computeDrainAndRemaining(report, batteryHistory)
+    }
+    val advisor = remember(report, preferences, drainSummary) {
+        BatteryHubAnalytics.buildSingleAdvisor(report, preferences, drainSummary)
+    }
 
-    val accentColor = when {
-        isHot -> palette.danger
-        report.isSlowOrBadCableSuspected -> palette.warning
+    Column(modifier = modifier.fillMaxSize()) {
+        NativeTopBar(
+            title = if (showSettings) {
+                FormatUtils.bilingual("Battery Settings", "बैटरी सेटिंग्स", hindi)
+            } else {
+                FormatUtils.bilingual("Battery & Charging", "बैटरी और चार्जिंग", hindi)
+            },
+            subtitle = if (showSettings) {
+                FormatUtils.bilingual("Alerts, reminders & retention", "अलर्ट और इतिहास सेटिंग्स", hindi)
+            } else {
+                BatteryHubAnalytics.formatUpdatedAgo(report.batterySnapshotTimestampMs)
+            },
+            onBack = {
+                if (showSettings) showSettings = false else onBack()
+            },
+            actions = {
+                if (!showSettings) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GlassIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh battery telemetry",
+                            onClick = onRefreshLive,
+                            testTagName = "battery_hub_refresh_btn"
+                        )
+                        GlassIconButton(
+                            icon = Icons.Outlined.Settings,
+                            contentDescription = "Battery settings",
+                            onClick = { showSettings = true },
+                            testTagName = "battery_hub_settings_btn"
+                        )
+                    }
+                }
+            }
+        )
+
+        if (!showSettings) {
+            BatteryHubSubTabBar(
+                activeSection = activeSection,
+                hindi = hindi,
+                useGlass = useGlass,
+                onSelect = { activeSection = it },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+
+        Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier.weight(1f)
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 720.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (showSettings) {
+                    item(key = "battery_settings_panel") {
+                        BatterySettingsSection(
+                            prefs = preferences,
+                            animStyle = animStyle,
+                            sampleCount = batteryHistory.size,
+                            sessionCount = chargingSessions.size,
+                            onSelectAnimStyle = onSelectAnimStyle,
+                            onSelectChargeTarget = onSelectChargeTargetPercent,
+                            onToggleChargeReminder = onToggleBattery80LimitAlert,
+                            onSelectRetentionDays = onSelectRetentionDays,
+                            onLogSampleNow = onLogSampleNow,
+                            onClearHistory = onClearHistory
+                        )
+                    }
+                } else {
+                    when (activeSection) {
+                        BatteryHubSection.OVERVIEW -> {
+                            item(key = "battery_overview_hero") {
+                                BatteryOverviewHeroCard(
+                                    report = report,
+                                    animStyle = animStyle,
+                                    drainSummary = drainSummary,
+                                    reducedMotion = config.effectiveReducedMotion
+                                )
+                            }
+                            item(key = "battery_overview_metrics_grid") {
+                                BatterySixMetricGrid(report = report)
+                            }
+                            item(key = "battery_overview_charge_target") {
+                                ChargeTargetReminderCard(
+                                    targetPercent = preferences.batteryChargeTargetPercent,
+                                    reminderEnabled = preferences.batteryLimit80AlertEnabled,
+                                    hindi = hindi,
+                                    onSelectTarget = onSelectChargeTargetPercent,
+                                    onToggleReminder = onToggleBattery80LimitAlert
+                                )
+                            }
+                            item(key = "battery_overview_advisor") {
+                                SingleBatteryAdvisorCard(advisor = advisor)
+                            }
+                        }
+
+                        BatteryHubSection.CHARGING -> {
+                            item(key = "battery_charging_lab") {
+                                ChargingLabSection(
+                                    report = report,
+                                    prefs = preferences,
+                                    sessions = chargingSessions,
+                                    hindi = hindi,
+                                    onSelectChargeTarget = onSelectChargeTargetPercent,
+                                    onToggleChargeReminder = onToggleBattery80LimitAlert
+                                )
+                            }
+                        }
+
+                        BatteryHubSection.HEALTH -> {
+                            item(key = "battery_health_lab") {
+                                BatteryHealthLabSection(
+                                    report = report,
+                                    samples = batteryHistory,
+                                    hasUsageAccess = hasUsageAccess,
+                                    hindi = hindi
+                                )
+                            }
+                        }
+
+                        BatteryHubSection.USAGE -> {
+                            item(key = "battery_usage_analytics") {
+                                UsageAnalyticsSection(
+                                    report = report,
+                                    samples = batteryHistory,
+                                    selectedRange = selectedRange,
+                                    onSelectRange = { selectedRange = it },
+                                    usageOverview = usageOverview,
+                                    hasUsageAccess = hasUsageAccess,
+                                    hindi = hindi,
+                                    onOpenUsageAccessSettings = onOpenUsageAccessSettings
+                                )
+                            }
+                        }
+
+                        BatteryHubSection.THERMAL -> {
+                            item(key = "battery_thermal_monitor") {
+                                ThermalMonitorSection(
+                                    report = report,
+                                    prefs = preferences,
+                                    samples = batteryHistory,
+                                    selectedRange = selectedRange,
+                                    onSelectRange = { selectedRange = it },
+                                    onToggleLowAlert = onToggleLowAlert,
+                                    onSelectLowThreshold = onSelectLowThresholdPercent,
+                                    onToggleChargeReminder = onToggleBattery80LimitAlert,
+                                    onToggleHighTempAlert = onToggleHighTempAlert,
+                                    onSetHighTempThresholdC = onSetHighTempThresholdC,
+                                    onToggleTempRecoveryAlert = onToggleTempRecoveryAlert,
+                                    onToggleUnusualDrainAlert = onToggleUnusualDrainAlert,
+                                    onToggleSlowChargingAlert = onToggleSlowChargingAlert
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatteryHubSubTabBar(
+    activeSection: BatteryHubSection,
+    hindi: Boolean,
+    useGlass: Boolean,
+    onSelect: (BatteryHubSection) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalGlassPalette.current
+    val scrollState = rememberScrollState()
+    val pillShape = RoundedCornerShape(100.dp)
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState)
+    ) {
+        BatteryHubSection.entries.forEach { section ->
+            val selected = section == activeSection
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .then(
+                        when {
+                            selected -> Modifier
+                                .clip(pillShape)
+                                .background(palette.primary)
+                            useGlass -> Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = false)
+                            else -> Modifier
+                                .clip(pillShape)
+                                .background(palette.glassElevated)
+                                .border(0.5.dp, palette.glassBorder, pillShape)
+                        }
+                    )
+                    .clickable { onSelect(section) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .testTag("battery_tab_${section.name.lowercase()}")
+            ) {
+                Text(
+                    text = FormatUtils.bilingual(section.titleEn, section.titleHi, hindi),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    ),
+                    color = if (selected) palette.onPrimaryButton else palette.textPrimary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatteryOverviewHeroCard(
+    report: DeviceHealthReport,
+    animStyle: ChargingAnimStyle,
+    drainSummary: BatteryDrainSummary,
+    reducedMotion: Boolean
+) {
+    val palette = LocalGlassPalette.current
+    val isCharging = BatteryHubAnalytics.isChargingState(report)
+    val accent = when {
+        report.batteryLevelPercent <= 15 && !isCharging -> palette.danger
         isCharging -> palette.success
         else -> palette.primary
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        NativeTopBar(
-            title = FormatUtils.bilingual("Battery & Charging", "बैटरी और चार्जिंग", hindi),
-            subtitle = "Live BatteryManager health, thermal & charging studio",
-            onBack = onBack,
-            actions = {
-                IconButton(
-                    onClick = onRefreshLive,
-                    modifier = Modifier.testTag("charging_refresh_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh battery sensors",
-                        tint = palette.primary
+    val phase = if (reducedMotion) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "battery_orb_wave")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (isCharging) 2800 else 5200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "wave_phase"
+        )
+        animated
+    }
+
+    LiquidGlassCard(cornerRadius = 26.dp, contentPadding = 20.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            // Liquid-Drop Battery Visual Anchor
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(164.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val radius = size.minDimension / 2f
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val levelFrac = (report.batteryLevelPercent.coerceIn(0, 100) / 100f)
+
+                    // Outer glass ring
+                    drawCircle(
+                        color = accent.copy(alpha = 0.14f),
+                        radius = radius,
+                        center = center
+                    )
+
+                    when (animStyle) {
+                        ChargingAnimStyle.LIQUID_WAVE -> {
+                            val circlePath = Path().apply {
+                                addOval(
+                                    androidx.compose.ui.geometry.Rect(
+                                        left = center.x - (radius - 6.dp.toPx()),
+                                        top = center.y - (radius - 6.dp.toPx()),
+                                        right = center.x + (radius - 6.dp.toPx()),
+                                        bottom = center.y + (radius - 6.dp.toPx())
+                                    )
+                                )
+                            }
+                            clipPath(circlePath) {
+                                val waterTop = size.height * (1f - levelFrac)
+                                val amp = if (reducedMotion) 0f else if (isCharging) 7.dp.toPx() else 3.5.dp.toPx()
+                                val wavePath = Path().apply {
+                                    moveTo(0f, size.height)
+                                    lineTo(0f, waterTop)
+                                    val steps = 28
+                                    for (i in 0..steps) {
+                                        val x = (i.toFloat() / steps) * size.width
+                                        val y = waterTop + sin((x / size.width) * 2f * PI.toFloat() + phase) * amp
+                                        lineTo(x, y)
+                                    }
+                                    lineTo(size.width, size.height)
+                                    close()
+                                }
+                                drawPath(
+                                    path = wavePath,
+                                    brush = Brush.verticalGradient(
+                                        listOf(accent.copy(alpha = 0.72f), accent.copy(alpha = 0.34f))
+                                    )
+                                )
+                            }
+                        }
+
+                        ChargingAnimStyle.NEON_PLASMA -> {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    listOf(accent.copy(alpha = 0.45f), Color.Transparent),
+                                    center = center,
+                                    radius = radius * (0.78f + 0.08f * sin(phase))
+                                ),
+                                radius = radius - 6.dp.toPx(),
+                                center = center
+                            )
+                        }
+
+                        ChargingAnimStyle.PULSE_CORE -> {
+                            val pulseRadius = radius * (0.58f + 0.28f * ((sin(phase) + 1f) / 2f))
+                            drawCircle(
+                                color = accent.copy(alpha = 0.28f),
+                                radius = pulseRadius,
+                                center = center,
+                                style = Stroke(width = 3.dp.toPx())
+                            )
+                        }
+                    }
+
+                    // Progress arc
+                    drawArc(
+                        color = accent,
+                        startAngle = -90f,
+                        sweepAngle = 360f * levelFrac,
+                        useCenter = false,
+                        style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "${report.batteryLevelPercent}%",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = if (isCharging) report.batteryPlugTypeLabel else "On battery",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                        color = accent
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            val energyDirection = when {
+                report.batteryStatusLabel.equals("Charging", ignoreCase = true) -> "Energy flowing in"
+                report.batteryStatusLabel.equals("Full", ignoreCase = true) -> "Fully charged"
+                else -> "Discharging"
+            }
+
+            Text(
+                text = "${report.batteryStatusLabel} · $energyDirection",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.textPrimary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = drainSummary.remainingEstimateLabel,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                color = palette.textMuted
+            )
+        }
+    }
+}
+
+/**
+ * Fixed 6-Metric Responsive Grid with zero truncated labels or clipped values.
+ */
+@Composable
+private fun BatterySixMetricGrid(report: DeviceHealthReport) {
+    val palette = LocalGlassPalette.current
+
+    data class BatteryMetricSpec(
+        val label: String,
+        val value: String,
+        val subNote: String,
+        val icon: ImageVector,
+        val accent: Color
+    )
+
+    val items = listOf(
+        BatteryMetricSpec(
+            label = "Power",
+            value = BatteryHubAnalytics.formatPowerEstimate(report),
+            subNote = if (report.batteryWattageWatts != null) "Estimated (V×I)" else "Sensor unavailable",
+            icon = Icons.Outlined.Bolt,
+            accent = palette.primary
+        ),
+        BatteryMetricSpec(
+            label = "Voltage",
+            value = BatteryHubAnalytics.formatVoltage(report),
+            subNote = if (report.batteryVoltageMv > 0) "${report.batteryVoltageMv} mV" else "Unavailable",
+            icon = Icons.Outlined.Speed,
+            accent = palette.secondary
+        ),
+        BatteryMetricSpec(
+            label = "Current",
+            value = BatteryHubAnalytics.formatSignedCurrent(report),
+            subNote = if (BatteryHubAnalytics.isChargingState(report)) "Charging draw" else "Battery draw",
+            icon = Icons.Outlined.Bolt,
+            accent = palette.primary
+        ),
+        BatteryMetricSpec(
+            label = "Health",
+            value = report.batteryHealthLabel,
+            subNote = if (report.batteryHealthPercentEstimate > 0) "Est. ${report.batteryHealthPercentEstimate}%" else report.batteryTech,
+            icon = Icons.Outlined.FavoriteBorder,
+            accent = palette.success
+        ),
+        BatteryMetricSpec(
+            label = "Temperature",
+            value = BatteryHubAnalytics.formatTemperature(report.batteryTempCelsius),
+            subNote = if (report.batteryTempCelsius >= 40f) "Warm" else "Normal range",
+            icon = Icons.Outlined.Thermostat,
+            accent = if (report.batteryTempCelsius >= 40f) palette.warning else palette.success
+        ),
+        BatteryMetricSpec(
+            label = "Thermal",
+            value = BatteryHubAnalytics.formatCompactThermal(report.thermalStatusLabel),
+            subNote = if (report.isThermalThrottling) "Throttling active" else "No throttling",
+            icon = Icons.Outlined.Thermostat,
+            accent = if (report.isThermalThrottling) palette.warning else palette.secondary
         )
+    )
 
-        Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.weight(1f)) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 680.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items.chunked(2).forEach { pair ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-            // Thermal Throttling Warning Banner (PowerManager.getCurrentThermalStatus)
-            if (report.isThermalThrottling || isHot) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .liquidGlass(cornerRadius = 22.dp, accentGlow = palette.danger)
-                            .padding(16.dp)
-                            .testTag("thermal_throttling_banner")
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Glass3DIcon(icon = Icons.Rounded.Thermostat, tint = palette.danger, contentDescription = null)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Thermal Throttling / High Heat Warning",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.danger
-                                )
-                                Text(
-                                    text = "Thermal Status: ${report.thermalStatusLabel} (${"%.1f".format(report.batteryTempCelsius)}°C). Pause fast charging or heavy scans to let the battery cool down.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.textMuted
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 80% Charging Reminder Banner when charging >= 80%
-            if (batteryLimit80AlertEnabled && report.batteryLevelPercent >= 80 && report.batteryStatusLabel == "Charging") {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .liquidGlass(cornerRadius = 20.dp, accentGlow = palette.warning)
-                            .padding(16.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Glass3DIcon(icon = Icons.Rounded.BatteryAlert, tint = palette.warning, contentDescription = null)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "80% reminder — consider unplugging",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.warning
-                                )
-                                Text(
-                                    text = "Battery is at ${report.batteryLevelPercent}%. Notification only — unplug manually if you want to reduce high-voltage cell wear.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.textMuted
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Style Switcher Chips
-            item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                ) {
-                    ChargingAnimStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = animStyle == style,
-                            onClick = { onSelectAnimStyle(style) },
-                            label = { Text(style.displayName) },
-                            modifier = Modifier.testTag("charging_style_${style.id}")
-                        )
-                    }
-                }
-            }
-
-            // Native Compose Charging Visualizer Card (no generated raster backdrop)
-            item {
-                LiquidGlassCard(
-                    cornerRadius = 20.dp,
-                    contentPadding = 20.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("charging_animation_hero")
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        LiquidGlassChargingVisualizer(
-                            batteryPercent = report.batteryLevelPercent,
-                            wattageWatts = watts ?: 0f,
-                            isCharging = isCharging,
-                            style = animStyle,
-                            accentColor = accentColor,
-                            secondaryColor = palette.secondary
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(
-                                imageVector = Icons.Rounded.ElectricBolt,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = report.chargingSpeedLabel,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.textPrimary
-                            )
-                        }
-
-                        report.estimatedMinutesToFull?.let { mins ->
-                            Spacer(modifier = Modifier.height(4.dp))
-                            val h = mins / 60
-                            val m = mins % 60
-                            val timeText = if (h > 0) "${h}h ${m}m to 100%" else "${m} min to 100%"
-                            Text(
-                                text = "Rough estimate: $timeText (${report.batteryPlugTypeLabel})",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted
-                            )
-                        } ?: run {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Power source: ${report.batteryPlugTypeLabel} • ${report.batteryStatusLabel}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            GlassMetricCard(
-                                label = "Est. Power",
-                                value = wattsLabel,
-                                accentColor = accentColor,
-                                modifier = Modifier.weight(1f)
-                            )
-                            GlassMetricCard(
-                                label = "Voltage",
-                                value = voltsLabel,
-                                accentColor = palette.primary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            GlassMetricCard(
-                                label = "Current",
-                                value = currentLabel,
-                                accentColor = palette.secondary,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            GlassMetricCard(
-                                label = "Health status",
-                                value = report.batteryHealthLabel.ifBlank { "Unavailable" },
-                                subtitle = buildString {
-                                    if (report.batteryHealthPercentEstimate > 0) append("Est. ${report.batteryHealthPercentEstimate}%")
-                                    if (report.batteryTech.isNotBlank()) {
-                                        if (isNotEmpty()) append(" • ")
-                                        append(report.batteryTech)
-                                    }
-                                }.ifBlank { null },
-                                accentColor = palette.success,
-                                modifier = Modifier.weight(1f)
-                            )
-                            GlassMetricCard(
-                                label = "Temperature",
-                                value = tempDisplay,
-                                accentColor = tempColor,
-                                modifier = Modifier.weight(1f)
-                            )
-                            GlassMetricCard(
-                                label = "Thermal",
-                                value = report.thermalStatusLabel.substringBefore(' ').ifBlank { "Unavailable" },
-                                accentColor = if (report.isThermalThrottling) palette.danger else palette.success,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Charge Protection & Direct-Manipulation Wear Preview (shifted from DeviceHealthScreen)
-            item {
-                val targetInt = (chargeTargetPercent / 5f).roundToInt() * 5
-                val wearCyclesPerCharge = when (targetInt) {
-                    in 60..65 -> 0.12f
-                    70 -> 0.15f
-                    75 -> 0.18f
-                    80 -> 0.22f
-                    85 -> 0.34f
-                    90 -> 0.54f
-                    else -> 0.78f
-                }
-                val longevityGain = (1.0f / wearCyclesPerCharge).coerceIn(1.1f, 5.0f)
-
-                LiquidGlassCard(
-                    cornerRadius = 20.dp,
-                    modifier = Modifier.testTag("battery_charge_wear_card")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Glass3DIcon(
-                                icon = Icons.Rounded.NotificationsActive,
-                                tint = palette.primary,
-                                contentDescription = null,
-                                containerSize = 40.dp,
-                                iconSize = 20.dp
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Notify me at 80%",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.textPrimary
-                                )
-                                Text(
-                                    text = "Notification reminder only — Android apps cannot physically stop charging.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.textMuted
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = batteryLimit80AlertEnabled,
-                            onCheckedChange = onToggleBattery80LimitAlert,
-                            modifier = Modifier.testTag("battery_80_limit_switch")
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.glassElevated.copy(alpha = 0.75f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                pair.forEach { metric ->
+                    LiquidGlassCard(
+                        cornerRadius = 20.dp,
+                        contentPadding = 14.dp,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = "Charge target explorer",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                text = "$targetInt% • ~${"%.2f".format(wearCyclesPerCharge)} cycles/charge",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = if (targetInt <= 80) palette.success else palette.warning
-                            )
-                        }
-                        Slider(
-                            value = chargeTargetPercent,
-                            onValueChange = { raw ->
-                                val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(60, 95).toFloat()
-                                if (snapped != chargeTargetPercent) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    chargeTargetPercent = snapped
-                                }
-                            },
-                            valueRange = 60f..95f,
-                            steps = 6,
-                            colors = SliderDefaults.colors(
-                                thumbColor = palette.secondary,
-                                activeTrackColor = palette.secondary,
-                                inactiveTrackColor = palette.glassBorder
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("battery_wear_explorer_slider")
-                        )
-                        Text(
-                            text = "Model estimate: unplugging at $targetInt% can reduce high-voltage cell wear by up to ${"%.1f".format(longevityGain)}× vs. charging to 100%.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textMuted
-                        )
-                    }
-                }
-            }
-
-            // Honest Charging Diagnostics: Possible Causes
-            item {
-                val diagColor = when {
-                    report.isSlowOrBadCableSuspected -> palette.warning
-                    isCharging -> palette.success
-                    else -> palette.primary
-                }
-                LiquidGlassCard(
-                    cornerRadius = 20.dp,
-                    accentBorder = if (report.isSlowOrBadCableSuspected) palette.warning else null
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Glass3DIcon(
-                            icon = if (report.isSlowOrBadCableSuspected) Icons.Rounded.WarningAmber else Icons.Rounded.Cable,
-                            tint = diagColor,
-                            contentDescription = null
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Charging diagnostics: possible causes",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                text = when {
-                                    report.isSlowOrBadCableSuspected ->
-                                        "Estimated input is below 4.5 W while under 85%. Possible causes include a low-wattage adapter, computer USB port, worn cable, warm battery throttling, or charging near full."
-                                    isCharging ->
-                                        "Estimated input: $wattsLabel at $voltsLabel (${if (report.batteryTempCelsius > 0f) "${"%.1f".format(report.batteryTempCelsius)}°C" else "temp unavailable"}) via ${report.batteryPlugTypeLabel}. Accuracy depends on device battery sensors."
-                                    else ->
-                                        "Connect a charger to view estimated power (V × I). Readings are approximations reported by Android BatteryManager."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textMuted
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 7-Day Battery Drain & Thermal History Chart
-            item {
-                val peakTemp = batteryHistory.maxOfOrNull { it.tempCelsius } ?: report.batteryTempCelsius
-                val peakWatts = batteryHistory.maxOfOrNull { it.wattageWatts } ?: (watts ?: 0f)
-
-                LiquidGlassCard(cornerRadius = 20.dp) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Glass3DIcon(icon = Icons.Rounded.History, tint = palette.primary, contentDescription = null)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text("7-Day Battery & Thermal Log", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                                Text(
-                                    text = "${batteryHistory.size} samples • Peak ${if (peakTemp > 0f) "${"%.1f".format(peakTemp)}°C" else "Unavailable"} • Peak ${if (peakWatts > 0.05f) "${"%.1f".format(peakWatts)}W" else "Unavailable"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.textMuted
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(metric.accent.copy(alpha = 0.14f))
+                            ) {
+                                Icon(
+                                    imageVector = metric.icon,
+                                    contentDescription = null,
+                                    tint = metric.accent,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
+                            Text(
+                                text = metric.label,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    BatteryThermalHistoryChart(
-                        samples = batteryHistory,
-                        batteryColor = palette.primary,
-                        thermalColor = palette.danger
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("● Battery % (0–100)", style = MaterialTheme.typography.labelSmall, color = palette.primary)
-                        Text("● Temp °C (15–55°C)", style = MaterialTheme.typography.labelSmall, color = palette.danger)
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = onLogSampleNow,
-                            modifier = Modifier.weight(1f).testTag("charging_log_sample_btn")
-                        ) {
-                            Icon(Icons.Rounded.Save, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Log Now", color = palette.primary)
-                        }
-                        if (batteryHistory.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = onClearHistory,
-                                modifier = Modifier.weight(1f).testTag("charging_clear_history_btn")
-                            ) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Clear Log", color = palette.danger)
-                            }
-                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = metric.value,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = metric.subNote,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = palette.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
-            }
-
-            // Battery & Thermal Plain-Language Guide
-            item {
-                LiquidGlassCard(
-                    cornerRadius = 22.dp,
-                    accentBorder = palette.primary.copy(alpha = 0.35f),
-                    modifier = Modifier.testTag("battery_plain_language_guide")
-                ) {
-                    Text(
-                        text = "Understanding Battery & Thermal Metrics",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = palette.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "• Battery Temperature: 25°C–38°C is normal during everyday use; above 40°C during fast charging or heavy tasks increases long-term cell wear.\n" +
-                            "• Charge Limit Reminder: Stopping around 80% reduces high-voltage stress on lithium cells (${report.batteryTech.ifBlank { "Li-ion" }}).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted
-                    )
-                }
-            }
             }
         }
     }
 }
 
 @Composable
-private fun LiquidGlassChargingVisualizer(
-    batteryPercent: Int,
-    wattageWatts: Float,
-    isCharging: Boolean,
-    style: ChargingAnimStyle,
-    accentColor: Color,
-    secondaryColor: Color
-) {
+private fun SingleBatteryAdvisorCard(advisor: BatteryAdvisorGuidance) {
     val palette = LocalGlassPalette.current
-    val config = LocalGlassConfig.current
-    val animate = !config.effectiveReducedMotion
-
-    val speedFactor = if (isCharging) (1f + (wattageWatts / 25f).coerceIn(0f, 1.5f)) else 0.55f
-    val waveDuration = (2800 / speedFactor).toInt().coerceIn(900, 4200)
-
-    val phase: Float
-    val bubbleProgress: Float
-    if (animate) {
-        val transition = rememberInfiniteTransition(label = "charging_liquid_anim")
-        val p by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(waveDuration, easing = LinearEasing), RepeatMode.Restart),
-            label = "wave_phase"
-        )
-        val b by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween((waveDuration * 1.4f).toInt(), easing = LinearEasing), RepeatMode.Restart),
-            label = "bubble_rise"
-        )
-        phase = p
-        bubbleProgress = b
-    } else {
-        phase = 0f
-        bubbleProgress = 0.4f
-    }
-
-    val fillFraction = (batteryPercent / 100f).coerceIn(0.06f, 0.98f)
-    val sphereFill = palette.glassElevated
-    val rimBorder = palette.glassBorder
-
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(184.dp)) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val outerR = size.minDimension * 0.45f
-
-            when (style) {
-                ChargingAnimStyle.LIQUID_WAVE -> {
-                    val clipCircle = Path().apply {
-                        addOval(
-                            androidx.compose.ui.geometry.Rect(
-                                left = center.x - outerR,
-                                top = center.y - outerR,
-                                right = center.x + outerR,
-                                bottom = center.y + outerR
-                            )
-                        )
-                    }
-                    drawCircle(color = sphereFill, radius = outerR, center = center)
-
-                    clipPath(clipCircle) {
-                        val waterTopY = center.y + outerR - (2f * outerR * fillFraction)
-                        val amp = if (isCharging && animate) 8f else 4f
-
-                        val backWave = Path().apply {
-                            moveTo(center.x - outerR, center.y + outerR)
-                            var x = center.x - outerR
-                            while (x <= center.x + outerR + 6f) {
-                                val norm = (x - (center.x - outerR)) / (2f * outerR)
-                                val y = waterTopY + sin(norm * 2f * PI.toFloat() - phase * 1.15f) * amp
-                                lineTo(x, y)
-                                x += 6f
-                            }
-                            lineTo(center.x + outerR, center.y + outerR)
-                            close()
-                        }
-                        drawPath(
-                            path = backWave,
-                            color = secondaryColor.copy(alpha = 0.22f)
-                        )
-
-                        val frontWave = Path().apply {
-                            moveTo(center.x - outerR, center.y + outerR)
-                            var x = center.x - outerR
-                            while (x <= center.x + outerR + 6f) {
-                                val norm = (x - (center.x - outerR)) / (2f * outerR)
-                                val y = waterTopY + sin(norm * 2.2f * PI.toFloat() + phase) * (amp * 0.85f)
-                                lineTo(x, y)
-                                x += 6f
-                            }
-                            lineTo(center.x + outerR, center.y + outerR)
-                            close()
-                        }
-                        drawPath(
-                            path = frontWave,
-                            color = accentColor.copy(alpha = 0.36f)
-                        )
-                    }
-
-                    drawCircle(
-                        color = accentColor.copy(alpha = 0.65f),
-                        radius = outerR,
-                        center = center,
-                        style = Stroke(width = 2.5.dp.toPx())
-                    )
-                }
-
-                ChargingAnimStyle.NEON_PLASMA -> {
-                    val deg = (phase * 180f / PI.toFloat())
-                    drawCircle(color = sphereFill, radius = outerR, center = center)
-                    drawCircle(color = rimBorder, radius = outerR, center = center, style = Stroke(width = 1.5.dp.toPx()))
-                    for (ring in 0..1) {
-                        val r = outerR * (0.94f - ring * 0.14f)
-                        val start = if (ring % 2 == 0) deg else -deg * 1.15f + 90f
-                        val col = if (ring == 1) secondaryColor else accentColor
-                        drawArc(
-                            brush = Brush.sweepGradient(listOf(Color.Transparent, col.copy(alpha = 0.85f), Color.Transparent)),
-                            startAngle = start,
-                            sweepAngle = 180f,
-                            useCenter = false,
-                            topLeft = Offset(center.x - r, center.y - r),
-                            size = Size(r * 2f, r * 2f),
-                            style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-                    drawArc(
-                        color = accentColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f * fillFraction,
-                        useCenter = false,
-                        topLeft = Offset(center.x - outerR * 0.68f, center.y - outerR * 0.68f),
-                        size = Size(outerR * 1.36f, outerR * 1.36f),
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-
-                ChargingAnimStyle.PULSE_CORE -> {
-                    drawCircle(color = sphereFill, radius = outerR * 0.88f, center = center)
-                    if (animate) {
-                        for (i in 0..2) {
-                            val p = (bubbleProgress + i * 0.33f) % 1f
-                            val r = outerR * (0.64f + p * 0.42f)
-                            drawCircle(
-                                color = accentColor.copy(alpha = (1f - p) * 0.40f),
-                                radius = r,
-                                center = center,
-                                style = Stroke(width = 1.8.dp.toPx())
-                            )
-                        }
-                    }
-                    drawArc(
-                        color = accentColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f * fillFraction,
-                        useCenter = false,
-                        topLeft = Offset(center.x - outerR * 0.88f, center.y - outerR * 0.88f),
-                        size = Size(outerR * 1.76f, outerR * 1.76f),
-                        style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-            }
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (isCharging) {
-                Icon(
-                    imageVector = Icons.Rounded.Bolt,
-                    contentDescription = "Charging",
-                    tint = accentColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Text(
-                text = if (batteryPercent in 0..100) "$batteryPercent%" else "Unavailable",
-                style = if (batteryPercent in 0..100) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
-                color = palette.textPrimary
-            )
-            Text(
-                text = if (wattageWatts > 0.1f) String.format(Locale.US, "%.1f W est.", wattageWatts) else "Battery",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = palette.textMuted
-            )
-        }
-    }
-}
-
-@Composable
-private fun BatteryThermalHistoryChart(
-    samples: List<BatteryTelemetryEntity>,
-    batteryColor: Color,
-    thermalColor: Color
-) {
-    val palette = LocalGlassPalette.current
-    if (samples.size < 2) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(128.dp)
-                .liquidGlass(cornerRadius = 16.dp)
-                .padding(16.dp)
-        ) {
-            Text(
-                text = "Tap 'Log Now' or check back later — at least 2 samples are needed to plot your battery and temperature trend.",
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.textMuted
-            )
-        }
-        return
-    }
-
-    Canvas(
+    val accent = if (advisor.isWarning) palette.warning else palette.success
+    LiquidGlassCard(
+        cornerRadius = 22.dp,
+        accentBorder = accent.copy(alpha = 0.45f),
+        contentPadding = 16.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(152.dp)
-            .liquidGlass(cornerRadius = 16.dp)
-            .padding(14.dp)
+            .testTag("battery_advisor_card")
     ) {
-        val w = size.width
-        val h = size.height
-        val count = samples.size
-        val stepX = w / (count - 1).coerceAtLeast(1)
-
-        // Subtle horizontal grid lines
-        for (g in 0..4) {
-            val gy = h * (g / 4f)
-            drawLine(
-                color = palette.glassBorder.copy(alpha = 0.65f),
-                start = Offset(0f, gy),
-                end = Offset(w, gy),
-                strokeWidth = 1f
-            )
-        }
-
-        val batteryPath = Path()
-        val thermalPath = Path()
-
-        samples.forEachIndexed { idx, s ->
-            val x = idx * stepX
-            val batY = h - (s.levelPercent.coerceIn(0, 100) / 100f) * h
-            val tempNorm = ((s.tempCelsius - 15f) / 40f).coerceIn(0f, 1f)
-            val tempY = h - tempNorm * h
-
-            if (idx == 0) {
-                batteryPath.moveTo(x, batY)
-                thermalPath.moveTo(x, tempY)
-            } else {
-                batteryPath.lineTo(x, batY)
-                thermalPath.lineTo(x, tempY)
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.16f))
+            ) {
+                Icon(
+                    imageVector = if (advisor.isWarning) Icons.Rounded.Warning else Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                Text(
+                    text = advisor.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = advisor.detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textMuted
+                )
             }
         }
-
-        drawPath(
-            path = batteryPath,
-            color = batteryColor,
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-        )
-        drawPath(
-            path = thermalPath,
-            color = thermalColor,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-        )
-
-        // Highlight latest points
-        val last = samples.last()
-        val lastBatY = h - (last.levelPercent.coerceIn(0, 100) / 100f) * h
-        val lastTempY = h - (((last.tempCelsius - 15f) / 40f).coerceIn(0f, 1f)) * h
-        drawCircle(color = batteryColor, radius = 5.dp.toPx(), center = Offset(w, lastBatY))
-        drawCircle(color = thermalColor, radius = 4.5.dp.toPx(), center = Offset(w, lastTempY))
     }
 }

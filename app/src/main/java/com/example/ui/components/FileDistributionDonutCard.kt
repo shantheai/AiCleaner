@@ -131,6 +131,8 @@ fun FileDistributionDonutCard(
     onOpenVideoCleaner: () -> Unit,
     onOpenFolderExplorer: () -> Unit,
     onRunSmartScan: () -> Unit,
+    cachedDistribution: com.example.data.database.FileDistributionCacheEntity? = null,
+    isBackgroundRefreshing: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
@@ -142,7 +144,20 @@ fun FileDistributionDonutCard(
     val documentsColor = palette.warning
     val otherColor = if (palette.primary == palette.success) palette.secondary else palette.success
 
-    val slices = remember(scanResult.files, hindi, imagesColor, videosColor, documentsColor, otherColor) {
+    val usingCachedSnapshot = !scanResult.hasCompletedScan &&
+        cachedDistribution != null &&
+        cachedDistribution.updatedAtMs > 0L
+
+    val slices = remember(
+        scanResult.hasCompletedScan,
+        scanResult.files,
+        cachedDistribution,
+        hindi,
+        imagesColor,
+        videosColor,
+        documentsColor,
+        otherColor
+    ) {
         var imageBytes = 0L
         var imageCount = 0
         var videoBytes = 0L
@@ -152,25 +167,42 @@ fun FileDistributionDonutCard(
         var otherBytes = 0L
         var otherCount = 0
 
-        scanResult.files.forEach { file ->
-            when (file.category) {
-                FileCategory.IMAGES -> {
-                    imageBytes += file.sizeBytes
-                    imageCount++
-                }
-                FileCategory.VIDEOS -> {
-                    videoBytes += file.sizeBytes
-                    videoCount++
-                }
-                FileCategory.DOCUMENTS -> {
-                    docBytes += file.sizeBytes
-                    docCount++
-                }
-                else -> {
-                    otherBytes += file.sizeBytes
-                    otherCount++
+        if (scanResult.hasCompletedScan) {
+            scanResult.files.forEach { file ->
+                when (file.category) {
+                    FileCategory.IMAGES -> {
+                        imageBytes += file.sizeBytes
+                        imageCount++
+                    }
+                    FileCategory.VIDEOS -> {
+                        videoBytes += file.sizeBytes
+                        videoCount++
+                    }
+                    FileCategory.DOCUMENTS -> {
+                        docBytes += file.sizeBytes
+                        docCount++
+                    }
+                    else -> {
+                        otherBytes += file.sizeBytes
+                        otherCount++
+                    }
                 }
             }
+        } else if (cachedDistribution != null && cachedDistribution.updatedAtMs > 0L) {
+            imageBytes = cachedDistribution.imagesBytes
+            imageCount = cachedDistribution.imagesCount
+            videoBytes = cachedDistribution.videosBytes
+            videoCount = cachedDistribution.videosCount
+            docBytes = cachedDistribution.documentsBytes
+            docCount = cachedDistribution.documentsCount
+            otherBytes = cachedDistribution.audioBytes +
+                cachedDistribution.archivesBytes +
+                cachedDistribution.downloadsBytes +
+                cachedDistribution.otherBytes
+            otherCount = cachedDistribution.audioCount +
+                cachedDistribution.archivesCount +
+                cachedDistribution.downloadsCount +
+                cachedDistribution.otherCount
         }
 
         val totalBytes = (imageBytes + videoBytes + docBytes + otherBytes).coerceAtLeast(1L)
@@ -231,7 +263,7 @@ fun FileDistributionDonutCard(
 
     val totalScannedBytes = remember(slices) { slices.sumOf { it.bytes } }
     val totalScannedFiles = remember(slices) { slices.sumOf { it.fileCount } }
-    val hasData = scanResult.hasCompletedScan && totalScannedBytes > 0L
+    val hasData = (scanResult.hasCompletedScan || usingCachedSnapshot) && totalScannedBytes > 0L
 
     var selectedBucketName by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedSlice = remember(selectedBucketName, slices, hasData) {
@@ -280,29 +312,40 @@ fun FileDistributionDonutCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (hasData) {
-                        if (selectedSlice != null) {
-                            FormatUtils.bilingual(
-                                "Tap the action pill below to open ${selectedSlice.label}",
-                                "${selectedSlice.label} खोलने के लिए नीचे टैप करें",
-                                hindi
-                            )
-                        } else {
-                            FormatUtils.bilingual(
-                                "Tap any slice or category to inspect",
-                                "जांचने के लिए किसी भी श्रेणी पर टैप करें",
-                                hindi
-                            )
-                        }
-                    } else {
-                        FormatUtils.bilingual(
+                    text = when {
+                        isBackgroundRefreshing && hasData -> FormatUtils.bilingual(
+                            "Updating in background…",
+                            "बैकग्राउंड में अपडेट हो रहा है…",
+                            hindi
+                        )
+                        hasData && selectedSlice != null -> FormatUtils.bilingual(
+                            "Tap the action pill below to open ${selectedSlice.label}",
+                            "${selectedSlice.label} खोलने के लिए नीचे टैप करें",
+                            hindi
+                        )
+                        hasData && usingCachedSnapshot -> FormatUtils.bilingual(
+                            "Last scan · Tap any slice to inspect",
+                            "पिछला स्कैन · जांचने के लिए टैप करें",
+                            hindi
+                        )
+                        hasData -> FormatUtils.bilingual(
+                            "Tap any slice or category to inspect",
+                            "जांचने के लिए किसी भी श्रेणी पर टैप करें",
+                            hindi
+                        )
+                        isBackgroundRefreshing -> FormatUtils.bilingual(
+                            "Refreshing device storage…",
+                            "स्टोरेज रिफ़्रेश हो रहा है…",
+                            hindi
+                        )
+                        else -> FormatUtils.bilingual(
                             "Scan device to visualize storage by file type",
                             "फ़ाइल प्रकार के अनुसार स्टोरेज देखने के लिए स्कैन करें",
                             hindi
                         )
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = palette.textMuted,
+                    color = if (isBackgroundRefreshing) palette.primary else palette.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -324,14 +367,22 @@ fun FileDistributionDonutCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(100.dp))
-                            .background(palette.glassElevated)
-                            .border(0.5.dp, palette.glassBorder, RoundedCornerShape(100.dp))
+                            .background(if (isBackgroundRefreshing) palette.primary.copy(alpha = 0.14f) else palette.glassElevated)
+                            .border(
+                                0.5.dp,
+                                if (isBackgroundRefreshing) palette.primary.copy(alpha = 0.40f) else palette.glassBorder,
+                                RoundedCornerShape(100.dp)
+                            )
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "$totalScannedFiles ${FormatUtils.bilingual("files", "फ़ाइलें", hindi)}",
+                            text = if (isBackgroundRefreshing) {
+                                FormatUtils.bilingual("Refreshing…", "रिफ़्रेश…", hindi)
+                            } else {
+                                "$totalScannedFiles ${FormatUtils.bilingual("files", "फ़ाइलें", hindi)}"
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = palette.textMuted,
+                            color = if (isBackgroundRefreshing) palette.primary else palette.textMuted,
                             maxLines = 1
                         )
                     }

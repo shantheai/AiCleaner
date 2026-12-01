@@ -46,6 +46,15 @@ class UserPreferencesRepository(private val context: Context) {
         val INTRUDER_LOG_ENABLED = booleanPreferencesKey("intruder_log_enabled")
         val TASKER_INTENTS_ENABLED = booleanPreferencesKey("tasker_intents_enabled")
         val BATTERY_LIMIT_80_ALERT = booleanPreferencesKey("battery_limit_80_alert")
+        val BATTERY_CHARGE_TARGET_PCT = intPreferencesKey("battery_charge_target_pct")
+        val BATTERY_LOW_ALERT = booleanPreferencesKey("battery_low_alert")
+        val BATTERY_LOW_THRESHOLD_PCT = intPreferencesKey("battery_low_threshold_pct")
+        val BATTERY_HIGH_TEMP_ALERT = booleanPreferencesKey("battery_high_temp_alert")
+        val BATTERY_HIGH_TEMP_THRESHOLD_C = intPreferencesKey("battery_high_temp_threshold_c")
+        val BATTERY_TEMP_RECOVERY_ALERT = booleanPreferencesKey("battery_temp_recovery_alert")
+        val BATTERY_UNUSUAL_DRAIN_ALERT = booleanPreferencesKey("battery_unusual_drain_alert")
+        val BATTERY_SLOW_CHARGING_ALERT = booleanPreferencesKey("battery_slow_charging_alert")
+        val BATTERY_HISTORY_RETENTION_DAYS = intPreferencesKey("battery_history_retention_days")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val CHARGING_ANIM_STYLE = stringPreferencesKey("charging_anim_style")
         val STORAGE_DISCLOSURE_ACCEPTED = booleanPreferencesKey("storage_disclosure_accepted")
@@ -92,6 +101,15 @@ class UserPreferencesRepository(private val context: Context) {
             intruderLogEnabled = prefs[Keys.INTRUDER_LOG_ENABLED] ?: true,
             taskerIntentsEnabled = prefs[Keys.TASKER_INTENTS_ENABLED] ?: false,
             batteryLimit80AlertEnabled = prefs[Keys.BATTERY_LIMIT_80_ALERT] ?: false,
+            batteryChargeTargetPercent = (prefs[Keys.BATTERY_CHARGE_TARGET_PCT] ?: 80).coerceIn(80, 100),
+            batteryLowAlertEnabled = prefs[Keys.BATTERY_LOW_ALERT] ?: false,
+            batteryLowThresholdPercent = (prefs[Keys.BATTERY_LOW_THRESHOLD_PCT] ?: 20).coerceIn(10, 25),
+            batteryHighTempAlertEnabled = prefs[Keys.BATTERY_HIGH_TEMP_ALERT] ?: true,
+            batteryHighTempThresholdC = (prefs[Keys.BATTERY_HIGH_TEMP_THRESHOLD_C] ?: 42).coerceIn(38, 46),
+            batteryTempRecoveryAlertEnabled = prefs[Keys.BATTERY_TEMP_RECOVERY_ALERT] ?: false,
+            batteryUnusualDrainAlertEnabled = prefs[Keys.BATTERY_UNUSUAL_DRAIN_ALERT] ?: false,
+            batterySlowChargingAlertEnabled = prefs[Keys.BATTERY_SLOW_CHARGING_ALERT] ?: true,
+            batteryHistoryRetentionDays = (prefs[Keys.BATTERY_HISTORY_RETENTION_DAYS] ?: 14).coerceIn(7, 30),
             storageDisclosureAccepted = prefs[Keys.STORAGE_DISCLOSURE_ACCEPTED] ?: false
         )
     }
@@ -261,6 +279,42 @@ class UserPreferencesRepository(private val context: Context) {
         context.cleanerDataStore.edit { it[Keys.BATTERY_LIMIT_80_ALERT] = enabled }
     }
 
+    suspend fun setBatteryChargeTargetPercent(percent: Int) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_CHARGE_TARGET_PCT] = percent.coerceIn(80, 100) }
+    }
+
+    suspend fun setBatteryLowAlertEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_LOW_ALERT] = enabled }
+    }
+
+    suspend fun setBatteryLowThresholdPercent(percent: Int) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_LOW_THRESHOLD_PCT] = percent.coerceIn(10, 25) }
+    }
+
+    suspend fun setBatteryHighTempAlertEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_HIGH_TEMP_ALERT] = enabled }
+    }
+
+    suspend fun setBatteryHighTempThresholdC(tempC: Int) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_HIGH_TEMP_THRESHOLD_C] = tempC.coerceIn(38, 46) }
+    }
+
+    suspend fun setBatteryTempRecoveryAlertEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_TEMP_RECOVERY_ALERT] = enabled }
+    }
+
+    suspend fun setBatteryUnusualDrainAlertEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_UNUSUAL_DRAIN_ALERT] = enabled }
+    }
+
+    suspend fun setBatterySlowChargingAlertEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_SLOW_CHARGING_ALERT] = enabled }
+    }
+
+    suspend fun setBatteryHistoryRetentionDays(days: Int) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_HISTORY_RETENTION_DAYS] = days.coerceIn(7, 30) }
+    }
+
     suspend fun clearAllPreferences() {
         context.cleanerDataStore.edit { it.clear() }
     }
@@ -292,6 +346,15 @@ class UserPreferencesRepository(private val context: Context) {
             store[Keys.INTRUDER_LOG_ENABLED] = prefs.intruderLogEnabled
             store[Keys.TASKER_INTENTS_ENABLED] = prefs.taskerIntentsEnabled
             store[Keys.BATTERY_LIMIT_80_ALERT] = prefs.batteryLimit80AlertEnabled
+            store[Keys.BATTERY_CHARGE_TARGET_PCT] = prefs.batteryChargeTargetPercent
+            store[Keys.BATTERY_LOW_ALERT] = prefs.batteryLowAlertEnabled
+            store[Keys.BATTERY_LOW_THRESHOLD_PCT] = prefs.batteryLowThresholdPercent
+            store[Keys.BATTERY_HIGH_TEMP_ALERT] = prefs.batteryHighTempAlertEnabled
+            store[Keys.BATTERY_HIGH_TEMP_THRESHOLD_C] = prefs.batteryHighTempThresholdC
+            store[Keys.BATTERY_TEMP_RECOVERY_ALERT] = prefs.batteryTempRecoveryAlertEnabled
+            store[Keys.BATTERY_UNUSUAL_DRAIN_ALERT] = prefs.batteryUnusualDrainAlertEnabled
+            store[Keys.BATTERY_SLOW_CHARGING_ALERT] = prefs.batterySlowChargingAlertEnabled
+            store[Keys.BATTERY_HISTORY_RETENTION_DAYS] = prefs.batteryHistoryRetentionDays
         }
     }
 }

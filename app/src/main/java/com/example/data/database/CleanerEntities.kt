@@ -193,3 +193,51 @@ data class AppNotificationStatEntity(
     val windowStartMs: Long = 0L,
     val lastPostedMs: Long = 0L
 )
+
+/**
+ * Persisted last-scan file distribution summary (Room v9) so the Files tab donut chart
+ * and category counts hydrate immediately across app restarts before background refresh completes.
+ */
+@Entity(tableName = "file_distribution_cache")
+data class FileDistributionCacheEntity(
+    @PrimaryKey val id: Int = 1,
+    val updatedAtMs: Long = 0L,
+    val scanMode: String = "NORMAL",
+    val totalFilesScanned: Int = 0,
+    val imagesBytes: Long = 0L,
+    val imagesCount: Int = 0,
+    val videosBytes: Long = 0L,
+    val videosCount: Int = 0,
+    val audioBytes: Long = 0L,
+    val audioCount: Int = 0,
+    val documentsBytes: Long = 0L,
+    val documentsCount: Int = 0,
+    val archivesBytes: Long = 0L,
+    val archivesCount: Int = 0,
+    val downloadsBytes: Long = 0L,
+    val downloadsCount: Int = 0,
+    val otherBytes: Long = 0L,
+    val otherCount: Int = 0,
+    val burstGroupCount: Int = 0,
+    val potentiallyRecoverableBytes: Long = 0L
+)
+
+/**
+ * Persisted local charging sessions (Room v9) for the Charging Lab history view.
+ */
+@Entity(tableName = "charging_sessions")
+data class ChargingSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startTimestampMs: Long,
+    val endTimestampMs: Long,
+    val startLevelPercent: Int,
+    val endLevelPercent: Int,
+    val avgPowerWatts: Float,
+    val peakPowerWatts: Float,
+    val minTempCelsius: Float,
+    val maxTempCelsius: Float,
+    val plugTypeLabel: String,
+    val sampleCount: Int = 1,
+    val isOngoing: Boolean = true
+)
+

@@ -98,6 +98,7 @@ import com.example.ui.components.LiquidGlassCard
 import com.example.ui.diagnostics.ChargingAnimationScreen
 import com.example.ui.diagnostics.DeviceHealthScreen
 import com.example.ui.diagnostics.HardwareLabScreen
+import com.example.ui.diagnostics.MemoryInspectorScreen
 import com.example.ui.home.HomeScreen
 import com.example.ui.home.MediaOverviewScreen
 import com.example.ui.home.SleepModeScreen
@@ -146,6 +147,7 @@ object CleanerRoutes {
     const val FOLDER_EXPLORER = "folder_explorer"
     const val WHITELIST = "whitelist"
     const val DEVICE_HEALTH = "device_health"
+    const val MEMORY_INSPECTOR = "memory_inspector"
     const val PRIVACY_CENTER = "privacy_center"
     const val SMART_RULES = "smart_rules"
     const val SECURITY_AUDIT = "security_audit"
@@ -281,6 +283,12 @@ fun CleanerAppRoot(
     val hasDuressPin by viewModel.hasDuressPin.collectAsStateWithLifecycle()
     val keystoreAliases by viewModel.keystoreAliases.collectAsStateWithLifecycle()
     val batteryTelemetryHistory by viewModel.batteryTelemetryHistory.collectAsStateWithLifecycle()
+    val chargingSessions by viewModel.chargingSessions.collectAsStateWithLifecycle()
+    val fileDistributionCache by viewModel.fileDistributionCache.collectAsStateWithLifecycle()
+    val isBackgroundRefreshingFiles by viewModel.isBackgroundRefreshingFiles.collectAsStateWithLifecycle()
+    val lastCompletedScanMode by viewModel.lastCompletedScanMode.collectAsStateWithLifecycle()
+    val memoryTrimResult by viewModel.memoryTrimResult.collectAsStateWithLifecycle()
+    val memoryTrimBusy by viewModel.memoryTrimBusy.collectAsStateWithLifecycle()
     val appGrowthDeltas by viewModel.appGrowthDeltas.collectAsStateWithLifecycle()
     val apkSignatureReports by viewModel.apkSignatureReports.collectAsStateWithLifecycle()
     val signaturesBusy by viewModel.signaturesBusy.collectAsStateWithLifecycle()
@@ -708,6 +716,11 @@ fun CleanerAppRoot(
                                 onOpenSearch = { navController.navigate(CleanerRoutes.SEARCH) },
                                 onOpenSettings = { navigateTopLevel(CleanerRoutes.SETTINGS) },
                                 onOpenStorage = { navController.navigate(CleanerRoutes.STORAGE) },
+                                onOpenMemoryInspector = {
+                                    viewModel.refreshDeviceHealth(forceLogSample = false)
+                                    viewModel.refreshAppsUsageOverview()
+                                    navController.navigate(CleanerRoutes.MEMORY_INSPECTOR)
+                                },
                                 onSmartCleanClick = {
                                     navigateTopLevel(CleanerRoutes.CLEAN)
                                     if (!scanResult.hasCompletedScan && !scanProgress.isScanning) {
@@ -844,7 +857,10 @@ fun CleanerAppRoot(
                                 onRunSmartScan = {
                                     navigateTopLevel(CleanerRoutes.CLEAN)
                                     triggerSmartScanWithPermissionCheck()
-                                }
+                                },
+                                cachedDistribution = fileDistributionCache,
+                                isBackgroundRefreshing = isBackgroundRefreshingFiles,
+                                onBackgroundRefresh = { viewModel.triggerSilentBackgroundFileRefreshIfNeeded() }
                             )
                         }
 
@@ -892,6 +908,7 @@ fun CleanerAppRoot(
                                 onGrantFolder = { safFolderLauncher.launch(null) },
                                 onPickPhotos = { launchPhotoPicker() },
                                 selectedScanMode = selectedScanMode,
+                                lastCompletedScanMode = lastCompletedScanMode,
                                 onSelectScanMode = { viewModel.setScanMode(it) },
                                 onOpenAutomationCenter = { navController.navigate(CleanerRoutes.AUTOMATION_CENTER) },
                                 onExportCleanupReportPdf = {
@@ -1677,17 +1694,61 @@ fun CleanerAppRoot(
                             )
                         }
 
+                        composable(CleanerRoutes.MEMORY_INSPECTOR) {
+                            MemoryInspectorScreen(
+                                deviceHealth = deviceHealth,
+                                installedApps = installedApps,
+                                usageOverview = appsUsageOverview,
+                                hasUsageAccess = hasUsageAccess,
+                                memoryTrimResult = memoryTrimResult,
+                                memoryTrimBusy = memoryTrimBusy,
+                                hindi = preferences.hindiEnabled,
+                                onBack = { navController.popBackStack() },
+                                onRefresh = {
+                                    viewModel.refreshDeviceHealth(forceLogSample = false)
+                                    viewModel.refreshAppsUsageOverview()
+                                },
+                                onTrimBackgroundMemory = { viewModel.trimBackgroundMemoryProcesses() },
+                                onOpenUsageAccessSettings = { requestUsageAccessNow() },
+                                onOpenAppInfo = { pkg ->
+                                    try {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = android.net.Uri.parse("package:$pkg")
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                        )
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Open Android Settings → Apps to force stop this app.")
+                                    }
+                                }
+                            )
+                        }
+
                         composable(CleanerRoutes.CHARGING_STUDIO) {
                             ChargingAnimationScreen(
                                 report = deviceHealth,
+                                preferences = preferences,
                                 animStyle = preferences.chargingAnimStyle,
                                 batteryHistory = batteryTelemetryHistory,
-                                batteryLimit80AlertEnabled = preferences.batteryLimit80AlertEnabled,
+                                chargingSessions = chargingSessions,
+                                usageOverview = appsUsageOverview,
+                                hasUsageAccess = hasUsageAccess,
                                 hindi = preferences.hindiEnabled,
                                 onBack = { navController.popBackStack() },
                                 onRefreshLive = { viewModel.refreshDeviceHealth(forceLogSample = false) },
                                 onSelectAnimStyle = { viewModel.setChargingAnimStyle(it) },
                                 onToggleBattery80LimitAlert = { viewModel.setBatteryLimit80AlertEnabled(it) },
+                                onSelectChargeTargetPercent = { viewModel.setBatteryChargeTargetPercent(it) },
+                                onToggleLowAlert = { viewModel.setBatteryLowAlertEnabled(it) },
+                                onSelectLowThresholdPercent = { viewModel.setBatteryLowThresholdPercent(it) },
+                                onToggleHighTempAlert = { viewModel.setBatteryHighTempAlertEnabled(it) },
+                                onSetHighTempThresholdC = { viewModel.setBatteryHighTempThresholdC(it) },
+                                onToggleTempRecoveryAlert = { viewModel.setBatteryTempRecoveryAlertEnabled(it) },
+                                onToggleUnusualDrainAlert = { viewModel.setBatteryUnusualDrainAlertEnabled(it) },
+                                onToggleSlowChargingAlert = { viewModel.setBatterySlowChargingAlertEnabled(it) },
+                                onSelectRetentionDays = { viewModel.setBatteryHistoryRetentionDays(it) },
+                                onOpenUsageAccessSettings = { requestUsageAccessNow() },
                                 onLogSampleNow = { viewModel.refreshDeviceHealth(forceLogSample = true) },
                                 onClearHistory = { viewModel.clearBatteryTelemetryHistory() }
                             )

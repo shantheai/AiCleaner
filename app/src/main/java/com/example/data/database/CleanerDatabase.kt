@@ -25,9 +25,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BatteryTelemetryEntity::class,
         AppSizeSnapshotEntity::class,
         AutomationRuleEntity::class,
-        AppNotificationStatEntity::class
+        AppNotificationStatEntity::class,
+        FileDistributionCacheEntity::class,
+        ChargingSessionEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class CleanerDatabase : RoomDatabase() {
@@ -301,6 +303,55 @@ abstract class CleanerDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `file_distribution_cache` (
+                        `id` INTEGER PRIMARY KEY NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL DEFAULT 0,
+                        `scanMode` TEXT NOT NULL DEFAULT 'NORMAL',
+                        `totalFilesScanned` INTEGER NOT NULL DEFAULT 0,
+                        `imagesBytes` INTEGER NOT NULL DEFAULT 0,
+                        `imagesCount` INTEGER NOT NULL DEFAULT 0,
+                        `videosBytes` INTEGER NOT NULL DEFAULT 0,
+                        `videosCount` INTEGER NOT NULL DEFAULT 0,
+                        `audioBytes` INTEGER NOT NULL DEFAULT 0,
+                        `audioCount` INTEGER NOT NULL DEFAULT 0,
+                        `documentsBytes` INTEGER NOT NULL DEFAULT 0,
+                        `documentsCount` INTEGER NOT NULL DEFAULT 0,
+                        `archivesBytes` INTEGER NOT NULL DEFAULT 0,
+                        `archivesCount` INTEGER NOT NULL DEFAULT 0,
+                        `downloadsBytes` INTEGER NOT NULL DEFAULT 0,
+                        `downloadsCount` INTEGER NOT NULL DEFAULT 0,
+                        `otherBytes` INTEGER NOT NULL DEFAULT 0,
+                        `otherCount` INTEGER NOT NULL DEFAULT 0,
+                        `burstGroupCount` INTEGER NOT NULL DEFAULT 0,
+                        `potentiallyRecoverableBytes` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `charging_sessions` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `startTimestampMs` INTEGER NOT NULL,
+                        `endTimestampMs` INTEGER NOT NULL,
+                        `startLevelPercent` INTEGER NOT NULL,
+                        `endLevelPercent` INTEGER NOT NULL,
+                        `avgPowerWatts` REAL NOT NULL,
+                        `peakPowerWatts` REAL NOT NULL,
+                        `minTempCelsius` REAL NOT NULL,
+                        `maxTempCelsius` REAL NOT NULL,
+                        `plugTypeLabel` TEXT NOT NULL,
+                        `sampleCount` INTEGER NOT NULL DEFAULT 1,
+                        `isOngoing` INTEGER NOT NULL DEFAULT 1
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): CleanerDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -315,7 +366,8 @@ abstract class CleanerDatabase : RoomDatabase() {
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
-                        MIGRATION_7_8
+                        MIGRATION_7_8,
+                        MIGRATION_8_9
                     )
                     .build()
                     .also { INSTANCE = it }

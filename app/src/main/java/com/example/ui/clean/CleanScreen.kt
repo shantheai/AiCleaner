@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -75,6 +76,7 @@ import com.example.domain.model.ScanResultSummary
 import com.example.domain.model.ScannedFile
 import com.example.scanner.FileClassifier
 import com.example.ui.components.GlassCTA
+import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassScanPanel
 import com.example.ui.components.LiquidGlassSegmentedControl
 import com.example.ui.components.NativeGroupedSection
@@ -146,6 +148,7 @@ fun CleanScreen(
     onGrantFolder: () -> Unit,
     onPickPhotos: () -> Unit,
     selectedScanMode: ScanMode = ScanMode.NORMAL,
+    lastCompletedScanMode: ScanMode? = null,
     onSelectScanMode: (ScanMode) -> Unit = {},
     onOpenAutomationCenter: () -> Unit = {},
     onExportCleanupReportPdf: () -> Unit = {},
@@ -243,35 +246,50 @@ fun CleanScreen(
             title = FormatUtils.bilingual("Clean", "क्लीन", hindi),
             subtitle = topBarSubtitle,
             actions = {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .then(
-                            if (useGlass) {
-                                Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = true)
-                            } else {
-                                Modifier
-                                    .clip(pillShape)
-                                    .background(palette.glassElevated)
-                                    .border(0.5.dp, palette.glassBorder, pillShape)
-                            }
-                        )
-                        .clickable(onClick = onOpenTrashVault)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                        .testTag("clean_safe_trash_pill")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = if (trashItemCount > 0) "Safe Trash ($trashItemCount)" else "Safe Trash",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                    GlassIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = FormatUtils.bilingual("Re-scan storage", "फिर से स्कैन करें", hindi),
+                        onClick = {
+                            if (!scanProgress.isScanning && !cleanProgress.isCleaning) {
+                                onStartScan()
+                            }
+                        },
+                        testTagName = "clean_topbar_rescan_btn"
                     )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .then(
+                                if (useGlass) {
+                                    Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = true)
+                                } else {
+                                    Modifier
+                                        .clip(pillShape)
+                                        .background(palette.glassElevated)
+                                        .border(0.5.dp, palette.glassBorder, pillShape)
+                                }
+                            )
+                            .clickable(onClick = onOpenTrashVault)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("clean_safe_trash_pill")
+                    ) {
+                        Text(
+                            text = if (trashItemCount > 0) "Safe Trash ($trashItemCount)" else "Safe Trash",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         )
@@ -287,23 +305,108 @@ fun CleanScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Recessed Frosted Liquid Glass 2-Segment Capsule: Quick | Deep
+                // 1. Recessed Frosted Liquid Glass 2-Segment Capsule: Quick | Deep + Contextual Re-scan Strip
                 item {
                     val modes = ScanMode.entries
-                    LiquidGlassSegmentedControl(
-                        options = modes.map { mode ->
-                            if (mode == ScanMode.DEEP) {
-                                FormatUtils.bilingual("Deep", "डीप", hindi)
-                            } else {
-                                FormatUtils.bilingual("Quick", "क्विक", hindi)
+                    val modeSwitchedSinceLastScan = scanResult.hasCompletedScan &&
+                        lastCompletedScanMode != null &&
+                        selectedScanMode != lastCompletedScanMode &&
+                        !scanProgress.isScanning &&
+                        !cleanProgress.isCleaning
+                    val targetModeLabel = if (selectedScanMode == ScanMode.DEEP) {
+                        FormatUtils.bilingual("Deep", "डीप", hindi)
+                    } else {
+                        FormatUtils.bilingual("Quick", "क्विक", hindi)
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LiquidGlassSegmentedControl(
+                            options = modes.map { mode ->
+                                if (mode == ScanMode.DEEP) {
+                                    FormatUtils.bilingual("Deep", "डीप", hindi)
+                                } else {
+                                    FormatUtils.bilingual("Quick", "क्विक", hindi)
+                                }
+                            },
+                            selectedIndex = modes.indexOf(selectedScanMode).coerceAtLeast(0),
+                            enabled = !scanProgress.isScanning && !cleanProgress.isCleaning,
+                            fullWidth = true,
+                            testTags = modes.map { "scan_mode_${it.name.lowercase()}" },
+                            onSelect = { idx -> onSelectScanMode(modes[idx]) }
+                        )
+
+                        AnimatedVisibility(visible = modeSwitchedSinceLastScan || (scanResult.hasCompletedScan && !scanProgress.isScanning && !cleanProgress.isCleaning)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (useGlass) {
+                                            Modifier.deepLiquidGlassSurface(
+                                                shape = RoundedCornerShape(18.dp),
+                                                elevated = modeSwitchedSinceLastScan
+                                            )
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(18.dp))
+                                                .background(palette.glassElevated)
+                                                .border(0.5.dp, palette.glassBorder, RoundedCornerShape(18.dp))
+                                        }
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = if (modeSwitchedSinceLastScan) {
+                                        FormatUtils.bilingual(
+                                            "Switched to $targetModeLabel scan",
+                                            "$targetModeLabel स्कैन चुना गया",
+                                            hindi
+                                        )
+                                    } else {
+                                        FormatUtils.bilingual(
+                                            "Showing $targetModeLabel scan results",
+                                            "$targetModeLabel स्कैन परिणाम",
+                                            hindi
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = if (modeSwitchedSinceLastScan) palette.textPrimary else palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(pillShape)
+                                        .background(
+                                            if (modeSwitchedSinceLastScan) palette.primary else palette.primary.copy(alpha = 0.14f)
+                                        )
+                                        .clickable(onClick = onStartScan)
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .testTag("clean_mode_switch_rescan_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = if (modeSwitchedSinceLastScan) palette.onPrimaryButton else palette.primary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = FormatUtils.bilingual("Re-scan", "फिर से स्कैन", hindi),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (modeSwitchedSinceLastScan) palette.onPrimaryButton else palette.primary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
-                        },
-                        selectedIndex = modes.indexOf(selectedScanMode).coerceAtLeast(0),
-                        enabled = !scanProgress.isScanning && !cleanProgress.isCleaning,
-                        fullWidth = true,
-                        testTags = modes.map { "scan_mode_${it.name.lowercase()}" },
-                        onSelect = { idx -> onSelectScanMode(modes[idx]) }
-                    )
+                        }
+                    }
                 }
 
                 // 2. Active Progress or Completion Panel (shown ONLY when scanning, cleaning, or completed)

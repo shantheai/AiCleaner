@@ -86,7 +86,8 @@ class DeviceHealthProvider(private val context: Context) {
             BatteryManager.BATTERY_HEALTH_DEAD -> "Degraded"
             BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Over Voltage"
             BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
-            else -> "Good"
+            BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
+            else -> "Unavailable"
         }
 
         val statusCode = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
@@ -96,7 +97,7 @@ class DeviceHealthProvider(private val context: Context) {
             BatteryManager.BATTERY_STATUS_FULL -> "Full"
             BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
             BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Not Charging"
-            else -> "Normal"
+            else -> "Unavailable"
         }
         val pluggedCode = batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
         val plugTypeLabel = when (pluggedCode) {
@@ -118,7 +119,11 @@ class DeviceHealthProvider(private val context: Context) {
             wattageWatts = liveWattage
         )
         val estMinutesToFull = readEstimatedMinutesToFull(isChargingNow, batteryPct)
-        val healthPctEstimate = estimateBatteryHealthPercent(healthCode, voltageMv, batteryPct)
+        val cycleCount = readCycleCountIfSupported(batteryIntent)
+        val chargeCounterMah = readChargeCounterMah()
+        val designCapacityMah = readDesignCapacityMah()
+        val estimatedCapacityMah = computeEstimatedFullCapacityMah(chargeCounterMah, batteryPct)
+        val healthPctEstimate = estimateBatteryHealthPercent(designCapacityMah, estimatedCapacityMah)
         val (thermalLabel, isThrottling) = readThermalStatusAndThrottling(tempC)
 
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -152,10 +157,16 @@ class DeviceHealthProvider(private val context: Context) {
             batteryHealthLabel = healthLabel,
             batteryStatusLabel = statusLabel,
             batteryTech = tech,
+            batteryCycleCount = cycleCount,
+            batteryChargeCounterMah = chargeCounterMah,
+            batteryDesignCapacityMah = designCapacityMah,
+            batteryEstimatedCapacityMah = estimatedCapacityMah,
+            batterySnapshotTimestampMs = System.currentTimeMillis(),
             thermalStatusLabel = thermalLabel,
             isThermalThrottling = isThrottling,
             totalRamBytes = memInfo.totalMem,
             availableRamBytes = memInfo.availMem,
+            ramLowMemoryThresholdBytes = memInfo.threshold,
             isLowMemory = memInfo.lowMemory,
             deviceModel = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
             androidVersionLabel = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
@@ -214,21 +225,103 @@ class DeviceHealthProvider(private val context: Context) {
         }
     }
 
-    private fun estimateBatteryHealthPercent(healthCode: Int, voltageMv: Int, levelPct: Int): Int {
-        return when (healthCode) {
-            BatteryManager.BATTERY_HEALTH_DEAD -> 45
-            BatteryManager.BATTERY_HEALTH_OVERHEAT,
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> 75
-            BatteryManager.BATTERY_HEALTH_GOOD -> {
-                when {
-                    voltageMv in 4150..4500 && levelPct >= 85 -> 96
-                    voltageMv in 3700..4400 -> 92
-                    voltageMv in 3400..3699 -> 86
-                    else -> 90
-                }
-            }
-            else -> 88
+    /**
+     * Reads Android 14+ BatteryManager.EXTRA_CYCLE_COUNT only when exposed and valid (>= 0).
+     * Never fabricates a cycle count on unsupported devices.
+     */
+    private fun readCycleCountIfSupported(batteryIntent: Intent?): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+        return try {
+            val cycles = batteryIntent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1) ?: -1
+            if (cycles >= 0) cycles else null
+        } catch (_: Exception) {
+            null
         }
+    }
+
+    /**
+     * Reads BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER (in microamp-hours) and converts to mAh.
+     */
+    private fun readChargeCounterMah(): Int? {
+        return try {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return null
+            val microAh = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+            if (microAh == Int.MIN_VALUE || microAh <= 0) return null
+            val mah = microAh / 1000
+            if (mah in 50..20_000) mah else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Best-effort read of rated/design battery capacity via Android's PowerProfile when accessible.
+     * Returns null honestly on devices that restrict hidden PowerProfile reflection.
+     */
+    private fun readDesignCapacityMah(): Int? {
+        return try {
+            val profileClass = Class.forName("com.android.internal.os.PowerProfile")
+            val ctor = profileClass.getConstructor(Context::class.java)
+            val profile = ctor.newInstance(context)
+            val capacityDouble = profileClass.getMethod("getBatteryCapacity").invoke(profile) as? Double
+            val mah = capacityDouble?.toInt() ?: return null
+            if (mah in 1_000..15_000) mah else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun computeEstimatedFullCapacityMah(chargeCounterMah: Int?, levelPct: Int): Int? {
+        if (chargeCounterMah == null || levelPct < 15 || levelPct > 100) return null
+        val estimated = ((chargeCounterMah * 100.0) / levelPct.toDouble()).toInt()
+        return if (estimated in 1_000..15_000) estimated else null
+    }
+
+    /**
+     * Honest capacity-based health estimate: returns 0 (unavailable) unless both rated design
+     * capacity and charge-counter derived full capacity are legitimately readable.
+     */
+    private fun estimateBatteryHealthPercent(designMah: Int?, estimatedFullMah: Int?): Int {
+        if (designMah == null || designMah <= 0 || estimatedFullMah == null || estimatedFullMah <= 0) {
+            return 0
+        }
+        return ((estimatedFullMah.toDouble() / designMah.toDouble()) * 100.0).toInt().coerceIn(40, 100)
+    }
+
+    /**
+     * Safe, Play-Protect compliant background process trim via ActivityManager.killBackgroundProcesses().
+     * Only requests Android to release eligible cached background processes and measures the real
+     * before/after available RAM delta without fabricating boost numbers.
+     */
+    fun trimBackgroundProcesses(packageNames: List<String>): com.example.domain.model.MemoryTrimResult {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val beforeInfo = ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(beforeInfo)
+
+        var trimmed = 0
+        val ownPackage = context.packageName
+        if (am != null) {
+            packageNames
+                .asSequence()
+                .distinct()
+                .filter { it.isNotBlank() && it != ownPackage }
+                .take(80)
+                .forEach { pkg ->
+                    try {
+                        am.killBackgroundProcesses(pkg)
+                        trimmed++
+                    } catch (_: Exception) {
+                    }
+                }
+        }
+
+        val afterInfo = ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(afterInfo)
+        return com.example.domain.model.MemoryTrimResult(
+            packagesTrimmed = trimmed,
+            availableBeforeBytes = beforeInfo.availMem,
+            availableAfterBytes = afterInfo.availMem
+        )
     }
 
     private fun readThermalStatusAndThrottling(tempC: Float): Pair<String, Boolean> {

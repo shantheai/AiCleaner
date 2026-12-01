@@ -111,6 +111,7 @@ fun HomeScreen(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStorage: () -> Unit,
+    onOpenMemoryInspector: () -> Unit = {},
     onSmartCleanClick: () -> Unit,
     onScanForCleanupsClick: () -> Unit = {},
     onStopScanClick: () -> Unit = {},
@@ -259,7 +260,7 @@ fun HomeScreen(
                                         usedLabel = "${FormatUtils.formatBytes(usedRamBytes)} of ${FormatUtils.formatBytes(deviceHealth.totalRamBytes)}",
                                         secondaryLabel = "",
                                         accentColor = palette.secondary,
-                                        onClick = onOpenDeviceHealth,
+                                        onClick = onOpenMemoryInspector,
                                         testTagName = "home_ram_row",
                                         ringSize = 108.dp,
                                         modifier = Modifier.weight(1f)

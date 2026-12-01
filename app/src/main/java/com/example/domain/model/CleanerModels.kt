@@ -480,14 +480,20 @@ data class DeviceHealthReport(
     val chargingSpeedLabel: String = "Discharging",
     val isSlowOrBadCableSuspected: Boolean = false,
     val estimatedMinutesToFull: Int? = null,
-    val batteryHealthPercentEstimate: Int = 100,
-    val batteryHealthLabel: String = "Unknown",
+    val batteryHealthPercentEstimate: Int = 0,
+    val batteryHealthLabel: String = "Unavailable",
     val batteryStatusLabel: String = "Unknown",
     val batteryTech: String = "Li-ion",
+    val batteryCycleCount: Int? = null,
+    val batteryChargeCounterMah: Int? = null,
+    val batteryDesignCapacityMah: Int? = null,
+    val batteryEstimatedCapacityMah: Int? = null,
+    val batterySnapshotTimestampMs: Long = 0L,
     val thermalStatusLabel: String = "Nominal",
     val isThermalThrottling: Boolean = false,
     val totalRamBytes: Long = 0L,
     val availableRamBytes: Long = 0L,
+    val ramLowMemoryThresholdBytes: Long = 0L,
     val isLowMemory: Boolean = false,
     val deviceModel: String = "",
     val androidVersionLabel: String = "",
@@ -510,6 +516,16 @@ data class DeviceHealthReport(
     val rootOrCustomRomIndicator: String = "Standard Release Build",
     val activeVpnInterface: String? = null
 )
+
+@Immutable
+data class MemoryTrimResult(
+    val packagesTrimmed: Int,
+    val availableBeforeBytes: Long,
+    val availableAfterBytes: Long,
+    val timestampMs: Long = System.currentTimeMillis()
+) {
+    val reclaimedBytes: Long get() = (availableAfterBytes - availableBeforeBytes).coerceAtLeast(0L)
+}
 
 @Immutable
 data class HardwareBenchmarkProgress(
@@ -704,6 +720,15 @@ data class UserPreferences(
     val intruderLogEnabled: Boolean = true,
     val taskerIntentsEnabled: Boolean = false,
     val batteryLimit80AlertEnabled: Boolean = false,
+    val batteryChargeTargetPercent: Int = 80,
+    val batteryLowAlertEnabled: Boolean = false,
+    val batteryLowThresholdPercent: Int = 20,
+    val batteryHighTempAlertEnabled: Boolean = true,
+    val batteryHighTempThresholdC: Int = 42,
+    val batteryTempRecoveryAlertEnabled: Boolean = false,
+    val batteryUnusualDrainAlertEnabled: Boolean = false,
+    val batterySlowChargingAlertEnabled: Boolean = true,
+    val batteryHistoryRetentionDays: Int = 14,
     val storageDisclosureAccepted: Boolean = false
 )
 

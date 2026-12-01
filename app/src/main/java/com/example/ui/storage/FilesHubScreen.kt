@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.database.FileDistributionCacheEntity
 import com.example.data.database.GrantedFolderEntity
 import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.FileCategory
@@ -97,51 +99,68 @@ fun FilesHubScreen(
     onGrantFolder: () -> Unit,
     onPickPhotos: () -> Unit,
     onRunSmartScan: () -> Unit,
+    cachedDistribution: FileDistributionCacheEntity? = null,
+    isBackgroundRefreshing: Boolean = false,
+    onBackgroundRefresh: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
     val scanned = scanResult.hasCompletedScan
+    val hasCache = !scanned && cachedDistribution != null && cachedDistribution.updatedAtMs > 0L
+
+    LaunchedEffect(Unit) {
+        onBackgroundRefresh()
+    }
 
     val images = remember(scanResult.files) { scanResult.files.filter { it.category == FileCategory.IMAGES } }
     val videos = remember(scanResult.files) { scanResult.files.filter { it.category == FileCategory.VIDEOS } }
     val audio = remember(scanResult.files) { scanResult.files.filter { it.category == FileCategory.AUDIO } }
     val documents = remember(scanResult.files) { scanResult.files.filter { it.category == FileCategory.DOCUMENTS } }
     val archives = remember(scanResult.files) { scanResult.files.filter { it.category == FileCategory.ARCHIVES } }
-    val burstCount = scanResult.similarMediaGroups.size
+    val burstCount = if (scanned) scanResult.similarMediaGroups.size else (cachedDistribution?.burstGroupCount ?: 0)
 
-    val categoryTiles = remember(scanned, images, videos, audio, documents, archives, trashItemCount) {
+    fun formatCategoryMetric(liveList: List<com.example.domain.model.ScannedFile>, cachedBytes: Long, cachedCount: Int): String {
+        return when {
+            scanned -> "${FormatUtils.formatBytes(liveList.sumOf { it.sizeBytes })} · ${liveList.size}"
+            hasCache -> "${FormatUtils.formatBytes(cachedBytes)} · $cachedCount"
+            isBackgroundRefreshing -> "Refreshing…"
+            else -> "0 items"
+        }
+    }
+
+    val categoryTiles = remember(scanned, hasCache, isBackgroundRefreshing, images, videos, audio, documents, archives, cachedDistribution, trashItemCount) {
         listOf(
             FilesCategoryTileData(
                 title = "Images",
-                metric = if (scanned) FormatUtils.formatBytes(images.sumOf { it.sizeBytes }) else "${images.size} items",
+                metric = formatCategoryMetric(images, cachedDistribution?.imagesBytes ?: 0L, cachedDistribution?.imagesCount ?: 0),
                 icon = Icons.Outlined.Image,
                 testTag = "files_hub_images",
                 onClick = { onOpenCategory(FileCategory.IMAGES) }
             ),
             FilesCategoryTileData(
                 title = "Videos",
-                metric = if (scanned) FormatUtils.formatBytes(videos.sumOf { it.sizeBytes }) else "${videos.size} items",
+                metric = formatCategoryMetric(videos, cachedDistribution?.videosBytes ?: 0L, cachedDistribution?.videosCount ?: 0),
                 icon = Icons.Outlined.VideoLibrary,
                 testTag = "files_hub_videos",
                 onClick = onOpenVideoCleaner
             ),
             FilesCategoryTileData(
                 title = "Audio",
-                metric = if (scanned) FormatUtils.formatBytes(audio.sumOf { it.sizeBytes }) else "${audio.size} items",
+                metric = formatCategoryMetric(audio, cachedDistribution?.audioBytes ?: 0L, cachedDistribution?.audioCount ?: 0),
                 icon = Icons.Outlined.AudioFile,
                 testTag = "files_hub_audio",
                 onClick = { onOpenCategory(FileCategory.AUDIO) }
             ),
             FilesCategoryTileData(
                 title = "Documents",
-                metric = if (scanned) FormatUtils.formatBytes(documents.sumOf { it.sizeBytes }) else "${documents.size} items",
+                metric = formatCategoryMetric(documents, cachedDistribution?.documentsBytes ?: 0L, cachedDistribution?.documentsCount ?: 0),
                 icon = Icons.Outlined.Description,
                 testTag = "files_hub_docs",
                 onClick = { onOpenCategory(FileCategory.DOCUMENTS) }
             ),
             FilesCategoryTileData(
                 title = "APKs",
-                metric = if (scanned) FormatUtils.formatBytes(archives.sumOf { it.sizeBytes }) else "${archives.size} items",
+                metric = formatCategoryMetric(archives, cachedDistribution?.archivesBytes ?: 0L, cachedDistribution?.archivesCount ?: 0),
                 icon = Icons.Outlined.Android,
                 testTag = "files_hub_archives",
                 onClick = { onOpenCategory(FileCategory.ARCHIVES) }
@@ -189,7 +208,9 @@ fun FilesHubScreen(
                         onOpenCategory = onOpenCategory,
                         onOpenVideoCleaner = onOpenVideoCleaner,
                         onOpenFolderExplorer = onOpenFolderExplorer,
-                        onRunSmartScan = onRunSmartScan
+                        onRunSmartScan = onRunSmartScan,
+                        cachedDistribution = cachedDistribution,
+                        isBackgroundRefreshing = isBackgroundRefreshing
                     )
                 }
 

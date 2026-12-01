@@ -32,6 +32,8 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
     val automationRules: Flow<List<com.example.data.database.AutomationRuleEntity>> = dao.observeAutomationRules()
     val permissionChangeLogs: Flow<List<PermissionChangeLogEntity>> = dao.observePermissionChangeLogs()
     val intruderLogs: Flow<List<IntruderLogEntity>> = dao.observeIntruderLogs()
+    val fileDistributionCache: Flow<com.example.data.database.FileDistributionCacheEntity?> = dao.observeFileDistributionCache()
+    val chargingSessions: Flow<List<com.example.data.database.ChargingSessionEntity>> = dao.observeChargingSessions()
 
     suspend fun recordScan(entry: ScanHistoryEntity) = dao.insertScanHistory(entry)
     suspend fun recordClean(entry: CleanHistoryEntity) = dao.insertCleanHistory(entry)
@@ -155,6 +157,7 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
         wattageWatts: Float,
         isCharging: Boolean,
         plugTypeLabel: String,
+        retentionDays: Int = 14,
         force: Boolean = false
     ) {
         val now = System.currentTimeMillis()
@@ -177,11 +180,96 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
                     plugTypeLabel = plugTypeLabel
                 )
             )
-            dao.pruneOldBatteryTelemetry(now - 8L * 24L * 60L * 60L * 1000L)
+            val safeRetention = retentionDays.coerceIn(7, 30).toLong()
+            dao.pruneOldBatteryTelemetry(now - (safeRetention + 1L) * 24L * 60L * 60L * 1000L)
+        }
+        updateChargingSessionTracker(
+            nowMs = now,
+            levelPercent = levelPercent,
+            tempCelsius = tempCelsius,
+            wattageWatts = wattageWatts,
+            isCharging = isCharging,
+            plugTypeLabel = plugTypeLabel,
+            retentionDays = retentionDays
+        )
+    }
+
+    private suspend fun updateChargingSessionTracker(
+        nowMs: Long,
+        levelPercent: Int,
+        tempCelsius: Float,
+        wattageWatts: Float,
+        isCharging: Boolean,
+        plugTypeLabel: String,
+        retentionDays: Int
+    ) {
+        val ongoing = dao.getOngoingChargingSession()
+        if (isCharging) {
+            if (ongoing == null || (nowMs - ongoing.endTimestampMs) > 45L * 60L * 1000L) {
+                if (ongoing != null) {
+                    dao.upsertChargingSession(ongoing.copy(isOngoing = false))
+                }
+                dao.upsertChargingSession(
+                    com.example.data.database.ChargingSessionEntity(
+                        startTimestampMs = nowMs,
+                        endTimestampMs = nowMs,
+                        startLevelPercent = levelPercent,
+                        endLevelPercent = levelPercent,
+                        avgPowerWatts = wattageWatts.coerceAtLeast(0f),
+                        peakPowerWatts = wattageWatts.coerceAtLeast(0f),
+                        minTempCelsius = tempCelsius,
+                        maxTempCelsius = tempCelsius,
+                        plugTypeLabel = plugTypeLabel,
+                        sampleCount = 1,
+                        isOngoing = true
+                    )
+                )
+            } else {
+                val nextSamples = (ongoing.sampleCount + 1).coerceAtLeast(1)
+                val nextAvg = if (wattageWatts > 0f) {
+                    ((ongoing.avgPowerWatts * ongoing.sampleCount) + wattageWatts) / nextSamples
+                } else ongoing.avgPowerWatts
+                val nextPeak = maxOf(ongoing.peakPowerWatts, wattageWatts)
+                val nextMinTemp = if (ongoing.minTempCelsius <= 0f) tempCelsius else minOf(ongoing.minTempCelsius, tempCelsius)
+                val nextMaxTemp = maxOf(ongoing.maxTempCelsius, tempCelsius)
+                dao.upsertChargingSession(
+                    ongoing.copy(
+                        endTimestampMs = nowMs,
+                        endLevelPercent = levelPercent,
+                        avgPowerWatts = nextAvg,
+                        peakPowerWatts = nextPeak,
+                        minTempCelsius = nextMinTemp,
+                        maxTempCelsius = nextMaxTemp,
+                        plugTypeLabel = plugTypeLabel,
+                        sampleCount = nextSamples,
+                        isOngoing = true
+                    )
+                )
+            }
+            val safeRetention = retentionDays.coerceIn(7, 30).toLong()
+            dao.pruneOldChargingSessions(nowMs - (safeRetention + 1L) * 24L * 60L * 60L * 1000L)
+        } else if (ongoing != null) {
+            dao.upsertChargingSession(
+                ongoing.copy(
+                    endTimestampMs = nowMs,
+                    endLevelPercent = levelPercent,
+                    isOngoing = false
+                )
+            )
         }
     }
 
-    suspend fun clearBatteryTelemetry() = dao.clearBatteryTelemetry()
+    suspend fun clearBatteryTelemetry() {
+        dao.clearBatteryTelemetry()
+        dao.clearChargingSessions()
+    }
+
+    suspend fun saveFileDistributionCache(cache: com.example.data.database.FileDistributionCacheEntity) {
+        dao.upsertFileDistributionCache(cache)
+    }
+
+    suspend fun getFileDistributionCacheOnce(): com.example.data.database.FileDistributionCacheEntity? =
+        dao.getFileDistributionCacheOnce()
 
     // v4.0: Offline App-Growth Delta Tracker
     suspend fun recordAppSizeSnapshotsIfDue(
@@ -242,6 +330,8 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
         dao.clearIntruderLogs()
         dao.clearIntegrityRecords()
         dao.clearBatteryTelemetry()
+        dao.clearChargingSessions()
+        dao.clearFileDistributionCache()
         dao.clearAppSizeSnapshots()
         dao.clearAppNotificationStats()
     }

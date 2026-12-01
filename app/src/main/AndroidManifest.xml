@@ -23,6 +23,9 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Standard normal permission for safe non-foreground background process trimming -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+
     <!-- Query user-launchable installed apps for App Manager & Privacy Audit -->
     <queries>
         <intent>
