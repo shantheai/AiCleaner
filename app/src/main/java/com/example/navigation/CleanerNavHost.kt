@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,8 +53,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,7 +64,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -304,6 +309,9 @@ fun CleanerAppRoot(
     val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
     val offlineMapState by viewModel.offlineMapState.collectAsStateWithLifecycle()
 
+    val deadManSwitchPendingDays by viewModel.deadManSwitchPendingDays.collectAsStateWithLifecycle()
+    val navCoroutineScope = rememberCoroutineScope()
+
     val totalAppCacheBytes = remember(installedApps) { installedApps.sumOf { it.cacheBytes ?: 0L } }
     val trashTotalBytes = remember(trashItems) { trashItems.sumOf { it.sizeBytes } }
 
@@ -313,17 +321,47 @@ fun CleanerAppRoot(
         mutableStateOf(viewModel.notificationHelper.hasNotificationPermission())
     }
     var isBiometricUnlocked by remember { mutableStateOf(false) }
+    var lastAppBackgroundedMs by remember { mutableLongStateOf(0L) }
+    var pendingBiometricEnable by remember { mutableStateOf(false) }
     var showStoragePermissionDialog by remember { mutableStateOf(false) }
     var handledWidgetLaunch by remember { mutableStateOf(false) }
+
+    val legacyAppCredentialLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            isBiometricUnlocked = true
+            if (pendingBiometricEnable) {
+                pendingBiometricEnable = false
+                viewModel.setBiometricLockEnabled(true)
+                viewModel.showBanner("App Lock enabled.")
+            }
+        } else {
+            pendingBiometricEnable = false
+            viewModel.showBanner("Authentication canceled.")
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     notifPermissionGranted = viewModel.notificationHelper.hasNotificationPermission()
+                    if (preferences.biometricLockEnabled && isBiometricUnlocked && lastAppBackgroundedMs > 0L) {
+                        val timeoutSec = preferences.autoLockTimeoutSec
+                        val elapsedMs = System.currentTimeMillis() - lastAppBackgroundedMs
+                        if (timeoutSec == 0 || (timeoutSec > 0 && elapsedMs >= timeoutSec * 1000L)) {
+                            isBiometricUnlocked = false
+                        }
+                    }
+                    lastAppBackgroundedMs = 0L
                     viewModel.onAppResumed()
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    lastAppBackgroundedMs = System.currentTimeMillis()
+                    if (preferences.biometricLockEnabled && preferences.autoLockTimeoutSec == 0) {
+                        isBiometricUnlocked = false
+                    }
                     viewModel.onAppBackgrounded()
                 }
                 else -> Unit
@@ -579,11 +617,24 @@ fun CleanerAppRoot(
     if (preferences.biometricLockEnabled && !isBiometricUnlocked && BiometricLockHelper.isDeviceSecurityAvailable(context)) {
         BiometricLockGate(
             onUnlockClick = {
-                BiometricLockHelper.authenticate(
-                    context = context,
-                    onSuccess = { isBiometricUnlocked = true },
-                    onError = { err -> viewModel.showBanner(err) }
-                )
+                if (BiometricLockHelper.requiresLegacyCredentialFallback()) {
+                    val intent = BiometricLockHelper.createDeviceCredentialIntent(
+                        context = context,
+                        title = "Unlock AI Cleaner",
+                        subtitle = "Verify your screen lock to access your local storage dashboard."
+                    )
+                    if (intent != null) {
+                        legacyAppCredentialLauncher.launch(intent)
+                    } else {
+                        viewModel.showBanner("Device credential prompt unavailable.")
+                    }
+                } else {
+                    BiometricLockHelper.authenticate(
+                        context = context,
+                        onSuccess = { isBiometricUnlocked = true },
+                        onError = { err -> viewModel.showBanner(err) }
+                    )
+                }
             }
         )
         return
@@ -1152,17 +1203,31 @@ fun CleanerAppRoot(
                                 onCheckStorageAlertNow = { viewModel.checkStorageAlertNow() },
                                 onToggleBiometricLock = { enable ->
                                     if (enable) {
-                                        BiometricLockHelper.authenticate(
-                                            context = context,
-                                            title = "Enable Biometric App Lock",
-                                            subtitle = "Confirm your identity to protect AI Cleaner",
-                                            onSuccess = {
-                                                isBiometricUnlocked = true
-                                                viewModel.setBiometricLockEnabled(true)
-                                                viewModel.showBanner("Biometric App Lock enabled.")
-                                            },
-                                            onError = { err -> viewModel.showBanner(err) }
-                                        )
+                                        if (BiometricLockHelper.requiresLegacyCredentialFallback()) {
+                                            val intent = BiometricLockHelper.createDeviceCredentialIntent(
+                                                context = context,
+                                                title = "Enable App Lock",
+                                                subtitle = "Confirm your screen lock to protect AI Cleaner"
+                                            )
+                                            if (intent != null) {
+                                                pendingBiometricEnable = true
+                                                legacyAppCredentialLauncher.launch(intent)
+                                            } else {
+                                                viewModel.showBanner("No device screen lock configured.")
+                                            }
+                                        } else {
+                                            BiometricLockHelper.authenticate(
+                                                context = context,
+                                                title = "Enable Biometric App Lock",
+                                                subtitle = "Confirm your identity to protect AI Cleaner",
+                                                onSuccess = {
+                                                    isBiometricUnlocked = true
+                                                    viewModel.setBiometricLockEnabled(true)
+                                                    viewModel.showBanner("Biometric App Lock enabled.")
+                                                },
+                                                onError = { err -> viewModel.showBanner(err) }
+                                            )
+                                        }
                                     } else {
                                         viewModel.setBiometricLockEnabled(false)
                                     }
@@ -1284,7 +1349,6 @@ fun CleanerAppRoot(
                                 onSelectAutoLockTimeoutSec = { viewModel.setAutoLockTimeoutSec(it) },
                                 onSelectDeadManSwitchDays = { viewModel.setDeadManSwitchDays(it) },
                                 onToggleIntruderLog = { viewModel.setIntruderLogEnabled(it) },
-                                onToggleTaskerIntents = { viewModel.setTaskerIntentsEnabled(it) },
                                 onExportJsonData = { exportPrivacyJsonLauncher.launch("ai_cleaner_data_export.json") },
                                 onWipeAllAppData = { viewModel.wipeAllAppData() }
                             )
@@ -1427,8 +1491,9 @@ fun CleanerAppRoot(
                                 onBack = { navController.popBackStack() },
                                 onUnlockViaBiometric = { viewModel.unlockVaultViaBiometric() },
                                 onAuthenticatePin = { pin -> viewModel.authenticateVaultPin(pin) },
+                                onGetLockoutRemainingSec = { viewModel.getVaultPinLockoutRemainingSec() },
                                 onLockNow = { viewModel.lockVaultNow() },
-                                onSetPrimaryPin = { pin -> viewModel.setPrimaryVaultPin(pin) },
+                                onSetPrimaryPin = { currentPin, newPin -> viewModel.setPrimaryVaultPin(currentPin, newPin) },
                                 onSetDuressPin = { pin -> viewModel.setDuressVaultPin(pin) },
                                 onClearDuressPin = { viewModel.clearDuressVaultPin() },
                                 onAddMediaToVault = { isDecoy ->
@@ -1904,6 +1969,86 @@ fun CleanerAppRoot(
                     modifier = Modifier.testTag("disclosure_saf_fallback_btn")
                 ) {
                     Text("Use SAF Folder", color = palette.secondary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
+    }
+
+    val expiredDays = deadManSwitchPendingDays
+    if (expiredDays != null) {
+        var confirmPinInput by remember(expiredDays) { mutableStateOf("") }
+        var confirmPinError by remember(expiredDays) { mutableStateOf<String?>(null) }
+        var checkingPin by remember(expiredDays) { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { /* Require explicit user confirmation or PIN reset */ },
+            title = {
+                Text(
+                    text = "Dead Man's Switch Triggered",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.danger
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Your Private Vault has been inactive for at least $expiredDays day(s). To protect against accidental loss from travel or clock changes, confirm below before wiping vault files, notes, and 2FA codes.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary
+                    )
+                    if (hasPrimaryPin) {
+                        OutlinedTextField(
+                            value = confirmPinInput,
+                            onValueChange = {
+                                if (it.length <= 12 && it.all(Char::isDigit)) {
+                                    confirmPinInput = it
+                                    confirmPinError = null
+                                }
+                            },
+                            label = { Text("Enter Primary PIN to keep vault") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.testTag("deadman_pin_input")
+                        )
+                    }
+                    if (confirmPinError != null) {
+                        Text(
+                            text = confirmPinError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.danger
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !checkingPin,
+                    onClick = {
+                        checkingPin = true
+                        navCoroutineScope.launch {
+                            val ok = viewModel.resetDeadManSwitchWithPin(confirmPinInput)
+                            checkingPin = false
+                            if (!ok) {
+                                confirmPinError = "Incorrect Primary PIN."
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("deadman_reset_btn")
+                ) {
+                    Text(
+                        text = if (hasPrimaryPin) "Verify PIN & Keep Vault" else "I'm Active — Keep Vault",
+                        color = palette.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !checkingPin,
+                    onClick = { viewModel.confirmDeadManSwitchWipe() },
+                    modifier = Modifier.testTag("deadman_confirm_wipe_btn")
+                ) {
+                    Text("Wipe Vault Now", color = palette.danger, fontWeight = FontWeight.SemiBold)
                 }
             }
         )

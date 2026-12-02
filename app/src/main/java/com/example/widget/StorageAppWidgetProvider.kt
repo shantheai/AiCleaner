@@ -14,8 +14,10 @@ import com.example.data.storage.DeviceStorageProvider
 import com.example.diagnostics.DeviceHealthProvider
 import com.example.navigation.CleanerRoutes
 import com.example.utils.FormatUtils
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -30,28 +32,43 @@ class StorageAppWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        for (appWidgetId in appWidgetIds) {
-            updateSingleWidget(context, appWidgetManager, appWidgetId)
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        val idsCopy = appWidgetIds.copyOf()
+        widgetScope.launch {
+            try {
+                for (appWidgetId in idsCopy) {
+                    updateSingleWidgetSuspend(appContext, appWidgetManager, appWidgetId)
+                }
+            } catch (_: Exception) {
+                // Never crash broadcast receiver
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 
     companion object {
         const val EXTRA_START_SCAN = "extra_widget_start_scan"
+        private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun updateAllWidgets(context: Context) {
-            try {
-                val manager = AppWidgetManager.getInstance(context)
-                val component = ComponentName(context, StorageAppWidgetProvider::class.java)
-                val ids = manager.getAppWidgetIds(component)
-                for (id in ids) {
-                    updateSingleWidget(context, manager, id)
+            val appContext = context.applicationContext
+            widgetScope.launch {
+                try {
+                    val manager = AppWidgetManager.getInstance(appContext)
+                    val component = ComponentName(appContext, StorageAppWidgetProvider::class.java)
+                    val ids = manager.getAppWidgetIds(component)
+                    for (id in ids) {
+                        updateSingleWidgetSuspend(appContext, manager, id)
+                    }
+                } catch (_: Exception) {
+                    // Ignore if widget manager unavailable
                 }
-            } catch (_: Exception) {
-                // Ignore if widget manager unavailable
             }
         }
 
-        private fun updateSingleWidget(
+        private suspend fun updateSingleWidgetSuspend(
             context: Context,
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
@@ -59,10 +76,8 @@ class StorageAppWidgetProvider : AppWidgetProvider() {
             val summary = DeviceStorageProvider(context).getDeviceStorageSummary()
             val health = DeviceHealthProvider(context).collectSnapshot()
             val retention = try {
-                runBlocking(Dispatchers.IO) {
-                    withTimeoutOrNull(300L) {
-                        UserPreferencesRepository(context).getRetentionSnapshotOnce()
-                    }
+                withTimeoutOrNull(400L) {
+                    UserPreferencesRepository(context).getRetentionSnapshotOnce()
                 }
             } catch (_: Exception) {
                 null

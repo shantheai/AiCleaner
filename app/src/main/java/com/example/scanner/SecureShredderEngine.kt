@@ -15,15 +15,41 @@ import java.security.SecureRandom
 object SecureShredderEngine {
 
     private const val BUFFER_SIZE = 64 * 1024
-    private const val MAX_SHRED_BYTES = 120L * 1024L * 1024L // Safety cap for responsiveness
+    const val MAX_SHRED_BYTES = 120L * 1024L * 1024L // Safety cap for responsiveness
 
-    suspend fun shredFile(filePath: String): Pair<Boolean, Long> = withContext(Dispatchers.IO) {
+    data class ShredResult(
+        val deleted: Boolean,
+        val bytesFreed: Long,
+        val wasOverwritten: Boolean,
+        val exceededSizeCap: Boolean
+    )
+
+    suspend fun shredFile(filePath: String): Pair<Boolean, Long> {
+        val result = shredFileDetailed(filePath)
+        return result.deleted to result.bytesFreed
+    }
+
+    suspend fun shredFileDetailed(
+        filePath: String,
+        maxOverwriteBytes: Long = MAX_SHRED_BYTES
+    ): ShredResult = withContext(Dispatchers.IO) {
         val file = File(filePath)
-        if (!file.exists() || !file.isFile) return@withContext false to 0L
+        if (!file.exists() || !file.isFile) {
+            return@withContext ShredResult(
+                deleted = false,
+                bytesFreed = 0L,
+                wasOverwritten = false,
+                exceededSizeCap = false
+            )
+        }
         val length = file.length()
+        val exceededCap = length > maxOverwriteBytes
+        var overwritten = false
 
         try {
-            if (length > 0L && length <= MAX_SHRED_BYTES) {
+            if (length == 0L) {
+                overwritten = true
+            } else if (!exceededCap) {
                 val random = SecureRandom()
                 val randomChunk = ByteArray(BUFFER_SIZE)
                 val zeroChunk = ByteArray(BUFFER_SIZE)
@@ -51,6 +77,7 @@ object SecureShredderEngine {
                     raf.setLength(0L)
                     raf.fd.sync()
                 }
+                overwritten = true
             }
 
             // Obfuscate filename before unlink
@@ -62,9 +89,19 @@ object SecureShredderEngine {
                 file
             }
             val deleted = targetToDelete.delete()
-            deleted to if (deleted) length else 0L
+            ShredResult(
+                deleted = deleted,
+                bytesFreed = if (deleted) length else 0L,
+                wasOverwritten = overwritten && deleted,
+                exceededSizeCap = exceededCap
+            )
         } catch (_: Exception) {
-            false to 0L
+            ShredResult(
+                deleted = false,
+                bytesFreed = 0L,
+                wasOverwritten = false,
+                exceededSizeCap = exceededCap
+            )
         }
     }
 }

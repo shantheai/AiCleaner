@@ -101,10 +101,6 @@
                 android:resource="@xml/storage_widget_info" />
         </receiver>
 
-        <!-- Internal automation receiver kept non-exported to eliminate external intent surface -->
-        <receiver
-            android:name=".service.AutomationCommandReceiver"
-            android:exported="false" />
         <!-- Disable default WorkManagerInitializer so AiCleanerApplication supplies jobSchedulerJobIdRange -->
         <provider
             android:name="androidx.startup.InitializationProvider"

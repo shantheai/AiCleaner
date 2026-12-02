@@ -775,14 +775,19 @@ fun CleanScreen(
     if (showCleanConfirmDialog) {
         val safeSelectedCount = selectedFiles.count { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }
         val reviewSelectedCount = selectedFiles.size - safeSelectedCount
-        val reversibleCount = if (useSafeTrashVault) selectedFiles.size else 0
-        val permanentCount = if (useSafeTrashVault) 0 else selectedFiles.size
+        val reversibleCount = if (useSafeTrashVault) selectedFiles.count { it.absolutePath != null } else 0
+        val nonReversibleSafOrPickerCount = if (useSafeTrashVault) selectedFiles.count { it.absolutePath == null } else 0
+        val permanentCount = selectedFiles.size - reversibleCount
 
         AlertDialog(
             onDismissRequest = { showCleanConfirmDialog = false },
             title = {
                 Text(
-                    text = if (useSafeTrashVault) "Move selected items to Safe Trash?" else "Delete selected items permanently?",
+                    text = when {
+                        reversibleCount > 0 && permanentCount == 0 -> "Move selected items to Safe Trash?"
+                        reversibleCount > 0 && permanentCount > 0 -> "Move to Safe Trash & delete SAF/Picker items?"
+                        else -> "Delete selected items permanently?"
+                    },
                     style = MaterialTheme.typography.titleLarge
                 )
             },
@@ -810,7 +815,7 @@ fun CleanScreen(
                             color = if (reversibleCount > 0) palette.success else palette.textMuted
                         )
                         Text(
-                            text = "Permanent removal: $permanentCount item(s)",
+                            text = "Permanent / system-confirmed removal: $permanentCount item(s)",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (permanentCount > 0) palette.danger else palette.textMuted
                         )
@@ -823,10 +828,13 @@ fun CleanScreen(
                         }
                     }
                     Text(
-                        text = if (useSafeTrashVault) {
-                            "You can restore these files from Safe Trash before auto-purge. Disk space is freed once Safe Trash is emptied."
-                        } else {
-                            "These items will be permanently removed. Protected files and excluded folders are never touched."
+                        text = when {
+                            useSafeTrashVault && nonReversibleSafOrPickerCount > 0 ->
+                                "Local files move to Safe Trash. However, $nonReversibleSafOrPickerCount SAF or Photo Picker item(s) cannot be moved to Safe Trash and will be deleted directly or via Android's delete dialog."
+                            useSafeTrashVault ->
+                                "You can restore these files from Safe Trash before auto-purge. Disk space is freed once Safe Trash is emptied."
+                            else ->
+                                "These items will be permanently removed. Protected files and excluded folders are never touched."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted

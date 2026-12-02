@@ -2,6 +2,7 @@ package com.example.security
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
@@ -9,9 +10,26 @@ import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 
 /**
- * Native Android BiometricPrompt (API 28+) helper with safe exception handling and KeyguardManager fallback.
+ * Native Android BiometricPrompt (API 28+) helper with KeyguardManager confirm-credential
+ * fallback for Android 7.0–8.1 (API 24–27) devices.
  */
 object BiometricLockHelper {
+
+    fun requiresLegacyCredentialFallback(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
+
+    @Suppress("DEPRECATION")
+    fun createDeviceCredentialIntent(
+        context: Context,
+        title: String = "Unlock AI Cleaner",
+        subtitle: String = "Verify your device PIN, pattern, or password"
+    ): Intent? {
+        return try {
+            val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            keyguard?.createConfirmDeviceCredentialIntent(title, subtitle)
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun isDeviceSecurityAvailable(context: Context): Boolean {
         val keyguard = try {
@@ -88,7 +106,7 @@ object BiometricLockHelper {
                 onError(e.message ?: "Biometric authentication unavailable on this device")
             }
         } else {
-            onError("BiometricPrompt requires Android 9 (API 28) or higher.")
+            onError("Use your device PIN/pattern prompt to unlock on Android 7–8.")
         }
     }
 }

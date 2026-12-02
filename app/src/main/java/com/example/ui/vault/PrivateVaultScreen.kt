@@ -3,6 +3,8 @@ package com.example.ui.vault
 import android.app.Activity
 import android.graphics.Bitmap
 import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +54,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,9 +116,10 @@ fun PrivateVaultScreen(
     hindi: Boolean,
     onBack: () -> Unit,
     onUnlockViaBiometric: () -> Unit,
-    onAuthenticatePin: (String) -> PinAuthOutcome,
+    onAuthenticatePin: suspend (String) -> PinAuthOutcome,
+    onGetLockoutRemainingSec: () -> Int,
     onLockNow: () -> Unit,
-    onSetPrimaryPin: (String) -> Unit,
+    onSetPrimaryPin: (currentPin: String, newPin: String) -> Unit,
     onSetDuressPin: (String) -> Unit,
     onClearDuressPin: () -> Unit,
     onAddMediaToVault: (Boolean) -> Unit,
@@ -132,6 +137,7 @@ fun PrivateVaultScreen(
 ) {
     val context = LocalContext.current
     val palette = LocalGlassPalette.current
+    val scope = rememberCoroutineScope()
     val deviceSecurityAvailable = remember { BiometricLockHelper.isDeviceSecurityAvailable(context) }
 
     // NEW-17: Enforce FLAG_SECURE while Private Vault is visible
@@ -149,7 +155,27 @@ fun PrivateVaultScreen(
 
     var pinInput by remember { mutableStateOf("") }
     var authError by remember { mutableStateOf<String?>(null) }
+    var isVerifyingPin by remember { mutableStateOf(false) }
+    var lockoutSecRemaining by remember { mutableStateOf(onGetLockoutRemainingSec()) }
     var activeTab by remember { mutableStateOf(VaultTab.FILES) }
+
+    val legacyCredentialLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            authError = null
+            onUnlockViaBiometric()
+        } else {
+            authError = "Device credential verification cancelled."
+        }
+    }
+
+    LaunchedEffect(lockoutSecRemaining) {
+        if (lockoutSecRemaining > 0) {
+            delay(1_000L)
+            lockoutSecRemaining = onGetLockoutRemainingSec()
+        }
+    }
 
     var previewItem by remember { mutableStateOf<VaultItemEntity?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -164,6 +190,7 @@ fun PrivateVaultScreen(
     var totpAccount by remember { mutableStateOf("") }
     var totpSecret by remember { mutableStateOf("") }
 
+    var currentPrimaryPin by remember { mutableStateOf("") }
     var newPrimaryPin by remember { mutableStateOf("") }
     var newDuressPin by remember { mutableStateOf("") }
 
@@ -262,16 +289,32 @@ fun PrivateVaultScreen(
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 GlassCTA(
-                                    text = "Unlock with PIN",
+                                    text = when {
+                                        lockoutSecRemaining > 0 -> "Locked (${lockoutSecRemaining}s)"
+                                        isVerifyingPin -> "Verifying PIN..."
+                                        else -> "Unlock with PIN"
+                                    },
                                     icon = Icons.Rounded.Key,
+                                    enabled = !isVerifyingPin && lockoutSecRemaining == 0 && pinInput.length >= 4,
                                     onClick = {
-                                        val outcome = onAuthenticatePin(pinInput)
-                                        if (outcome == PinAuthOutcome.INVALID) {
-                                            authError = "Incorrect PIN. Attempt logged locally."
-                                            pinInput = ""
-                                        } else {
-                                            authError = null
-                                            pinInput = ""
+                                        val attempt = pinInput
+                                        pinInput = ""
+                                        scope.launch {
+                                            isVerifyingPin = true
+                                            val outcome = onAuthenticatePin(attempt)
+                                            isVerifyingPin = false
+                                            if (outcome == PinAuthOutcome.INVALID) {
+                                                val remaining = onGetLockoutRemainingSec()
+                                                lockoutSecRemaining = remaining
+                                                authError = if (remaining > 0) {
+                                                    "Too many failed attempts. Try again in ${remaining}s."
+                                                } else {
+                                                    "Incorrect PIN. Attempt logged locally."
+                                                }
+                                            } else {
+                                                authError = null
+                                                lockoutSecRemaining = 0
+                                            }
                                         }
                                     },
                                     testTagName = "vault_unlock_pin_btn"
@@ -283,20 +326,35 @@ fun PrivateVaultScreen(
                                 Text(err, style = MaterialTheme.typography.labelSmall, color = palette.danger)
                             }
 
-                            if (deviceSecurityAvailable) {
+                            // B3: Disable direct vault biometrics whenever a Duress PIN is configured
+                            // so plausible deniability cannot be defeated by a forced biometric tap.
+                            if (deviceSecurityAvailable && !hasDuressPin) {
                                 Spacer(modifier = Modifier.height(12.dp))
                                 OutlinedButton(
                                     onClick = {
-                                        BiometricLockHelper.authenticate(
-                                            context = context,
-                                            title = "Unlock Private Vault",
-                                            subtitle = "Access your AES-256 encrypted local files, notes & 2FA",
-                                            onSuccess = {
-                                                authError = null
-                                                onUnlockViaBiometric()
-                                            },
-                                            onError = { msg -> authError = msg }
-                                        )
+                                        if (BiometricLockHelper.requiresLegacyCredentialFallback()) {
+                                            val intent = BiometricLockHelper.createDeviceCredentialIntent(
+                                                context = context,
+                                                title = "Unlock Private Vault",
+                                                subtitle = "Access your AES-256 encrypted local files, notes & 2FA"
+                                            )
+                                            if (intent != null) {
+                                                legacyCredentialLauncher.launch(intent)
+                                            } else {
+                                                authError = "Device credential prompt unavailable."
+                                            }
+                                        } else {
+                                            BiometricLockHelper.authenticate(
+                                                context = context,
+                                                title = "Unlock Private Vault",
+                                                subtitle = "Access your AES-256 encrypted local files, notes & 2FA",
+                                                onSuccess = {
+                                                    authError = null
+                                                    onUnlockViaBiometric()
+                                                },
+                                                onError = { msg -> authError = msg }
+                                            )
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth().testTag("unlock_private_vault_btn")
                                 ) {
@@ -304,6 +362,13 @@ fun PrivateVaultScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Unlock with Biometrics / Device PIN", color = palette.primary)
                                 }
+                            } else if (hasDuressPin) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Biometric unlock is disabled while a Duress PIN is configured to preserve plausible deniability.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textMuted
+                                )
                             }
                         }
                     }
@@ -579,50 +644,71 @@ fun PrivateVaultScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
-                                OutlinedTextField(
-                                    value = newPrimaryPin,
-                                    onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) newPrimaryPin = it },
-                                    label = { Text(if (hasPrimaryPin) "Change Primary PIN (4-12 digits)" else "Set Primary PIN (4-12 digits)") },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                    modifier = Modifier.fillMaxWidth().testTag("vault_set_primary_pin_input")
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                OutlinedButton(
-                                    onClick = {
-                                        onSetPrimaryPin(newPrimaryPin)
-                                        newPrimaryPin = ""
-                                    },
-                                    modifier = Modifier.fillMaxWidth().testTag("vault_save_primary_pin_btn")
-                                ) {
-                                    Text("Save Primary Vault PIN", color = palette.primary)
-                                }
-
-                                Spacer(modifier = Modifier.height(14.dp))
-                                OutlinedTextField(
-                                    value = newDuressPin,
-                                    onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) newDuressPin = it },
-                                    label = { Text(if (hasDuressPin) "Change Duress Decoy PIN" else "Set Duress Decoy PIN (optional)") },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                    modifier = Modifier.fillMaxWidth().testTag("vault_set_duress_pin_input")
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                if (isDecoySession) {
+                                    Text(
+                                        text = "PIN configuration is restricted in this vault session.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textMuted
+                                    )
+                                } else {
+                                    if (hasPrimaryPin) {
+                                        OutlinedTextField(
+                                            value = currentPrimaryPin,
+                                            onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) currentPrimaryPin = it },
+                                            label = { Text("Current Primary PIN (required to change)") },
+                                            singleLine = true,
+                                            visualTransformation = PasswordVisualTransformation(),
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                            modifier = Modifier.fillMaxWidth().testTag("vault_current_primary_pin_input")
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                    }
+                                    OutlinedTextField(
+                                        value = newPrimaryPin,
+                                        onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) newPrimaryPin = it },
+                                        label = { Text(if (hasPrimaryPin) "New Primary PIN (4-12 digits)" else "Set Primary PIN (4-12 digits)") },
+                                        singleLine = true,
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                        modifier = Modifier.fillMaxWidth().testTag("vault_set_primary_pin_input")
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     OutlinedButton(
                                         onClick = {
-                                            onSetDuressPin(newDuressPin)
-                                            newDuressPin = ""
+                                            onSetPrimaryPin(currentPrimaryPin, newPrimaryPin)
+                                            currentPrimaryPin = ""
+                                            newPrimaryPin = ""
                                         },
-                                        modifier = Modifier.weight(1f).testTag("vault_save_duress_pin_btn")
+                                        modifier = Modifier.fillMaxWidth().testTag("vault_save_primary_pin_btn")
                                     ) {
-                                        Text("Save Duress PIN", color = palette.warning)
+                                        Text("Save Primary Vault PIN", color = palette.primary)
                                     }
-                                    if (hasDuressPin) {
-                                        OutlinedButton(onClick = onClearDuressPin, modifier = Modifier.weight(1f)) {
-                                            Text("Remove Duress", color = palette.danger)
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    OutlinedTextField(
+                                        value = newDuressPin,
+                                        onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) newDuressPin = it },
+                                        label = { Text(if (hasDuressPin) "Change Duress Decoy PIN" else "Set Duress Decoy PIN (optional)") },
+                                        singleLine = true,
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                        modifier = Modifier.fillMaxWidth().testTag("vault_set_duress_pin_input")
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                onSetDuressPin(newDuressPin)
+                                                newDuressPin = ""
+                                            },
+                                            modifier = Modifier.weight(1f).testTag("vault_save_duress_pin_btn")
+                                        ) {
+                                            Text("Save Duress PIN", color = palette.warning)
+                                        }
+                                        if (hasDuressPin) {
+                                            OutlinedButton(onClick = onClearDuressPin, modifier = Modifier.weight(1f)) {
+                                                Text("Remove Duress", color = palette.danger)
+                                            }
                                         }
                                     }
                                 }

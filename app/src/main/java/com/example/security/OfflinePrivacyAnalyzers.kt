@@ -18,18 +18,34 @@ import java.net.URLDecoder
  */
 object OfflinePrivacyAnalyzers {
 
+    // Unambiguously tracking-only query parameters across all domains
     private val TRACKING_EXACT_PARAMS = setOf(
         "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "twclid",
-        "igshid", "igsh", "si", "ref", "ref_src", "ref_url", "referrer", "source",
-        "mc_cid", "mc_eid", "spm", "scm", "s", "t", "feature", "pp", "ved", "ei",
+        "igshid", "igsh", "ref_src", "ref_url", "referrer",
+        "mc_cid", "mc_eid", "spm", "scm", "ved", "ei",
         "_hsenc", "_hsmi", "hsctatracking", "mkt_tok", "vero_id", "vero_conv",
         "wickedid", "rb_clickid", "oly_anon_id", "oly_enc_id", "epik", "pin_unauth",
         "tt_medium", "tt_content", "is_from_webapp", "sender_device", "web_id",
-        "tag", "linkcode", "camp", "creative", "creativeasin", "pd_rd_w", "pd_rd_r",
-        "pd_rd_wg", "pf_rd_p", "pf_rd_r", "pf_rd_s", "pf_rd_t", "pf_rd_i", "psc",
-        "qid", "sr", "sprefix", "crid", "dib", "dib_tag", "th", "content-id",
-        "trk", "trkid", "lipi", "licu", "midtoken", "mide", "ot", "share_id", "app_clickref"
+        "linkcode", "camp", "creative", "creativeasin", "pd_rd_w", "pd_rd_r",
+        "pd_rd_wg", "pf_rd_p", "pf_rd_r", "pf_rd_s", "pf_rd_t", "pf_rd_i",
+        "sprefix", "crid", "dib", "dib_tag", "content-id",
+        "trk", "trkid", "lipi", "licu", "midtoken", "mide", "share_id", "app_clickref"
     )
+
+    // Generic parameter names that are functional on many sites (?s= search, ?t= YouTube timestamp, ?ref= git branch)
+    // and should ONLY be stripped on specific domains where they act as share trackers.
+    private fun isHostScopedTracker(hostLower: String, key: String): Boolean {
+        return when (key) {
+            "s", "t" -> hostLower == "x.com" || hostLower.endsWith(".x.com") ||
+                hostLower == "twitter.com" || hostLower.endsWith(".twitter.com")
+            "si", "feature", "pp" -> hostLower.contains("youtube.com") || hostLower == "youtu.be" ||
+                hostLower.contains("spotify.com")
+            "tag", "ref", "th", "sr", "psc", "qid" -> hostLower.contains("amazon.") || hostLower == "amzn.to"
+            "source", "ot" -> hostLower.contains("google.") || hostLower.contains("medium.com") ||
+                hostLower.contains("reddit.com")
+            else -> false
+        }
+    }
 
     private val TRACKING_PREFIXES = listOf(
         "utm_", "ga_", "hsa_", "pk_", "mtm_", "matomo_", "piwik_", "mc_", "oly_", "pd_rd_", "pf_rd_"
@@ -103,6 +119,7 @@ object OfflinePrivacyAnalyzers {
                 cleanPath = cleanPath.substring(0, refIdx)
             }
 
+            val hostLower = uri.host?.lowercase().orEmpty()
             val rawQuery = uri.rawQuery
             val keptParams = mutableListOf<String>()
             if (!rawQuery.isNullOrBlank()) {
@@ -110,6 +127,7 @@ object OfflinePrivacyAnalyzers {
                     if (pair.isBlank()) continue
                     val key = pair.substringBefore('=').lowercase()
                     val isTracker = key in TRACKING_EXACT_PARAMS ||
+                        isHostScopedTracker(hostLower, key) ||
                         TRACKING_PREFIXES.any { key.startsWith(it) }
                     if (isTracker) {
                         removed.add(key)
@@ -233,30 +251,33 @@ object OfflinePrivacyAnalyzers {
                     )
                 }
 
-                // Check JPEG polyglot trailing payload after EOI (FF D9)
+                // Check JPEG polyglot trailing payload after EOI (FF D9) via chunked backwards scan (up to 1 MB)
                 if ((ext == "jpg" || ext == "jpeg") && actualType == "JPEG Image" && len > 4096L) {
-                    val tailSize = minOf(len, 65_536L).toInt()
-                    val tail = ByteArray(tailSize)
-                    raf.seek(len - tailSize)
-                    raf.readFully(tail)
-                    val eoiIdx = findLastJpegEoi(tail)
-                    if (eoiIdx >= 0) {
-                        val trailingBytes = tailSize - (eoiIdx + 2)
-                        val hasEmbeddedArchive = containsArchiveMagic(tail, eoiIdx + 2)
-                        if (hasEmbeddedArchive) {
-                            return SuspiciousPayloadFinding(
-                                file = scanned,
-                                severity = "HIGH",
-                                findingType = "JPEG Polyglot Payload",
-                                detail = "Hidden ZIP/RAR/7z archive signature detected after JPEG End-Of-Image marker ($trailingBytes trailing bytes)."
-                            )
-                        } else if (trailingBytes > 32 * 1024) {
-                            return SuspiciousPayloadFinding(
-                                file = scanned,
-                                severity = "MEDIUM",
-                                findingType = "Large Hidden Trailing Data",
-                                detail = "${trailingBytes / 1024} KB of unexpected trailing data found after JPEG EOI marker (FF D9)."
-                            )
+                    val eoiPos = findLastJpegEoiInFile(raf, len, maxScanBytes = 1024L * 1024L)
+                    if (eoiPos >= 0L) {
+                        val trailingStart = eoiPos + 2L
+                        val trailingBytes = (len - trailingStart).coerceAtLeast(0L)
+                        if (trailingBytes > 4L) {
+                            val probeLen = minOf(trailingBytes, 65_536L).toInt()
+                            val probe = ByteArray(probeLen)
+                            raf.seek(trailingStart)
+                            raf.readFully(probe)
+                            val hasEmbeddedArchive = containsArchiveMagic(probe, 0)
+                            if (hasEmbeddedArchive) {
+                                return SuspiciousPayloadFinding(
+                                    file = scanned,
+                                    severity = "HIGH",
+                                    findingType = "JPEG Polyglot Payload",
+                                    detail = "Hidden ZIP/RAR/7z archive signature detected after JPEG End-Of-Image marker ($trailingBytes trailing bytes)."
+                                )
+                            } else if (trailingBytes > 32 * 1024L) {
+                                return SuspiciousPayloadFinding(
+                                    file = scanned,
+                                    severity = "MEDIUM",
+                                    findingType = "Large Hidden Trailing Data",
+                                    detail = "${trailingBytes / 1024} KB of unexpected trailing data found after JPEG EOI marker (FF D9)."
+                                )
+                            }
                         }
                     }
                 }
@@ -312,13 +333,25 @@ object OfflinePrivacyAnalyzers {
         }
     }
 
-    private fun findLastJpegEoi(buf: ByteArray): Int {
-        for (i in buf.size - 2 downTo 0) {
-            if ((buf[i].toInt() and 0xFF) == 0xFF && (buf[i + 1].toInt() and 0xFF) == 0xD9) {
-                return i
+    private fun findLastJpegEoiInFile(raf: RandomAccessFile, fileLen: Long, maxScanBytes: Long): Long {
+        val chunkSize = 65_536
+        val minOffset = (fileLen - maxScanBytes).coerceAtLeast(0L)
+        var cursorEnd = fileLen
+        val buf = ByteArray(chunkSize + 1)
+        while (cursorEnd > minOffset) {
+            val start = (cursorEnd - chunkSize).coerceAtLeast(minOffset)
+            // Overlap by 1 byte with next chunk so FF D9 split across boundary is never missed
+            val readLen = ((cursorEnd + if (cursorEnd < fileLen) 1L else 0L) - start).toInt()
+            raf.seek(start)
+            raf.readFully(buf, 0, readLen)
+            for (i in readLen - 2 downTo 0) {
+                if ((buf[i].toInt() and 0xFF) == 0xFF && (buf[i + 1].toInt() and 0xFF) == 0xD9) {
+                    return start + i
+                }
             }
+            cursorEnd = start
         }
-        return -1
+        return -1L
     }
 
     private fun findPngIendEnd(buf: ByteArray): Int {

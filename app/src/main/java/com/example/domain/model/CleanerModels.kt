@@ -524,7 +524,8 @@ data class MemoryTrimResult(
     val availableAfterBytes: Long,
     val timestampMs: Long = System.currentTimeMillis()
 ) {
-    val reclaimedBytes: Long get() = (availableAfterBytes - availableBeforeBytes).coerceAtLeast(0L)
+    val signedDeltaBytes: Long get() = availableAfterBytes - availableBeforeBytes
+    val reclaimedBytes: Long get() = signedDeltaBytes.coerceAtLeast(0L)
 }
 
 @Immutable
@@ -608,10 +609,7 @@ data class SmartRecommendation(
 
 enum class AppLanguage(val code: String, val displayName: String, val nativeLabel: String) {
     ENGLISH("en", "English", "English"),
-    HINDI("hi", "Hindi", "हिन्दी"),
-    MARATHI("mr", "Marathi", "मराठी"),
-    TAMIL("ta", "Tamil", "தமிழ்"),
-    BENGALI("bn", "Bengali", "বাংলা")
+    HINDI("hi", "Hindi", "हिन्दी")
 }
 
 enum class ChargingAnimStyle(val id: String, val displayName: String) {
@@ -718,7 +716,6 @@ data class UserPreferences(
     val autoLockTimeoutSec: Int = 60,
     val deadManSwitchDays: Int = 0,
     val intruderLogEnabled: Boolean = true,
-    val taskerIntentsEnabled: Boolean = false,
     val batteryLimit80AlertEnabled: Boolean = false,
     val batteryChargeTargetPercent: Int = 80,
     val batteryLowAlertEnabled: Boolean = false,

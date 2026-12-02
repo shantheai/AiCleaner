@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 object SecureClipboardManager {
 
     private var clearJob: Job? = null
+    @Volatile
+    private var hasSensitiveClip: Boolean = false
 
     fun copySensitive(
         context: Context,
@@ -37,6 +39,7 @@ object SecureClipboardManager {
             }
         }
         clipboard.setPrimaryClip(clip)
+        hasSensitiveClip = true
 
         clearJob?.cancel()
         if (autoClearSeconds > 0) {
@@ -48,7 +51,15 @@ object SecureClipboardManager {
         }
     }
 
+    fun clearIfSensitiveOnBackground(context: Context) {
+        if (!hasSensitiveClip) return
+        clearJob?.cancel()
+        clearJob = null
+        clearClipboardNow(context)
+    }
+
     fun clearClipboardNow(context: Context) {
+        hasSensitiveClip = false
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

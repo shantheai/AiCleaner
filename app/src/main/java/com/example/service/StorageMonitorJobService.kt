@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Battery-friendly periodic background Storage Health Monitor using Android JobScheduler.
- * Runs at most every 12 hours (persisted across reboot), records a real storage snapshot
+ * Runs at most every 12 hours while scheduled (re-armed on app launch; does not request
+ * RECEIVE_BOOT_COMPLETED to keep the permission footprint minimal), records a real storage snapshot
  * for the growth timeline chart, updates the home screen widget, and posts threshold alerts
  * if storage exceeds user-configured thresholds (85% / 95%).
  */

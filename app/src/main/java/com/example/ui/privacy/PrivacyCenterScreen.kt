@@ -97,7 +97,6 @@ fun PrivacyCenterScreen(
     onSelectAutoLockTimeoutSec: (Int) -> Unit,
     onSelectDeadManSwitchDays: (Int) -> Unit,
     onToggleIntruderLog: (Boolean) -> Unit,
-    onToggleTaskerIntents: (Boolean) -> Unit,
     onExportJsonData: () -> Unit,
     onWipeAllAppData: () -> Unit
 ) {

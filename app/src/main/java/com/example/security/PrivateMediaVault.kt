@@ -284,8 +284,9 @@ class PrivateMediaVault(
         }
 
     /**
-     * Overwrites and deletes every encrypted file on disk inside `filesDir/private_vault`.
-     * Used by Privacy Center "Delete all app data" and Dead Man's Switch expiration.
+     * Overwrites and deletes every encrypted file on disk inside `filesDir/private_vault`
+     * AND clears all Room vault metadata tables (`vault_items`, `vault_notes`, `vault_totp`).
+     * Used by Privacy Center "Delete all app data" and confirmed Dead Man's Switch wipe.
      */
     suspend fun wipeAllVaultFiles() = withContext(Dispatchers.IO) {
         vaultDir.listFiles()?.forEach { file ->
@@ -293,6 +294,7 @@ class PrivateMediaVault(
                 SecureShredderEngine.shredFile(file.absolutePath)
             }
         }
+        historyRepository.clearAllVaultTables()
     }
 
     private fun encryptString(plain: String, isDecoy: Boolean): Pair<String, String> {

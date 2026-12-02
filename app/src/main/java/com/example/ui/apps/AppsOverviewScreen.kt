@@ -142,21 +142,22 @@ fun AppsOverviewScreen(
     val appByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
 
     // Honest Growing baseline countdown (5 days from earliest recorded snapshot)
-    val growingRemainingLabel = remember(earliestSnapshotMs, appGrowthDeltas) {
+    val (growingRemainingLabel, growingProgressFraction) = remember(earliestSnapshotMs, appGrowthDeltas) {
         if (appGrowthDeltas.isNotEmpty()) {
-            null
+            null to 1f
         } else {
             val fiveDaysMs = 5L * 24L * 60L * 60L * 1000L
             val now = System.currentTimeMillis()
             val elapsed = if (earliestSnapshotMs != null && earliestSnapshotMs > 0L) {
-                (now - earliestSnapshotMs).coerceAtLeast(0L)
+                (now - earliestSnapshotMs).coerceIn(0L, fiveDaysMs)
             } else {
-                60L * 60L * 1000L // 1h elapsed -> shows 4d 23h baseline start
+                0L
             }
             val remainingMs = (fiveDaysMs - elapsed).coerceAtLeast(60L * 60L * 1000L)
             val days = remainingMs / (24L * 60L * 60L * 1000L)
             val hours = (remainingMs % (24L * 60L * 60L * 1000L)) / (60L * 60L * 1000L)
-            "${days}d ${hours}h"
+            val progress = (elapsed.toFloat() / fiveDaysMs.toFloat()).coerceIn(0.02f, 0.98f)
+            "${days}d ${hours}h" to progress
         }
     }
 
@@ -603,7 +604,7 @@ fun AppsOverviewScreen(
                                     .testTag("apps_overview_growing_countdown_pill")
                             ) {
                                 CircularProgressIndicator(
-                                    progress = { 0.24f },
+                                    progress = { growingProgressFraction },
                                     strokeWidth = 2.dp,
                                     color = BentoEmeraldOnSurface,
                                     trackColor = BentoEmeraldOnSurface.copy(alpha = 0.25f),

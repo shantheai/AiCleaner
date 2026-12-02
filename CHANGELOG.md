@@ -4,6 +4,30 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.1.4] — Security, Data-Safety & Reliability Hardening
+
+**Release Tag:** `v2.1.4` • **Version Code:** `25`
+
+### Data-Safety & Deletion Hardening
+- **Zero-False-Positive Classification & Protection**: Explicitly protected `.nomedia` files (`PROTECTED`), downgraded `.bak` / `.old` backup files and non-cache `.log` / `.part` / `.crdownload` files from automatic cleanup to `REVIEW_FIRST`, and downgraded magic-byte misnamed files to `REVIEW_FIRST`.
+- **Restricted Thumbnail & Residual Cleaning**: Restricted thumbnail bloat cleanup strictly to hidden gallery `.thumbnails/` caches and `.thumbdata*` files, added strict 3-segment Android package-name validation and canonical external-storage root checks to uninstalled residual folder cleaning, and protected `/Android/` paths plus Safe Trash directories across all depths.
+- **Universal Whitelist Enforcement**: Enforced user whitelist rules consistently across scanning, manual cleanup, Smart Rules, empty-folder sweeping, residual-folder cleanup, and background `AutomationWorker` jobs.
+- **Verified Safe Trash & Honest Confirmation**: Verified physical file deletion before removing Safe Trash Room rows or counting reclaimed bytes, prevented silent fallback to permanent deletion if moving to Safe Trash fails, and clearly distinguished reversible local files from permanent/system-confirmed SAF and Photo Picker items in the cleanup dialog.
+- **EXIF-Orientation-Safe Media Compression**: Preserved JPEG EXIF orientation during photo compression, added unique timestamped filenames, cleaned up partial outputs on errors, and indexed saved media with `MediaScannerConnection`.
+
+### Vault, PIN & Privacy Hardening
+- **Vault Security & Lockout**: Added persisted exponential brute-force backoff (30s–5m after 5 failed attempts), moved PIN PBKDF2 hashing off the main thread, required the current Primary PIN before changing it, blocked PIN changes from Decoy sessions, and disabled biometric unlock whenever a Duress PIN is configured.
+- **Confirmed Dead Man's Switch & Full Table Wipe**: Replaced silent auto-wipe on inactivity with an explicit PIN-verified confirmation dialog (to prevent accidental loss from clock skew or travel), and ensured confirmed wipes purge vault files, Room vault items, notes, and offline 2FA TOTP entries together.
+- **App Lock, `FLAG_SECURE` & Clipboard Hygiene**: Enforced `WindowManager.LayoutParams.FLAG_SECURE` globally at the `MainActivity` window level, re-armed App Lock on background/resume according to the configured timeout, added API 24–27 device credential fallback, and cleared sensitive clipboard entries when the app enters the background.
+- **Privacy Tools Accuracy**: Restricted EXIF scrubbing strictly to verified JPEG files with atomic writes and a 35 MB cap (honestly rejecting PNG/WebP/HEIC), reported 120 MB overwrite-cap unlink-only deletions transparently in the File Shredder, scoped generic URL query parameters (`s`, `t`, `ref`, `tag`, etc.) to their actual tracker hosts so YouTube/GitHub/WordPress links stay intact, and expanded JPEG trailing-payload scanning up to 1 MB.
+
+### Settings, Telemetry, Performance & CI
+- **Fully Wired Settings**: Added grouped frosted sections in Settings for *Accessibility & Performance* (Reduced Transparency, Reduced Motion, High Contrast, Performance Mode), *Alerts & Monitoring*, and *Backup & Offline AI* (encrypted backup export/import with passphrase prompts and offline model package updates).
+- **Honest Diagnostics & Lifecycle Polish**: Removed hidden-API `PowerProfile` reflection and the 40% battery-health floor, fixed 0 W samples in charging-session averages and dynamic 7-day telemetry filtering, paused Battery Hub 3-second polling when backgrounded via `repeatOnLifecycle(STARTED)`, replaced pre-scan/trash/countdown visual placeholders with real metrics, preserved Swipe Review queues across rotations, and moved widget updates off the main thread via `goAsync()`.
+- **Cleanup, Tests & Open-Source Hygiene**: Removed the unreachable Tasker receiver and preference, aligned language pickers strictly to implemented English & Hindi locales, added unit & Robolectric hardening tests, added a PR + unit-test verification gate in GitHub Actions, and added an Apache 2.0 `LICENSE`.
+
+---
+
 ## [2.1.3] — Memory Inspector, 6-Section Battery Hub, Persistent Files & Clean Re-Scan
 
 **Release Tag:** `v2.1.3` • **Version Code:** `24`

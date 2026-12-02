@@ -248,12 +248,25 @@ fun TrashVaultScreen(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
+                            val expiringSoonBytes = remember(trashItems, now) {
+                                val threeDaysMs = 3L * 24L * 60L * 60L * 1000L
+                                trashItems.filter { it.expiresAtMs - now <= threeDaysMs }.sumOf { it.sizeBytes }
+                            }
+                            val recentTrashBytes = (totalTrashBytes - expiringSoonBytes).coerceAtLeast(0L)
+                            val donutSegments = remember(totalTrashBytes, recentTrashBytes, expiringSoonBytes) {
+                                if (totalTrashBytes <= 0L) {
+                                    emptyList()
+                                } else {
+                                    listOfNotNull(
+                                        if (recentTrashBytes > 0L) DonutSegment("Recent", recentTrashBytes.toFloat() / totalTrashBytes.toFloat(), Color(0xFFFF6B6B)) else null,
+                                        if (expiringSoonBytes > 0L) DonutSegment("Expiring", expiringSoonBytes.toFloat() / totalTrashBytes.toFloat(), Color(0xFFFFB84D)) else null
+                                    )
+                                }
+                            }
+
                             SegmentedDonutChart(
                                 usedPercent = trashFillPct,
-                                segments = listOf(
-                                    DonutSegment("Trash", 0.65f, Color(0xFFFF6B6B)),
-                                    DonutSegment("Old", 0.35f, Color(0xFFFFB84D))
-                                ),
+                                segments = donutSegments,
                                 centerSubtitle = "Full",
                                 size = 104.dp,
                                 strokeWidth = 12.dp

@@ -20,18 +20,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QueryStats
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -146,6 +154,9 @@ fun SettingsScreen(
     val palette = LocalGlassPalette.current
     val hindi = preferences.hindiEnabled
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var backupDialogMode by remember { mutableStateOf<String?>(null) } // "export" or "import"
+    var backupPassphrase by remember { mutableStateOf("") }
+    var backupPassphraseError by remember { mutableStateOf<String?>(null) }
 
     val themeSwatches = remember {
         listOf(
@@ -423,6 +434,168 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                // 4. ACCESSIBILITY & PERFORMANCE
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NativeSectionHeader(FormatUtils.bilingual("Accessibility & Performance", "सुगम्यता और प्रदर्शन", hindi))
+                        NativeGroupedSection {
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("Reduced transparency", "कम पारदर्शिता", hindi),
+                                subtitle = FormatUtils.bilingual("Use solid surfaces for higher legibility", "बेहतर पठनीयता के लिए ठोस सतहें", hindi),
+                                checked = preferences.reducedTransparency,
+                                onCheckedChange = onToggleReducedTransparency,
+                                testTagName = "toggle_reduced_transparency"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("Reduced motion", "कम एनीमेशन", hindi),
+                                subtitle = FormatUtils.bilingual("Minimize orbital and wave animations", "एनीमेशन कम करें", hindi),
+                                checked = preferences.reducedMotion,
+                                onCheckedChange = onToggleReducedMotion,
+                                testTagName = "toggle_reduced_motion"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("High contrast", "उच्च कंट्रास्ट", hindi),
+                                subtitle = FormatUtils.bilingual("Boost borders and label contrast", "बॉर्डर और टेक्स्ट कंट्रास्ट बढ़ाएं", hindi),
+                                checked = preferences.highContrast,
+                                onCheckedChange = onToggleHighContrast,
+                                testTagName = "toggle_high_contrast"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("Performance mode", "परफॉरमेंस मोड", hindi),
+                                subtitle = FormatUtils.bilingual("Simplify glass blur and glow effects", "ग्लास ब्लर प्रभाव सरल करें", hindi),
+                                checked = preferences.performanceMode,
+                                onCheckedChange = onTogglePerformanceMode,
+                                testTagName = "toggle_performance_mode"
+                            )
+                        }
+                    }
+                }
+
+                // 5. ALERTS & MONITORING
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NativeSectionHeader(FormatUtils.bilingual("Alerts & Monitoring", "अलर्ट और निगरानी", hindi))
+                        NativeGroupedSection {
+                            if (!hasNotificationPermission) {
+                                NativeListRow(
+                                    title = FormatUtils.bilingual("Enable notifications", "सूचनाएं चालू करें", hindi),
+                                    icon = Icons.Outlined.Notifications,
+                                    iconTint = palette.warning,
+                                    trailingText = "Allow",
+                                    trailingTextColor = palette.primary,
+                                    onClick = onRequestNotificationPermission,
+                                    testTagName = "settings_request_notif_btn"
+                                )
+                                NativeInsetDivider(startIndent = 16.dp)
+                            }
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("Storage 85% alert", "स्टोरेज 85% अलर्ट", hindi),
+                                checked = preferences.alert85Enabled,
+                                onCheckedChange = onToggleAlert85,
+                                testTagName = "toggle_alert_85"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("Storage 95% critical alert", "स्टोरेज 95% गंभीर अलर्ट", hindi),
+                                checked = preferences.alert95Enabled,
+                                onCheckedChange = onToggleAlert95,
+                                testTagName = "toggle_alert_95"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("Weekly storage summary", "साप्ताहिक स्टोरेज सारांश", hindi),
+                                checked = preferences.weeklySummaryEnabled,
+                                onCheckedChange = onToggleWeeklySummary,
+                                testTagName = "toggle_weekly_summary"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("12h background monitor", "12 घंटे बैकग्राउंड मॉनिटर", hindi),
+                                subtitle = FormatUtils.bilingual("Records storage snapshots via JobScheduler", "स्टोरेज स्नैपशॉट रिकॉर्ड करता है", hindi),
+                                checked = preferences.scheduledMonitorEnabled,
+                                onCheckedChange = onToggleScheduledMonitor,
+                                testTagName = "toggle_scheduled_monitor"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Check storage alerts now", "अभी स्टोरेज अलर्ट जांचें", hindi),
+                                icon = Icons.Outlined.Tune,
+                                iconTint = palette.textPrimary,
+                                trailingText = "${storageSummary.usedPercent}%",
+                                trailingTextColor = palette.primary,
+                                onClick = onCheckStorageAlertNow,
+                                testTagName = "settings_check_alert_now_btn"
+                            )
+                        }
+                    }
+                }
+
+                // 6. BACKUP & OFFLINE AI PACKAGES
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NativeSectionHeader(FormatUtils.bilingual("Backup & Offline AI", "बैकअप और ऑफलाइन एआई", hindi))
+                        NativeGroupedSection {
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Export encrypted backup", "एन्क्रिप्टेड बैकअप एक्सपोर्ट करें", hindi),
+                                subtitle = FormatUtils.bilingual("AES-256-GCM settings, whitelist & rules", "AES-256-GCM सेटिंग्स और नियम", hindi),
+                                icon = Icons.Outlined.Backup,
+                                iconTint = palette.textPrimary,
+                                onClick = {
+                                    backupPassphrase = ""
+                                    backupPassphraseError = null
+                                    backupDialogMode = "export"
+                                },
+                                testTagName = "settings_export_backup_btn"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Import encrypted backup", "एन्क्रिप्टेड बैकअप इम्पोर्ट करें", hindi),
+                                subtitle = FormatUtils.bilingual("Restore from a local .enc backup file", "लोकल .enc फ़ाइल से रीस्टोर करें", hindi),
+                                icon = Icons.Outlined.Restore,
+                                iconTint = palette.textPrimary,
+                                onClick = {
+                                    backupPassphrase = ""
+                                    backupPassphraseError = null
+                                    backupDialogMode = "import"
+                                },
+                                testTagName = "settings_import_backup_btn"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Offline AI model update", "ऑफलाइन एआई मॉडल अपडेट", hindi),
+                                subtitle = activeAiModelLabel.ifBlank { "Bundled MobileNet V1 (Quantized)" },
+                                icon = Icons.Outlined.CloudOff,
+                                iconTint = palette.textPrimary,
+                                trailingText = if (offlineUpdateState.hasCustomModel) "Custom" else "Import",
+                                trailingTextColor = palette.primary,
+                                onClick = onImportOfflineUpdate,
+                                testTagName = "settings_import_offline_update_btn"
+                            )
+                            if (updateProgress != null) {
+                                LinearProgressIndicator(
+                                    progress = { updateProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
+                            if (offlineUpdateState.hasAnyCustomPack) {
+                                NativeInsetDivider(startIndent = 16.dp)
+                                NativeListRow(
+                                    title = FormatUtils.bilingual("Reset offline updates to bundled", "ऑफलाइन अपडेट रीसेट करें", hindi),
+                                    icon = Icons.Outlined.Restore,
+                                    iconTint = palette.warning,
+                                    onClick = onResetOfflineUpdates,
+                                    testTagName = "settings_reset_offline_updates_btn"
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -474,6 +647,76 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = { showLanguageDialog = false }) {
                     Text("Close", maxLines = 1, softWrap = false)
+                }
+            }
+        )
+    }
+
+    val activeBackupMode = backupDialogMode
+    if (activeBackupMode != null) {
+        val isExport = activeBackupMode == "export"
+        AlertDialog(
+            onDismissRequest = { backupDialogMode = null },
+            title = {
+                Text(
+                    text = if (isExport) "Encrypt Local Backup" else "Decrypt Local Backup",
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (isExport) {
+                            "Choose a passphrase (at least 6 characters) to encrypt your preferences, whitelist, and smart rules with AES-256-GCM."
+                        } else {
+                            "Enter the passphrase used when creating your .enc backup file."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
+                    OutlinedTextField(
+                        value = backupPassphrase,
+                        onValueChange = {
+                            backupPassphrase = it
+                            backupPassphraseError = null
+                        },
+                        label = { Text("Passphrase") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.testTag("settings_backup_passphrase_input")
+                    )
+                    if (backupPassphraseError != null) {
+                        Text(
+                            text = backupPassphraseError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.danger
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (backupPassphrase.length < 6) {
+                            backupPassphraseError = "Passphrase must be at least 6 characters."
+                        } else {
+                            val pass = backupPassphrase
+                            backupDialogMode = null
+                            if (isExport) onStartEncryptedExport(pass) else onStartEncryptedImport(pass)
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_backup_confirm_btn")
+                ) {
+                    Text(
+                        text = if (isExport) "Choose Save Location" else "Select Backup File",
+                        color = palette.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { backupDialogMode = null }) {
+                    Text("Cancel")
                 }
             }
         )

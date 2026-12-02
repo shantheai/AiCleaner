@@ -15,9 +15,16 @@ import com.example.domain.model.ScannedFile
  */
 object FileClassifier {
 
+    // Always safe temporary / cache artifacts regardless of folder
     private val SAFE_TEMP_EXTENSIONS = setOf(
-        "tmp", "temp", "log", "bak", "cache", "chk", "dmp", "old", "part", "crdownload"
+        "tmp", "temp", "cache", "chk", "dmp"
     )
+    // Only safe to auto-clean when inside a recognized cache/temp/download/log context
+    private val CONTEXTUAL_TEMP_EXTENSIONS = setOf(
+        "log", "part", "crdownload"
+    )
+    // Backup copies should never be auto-selected as SAFE_TO_CLEAN
+    private val BACKUP_REVIEW_EXTENSIONS = setOf("bak", "old")
     private val ARCHIVE_EXTENSIONS = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso")
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "gif", "bmp", "dng")
     private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "mov", "avi", "webm", "3gp", "m4v")
@@ -31,6 +38,7 @@ object FileClassifier {
         val ext = raw.name.substringAfterLast('.', "").lowercase()
         val lowerName = raw.name.lowercase()
         val lowerFolder = raw.folderLabel.lowercase()
+        val lowerPath = (raw.absolutePath ?: "${raw.folderLabel}/${raw.name}").lowercase()
         val ageDays = if (raw.lastModifiedMs > 0L) ((nowMs - raw.lastModifiedMs) / DAY_MS).coerceAtLeast(0L) else 0L
 
         val isScreenshot = lowerName.contains("screenshot") ||
@@ -38,10 +46,27 @@ object FileClassifier {
             lowerFolder.contains("screenshot")
 
         val isDownloadFolder = lowerFolder.contains("download")
+        val isTempOrCacheContext = raw.source == FileSource.APP_CACHE ||
+            lowerPath.contains("/cache/") ||
+            lowerPath.contains("/.cache/") ||
+            lowerPath.contains("/temp/") ||
+            lowerPath.contains("/tmp/") ||
+            lowerPath.contains("/logs/") ||
+            lowerFolder.contains("cache") ||
+            lowerFolder.contains("temp") ||
+            lowerFolder.contains("tmp") ||
+            isDownloadFolder
 
-        val category = detectCategory(ext, raw.mimeType, lowerName, isDownloadFolder, raw.source)
+        val category = detectCategory(ext, raw.mimeType, lowerName, isDownloadFolder, isTempOrCacheContext, raw.source)
 
         val (risk, reason, confidence) = when {
+            // 0. Never flag .nomedia markers as junk
+            lowerName == ".nomedia" -> Triple(
+                RiskLevel.PROTECTED,
+                "Android media scanner marker (.nomedia) — protected from cleaning",
+                99
+            )
+
             // 1. App's own cache directory -> always safe to clean
             raw.source == FileSource.APP_CACHE -> Triple(
                 RiskLevel.SAFE_TO_CLEAN,
@@ -56,11 +81,31 @@ object FileClassifier {
                 94
             )
 
-            // 3. Explicit temporary / log / thumbnail cache files
+            // 3. Explicit temporary / cache artifacts or hidden .thumbdata files
             ext in SAFE_TEMP_EXTENSIONS || lowerName.startsWith(".thumbdata") || lowerName.endsWith(".tmp") -> Triple(
                 RiskLevel.SAFE_TO_CLEAN,
-                "Recognized temporary, log, or incomplete download artifact (.$ext)",
+                "Recognized temporary or cache artifact (.$ext)",
                 92
+            )
+
+            // 3b. Contextual logs / partial downloads: SAFE_TO_CLEAN only in cache/temp/download folders
+            ext in CONTEXTUAL_TEMP_EXTENSIONS && isTempOrCacheContext -> Triple(
+                RiskLevel.SAFE_TO_CLEAN,
+                "Temporary log or incomplete download artifact (.$ext) in cache/download folder",
+                88
+            )
+
+            ext in CONTEXTUAL_TEMP_EXTENSIONS -> Triple(
+                RiskLevel.REVIEW_FIRST,
+                "Log or partial file (.$ext) outside standard cache folders — review before removing",
+                78
+            )
+
+            // 3c. Backup copies (.bak / .old) -> always REVIEW_FIRST (may contain user/app backups)
+            ext in BACKUP_REVIEW_EXTENSIONS -> Triple(
+                RiskLevel.REVIEW_FIRST,
+                "Backup file (.$ext) — verify you no longer need this copy before deleting",
+                80
             )
 
             // 4. APK installer files -> Review First (could be needed offline installer)
@@ -140,11 +185,15 @@ object FileClassifier {
         mimeType: String,
         lowerName: String,
         isDownloadFolder: Boolean,
+        isTempOrCacheContext: Boolean,
         source: FileSource
     ): FileCategory {
         val mime = mimeType.lowercase()
         return when {
-            source == FileSource.APP_CACHE || ext in SAFE_TEMP_EXTENSIONS || lowerName.startsWith(".thumbdata") ->
+            source == FileSource.APP_CACHE ||
+                ext in SAFE_TEMP_EXTENSIONS ||
+                (ext in CONTEXTUAL_TEMP_EXTENSIONS && isTempOrCacheContext) ||
+                lowerName.startsWith(".thumbdata") ->
                 FileCategory.JUNK
             ext == "apk" || ext == "apks" || ext == "xapk" || ext in ARCHIVE_EXTENSIONS ->
                 FileCategory.ARCHIVES

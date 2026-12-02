@@ -255,21 +255,10 @@ class DeviceHealthProvider(private val context: Context) {
     }
 
     /**
-     * Best-effort read of rated/design battery capacity via Android's PowerProfile when accessible.
-     * Returns null honestly on devices that restrict hidden PowerProfile reflection.
+     * Android does not expose a public SDK API for rated/design battery capacity.
+     * Returns null honestly rather than reflecting on restricted hidden PowerProfile APIs.
      */
-    private fun readDesignCapacityMah(): Int? {
-        return try {
-            val profileClass = Class.forName("com.android.internal.os.PowerProfile")
-            val ctor = profileClass.getConstructor(Context::class.java)
-            val profile = ctor.newInstance(context)
-            val capacityDouble = profileClass.getMethod("getBatteryCapacity").invoke(profile) as? Double
-            val mah = capacityDouble?.toInt() ?: return null
-            if (mah in 1_000..15_000) mah else null
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun readDesignCapacityMah(): Int? = null
 
     private fun computeEstimatedFullCapacityMah(chargeCounterMah: Int?, levelPct: Int): Int? {
         if (chargeCounterMah == null || levelPct < 15 || levelPct > 100) return null
@@ -285,7 +274,7 @@ class DeviceHealthProvider(private val context: Context) {
         if (designMah == null || designMah <= 0 || estimatedFullMah == null || estimatedFullMah <= 0) {
             return 0
         }
-        return ((estimatedFullMah.toDouble() / designMah.toDouble()) * 100.0).toInt().coerceIn(40, 100)
+        return ((estimatedFullMah.toDouble() / designMah.toDouble()) * 100.0).toInt().coerceIn(1, 100)
     }
 
     /**

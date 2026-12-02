@@ -36,10 +36,33 @@ class DuressPinManager(context: Context) {
         !prefs.getString(KEY_DURESS_HASH, null).isNullOrBlank() &&
             !prefs.getString(KEY_DURESS_SALT, null).isNullOrBlank()
 
-    fun setPrimaryPin(pin: String): Pair<Boolean, String> {
+    fun getFailedAttemptsCount(): Int = prefs.getInt(KEY_FAILED_ATTEMPTS, 0)
+
+    fun getLockoutRemainingMs(nowMs: Long = System.currentTimeMillis()): Long {
+        val until = prefs.getLong(KEY_LOCKOUT_UNTIL_MS, 0L)
+        return (until - nowMs).coerceAtLeast(0L)
+    }
+
+    fun verifyPrimaryPin(pin: String): Boolean {
+        if (!hasPrimaryPin()) return false
+        val clean = pin.trim()
+        if (clean.isEmpty()) return false
+        return verifyStoredPin(clean, KEY_PRIMARY_HASH, KEY_PRIMARY_SALT)
+    }
+
+    fun setPrimaryPin(pin: String, currentPin: String? = null): Pair<Boolean, String> {
         val clean = pin.trim()
         if (clean.length < 4 || clean.length > 12 || !clean.all { it.isDigit() }) {
             return false to "PIN must be 4 to 12 digits."
+        }
+        if (hasPrimaryPin()) {
+            val existing = currentPin?.trim().orEmpty()
+            if (existing.isEmpty()) {
+                return false to "Enter your current Primary PIN before changing it."
+            }
+            if (!verifyStoredPin(existing, KEY_PRIMARY_HASH, KEY_PRIMARY_SALT)) {
+                return false to "Current Primary PIN is incorrect."
+            }
         }
         if (hasDuressPin() && verifyStoredPin(clean, KEY_DURESS_HASH, KEY_DURESS_SALT)) {
             return false to "Primary PIN cannot be the same as your Duress PIN."
@@ -50,6 +73,8 @@ class DuressPinManager(context: Context) {
             putString(KEY_PRIMARY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
             putString(KEY_PRIMARY_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
             putLong(KEY_LAST_VAULT_ACCESS_MS, System.currentTimeMillis())
+            putInt(KEY_FAILED_ATTEMPTS, 0)
+            putLong(KEY_LOCKOUT_UNTIL_MS, 0L)
         }
         return true to "Primary Vault PIN saved (PBKDF2-SHA256, 100k iterations)."
     }
@@ -71,7 +96,7 @@ class DuressPinManager(context: Context) {
             putString(KEY_DURESS_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
             putString(KEY_DURESS_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
         }
-        return true to "Duress PIN configured. Entering it opens the isolated Decoy Vault."
+        return true to "Duress PIN configured. Biometric vault unlock is paused to preserve plausible deniability."
     }
 
     fun clearDuressPin() {
@@ -85,23 +110,47 @@ class DuressPinManager(context: Context) {
         prefs.edit { clear() }
     }
 
-    fun authenticatePin(enteredPin: String): PinAuthOutcome {
+    fun authenticatePin(enteredPin: String, nowMs: Long = System.currentTimeMillis()): PinAuthOutcome {
         if (!hasPrimaryPin()) return PinAuthOutcome.NOT_CONFIGURED
+        if (getLockoutRemainingMs(nowMs) > 0L) {
+            return PinAuthOutcome.INVALID
+        }
         val clean = enteredPin.trim()
         if (clean.isEmpty()) return PinAuthOutcome.INVALID
 
         if (verifyStoredPin(clean, KEY_PRIMARY_HASH, KEY_PRIMARY_SALT)) {
-            recordVaultAccessNow()
+            resetLockout()
+            recordVaultAccessNow(nowMs)
             return PinAuthOutcome.PRIMARY_VAULT
         }
         if (hasDuressPin() && verifyStoredPin(clean, KEY_DURESS_HASH, KEY_DURESS_SALT)) {
+            resetLockout()
             return PinAuthOutcome.DECOY_VAULT
         }
+        recordFailedAttempt(nowMs)
         return PinAuthOutcome.INVALID
     }
 
-    fun recordVaultAccessNow() {
-        prefs.edit { putLong(KEY_LAST_VAULT_ACCESS_MS, System.currentTimeMillis()) }
+    private fun resetLockout() {
+        prefs.edit {
+            putInt(KEY_FAILED_ATTEMPTS, 0)
+            putLong(KEY_LOCKOUT_UNTIL_MS, 0L)
+        }
+    }
+
+    private fun recordFailedAttempt(nowMs: Long) {
+        val nextFailures = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
+        val lockoutDurationMs = computeBackoffMs(nextFailures)
+        prefs.edit {
+            putInt(KEY_FAILED_ATTEMPTS, nextFailures)
+            if (lockoutDurationMs > 0L) {
+                putLong(KEY_LOCKOUT_UNTIL_MS, nowMs + lockoutDurationMs)
+            }
+        }
+    }
+
+    fun recordVaultAccessNow(nowMs: Long = System.currentTimeMillis()) {
+        prefs.edit { putLong(KEY_LAST_VAULT_ACCESS_MS, nowMs) }
     }
 
     fun getLastVaultAccessMs(): Long = prefs.getLong(KEY_LAST_VAULT_ACCESS_MS, 0L)
@@ -141,10 +190,25 @@ class DuressPinManager(context: Context) {
         private const val KEY_DURESS_HASH = "duress_pin_hash"
         private const val KEY_DURESS_SALT = "duress_pin_salt"
         private const val KEY_LAST_VAULT_ACCESS_MS = "last_vault_access_ms"
+        private const val KEY_FAILED_ATTEMPTS = "failed_pin_attempts"
+        private const val KEY_LOCKOUT_UNTIL_MS = "pin_lockout_until_ms"
+
+        const val MAX_FREE_ATTEMPTS = 5
+        const val BASE_LOCKOUT_MS = 30_000L
+        const val MAX_LOCKOUT_MS = 300_000L
 
         const val PBKDF2_ITERATIONS = 100_000
         private const val SALT_BYTES = 16
         private const val KEY_LENGTH_BITS = 256
+
+        /**
+         * Exponential backoff: 0 ms for attempts 1..4; 30s, 60s, 120s, 240s, capped at 300s (5 min).
+         */
+        fun computeBackoffMs(failedAttempts: Int): Long {
+            if (failedAttempts < MAX_FREE_ATTEMPTS) return 0L
+            val exponent = (failedAttempts - MAX_FREE_ATTEMPTS).coerceAtMost(4)
+            return (BASE_LOCKOUT_MS * (1L shl exponent)).coerceAtMost(MAX_LOCKOUT_MS)
+        }
 
         fun generateSalt(): ByteArray = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
 

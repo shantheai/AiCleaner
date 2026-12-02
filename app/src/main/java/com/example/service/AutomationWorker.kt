@@ -140,6 +140,7 @@ class AutomationWorker(
             )
 
             val enabledRules = dao.getEnabledAutomationRulesOnce()
+            val whitelistRules = dao.getWhitelistOnce()
             var triggeredCount = 0
             var totalItemsCleaned = 0
             var totalBytesFreed = 0L
@@ -152,8 +153,8 @@ class AutomationWorker(
 
                 val (cleaned, freed, note) = when (rule.actionType) {
                     ACTION_CLEAN_TRASH -> purgeOldTrashVaultItems(dao, now)
-                    ACTION_CLEAN_EMPTY_FOLDERS -> purgeEmptyFolders()
-                    ACTION_CLEAN_THUMBNAILS -> purgeThumbnailCacheBloat()
+                    ACTION_CLEAN_EMPTY_FOLDERS -> purgeEmptyFolders(whitelistRules)
+                    ACTION_CLEAN_THUMBNAILS -> purgeThumbnailCacheBloat(whitelistRules)
                     else -> Triple(0, 0L, "No matching action")
                 }
 
@@ -203,12 +204,12 @@ class AutomationWorker(
             for (item in items) {
                 if (item.deletedAtMs <= cutoffMs || item.expiresAtMs <= nowMs) {
                     val file = File(item.trashPath)
-                    if (file.exists()) {
-                        file.delete()
+                    val deletedFromDisk = !file.exists() || file.delete()
+                    if (deletedFromDisk) {
+                        dao.deleteTrashItemById(item.id)
+                        removed++
+                        freed += item.sizeBytes
                     }
-                    dao.deleteTrashItemById(item.id)
-                    removed++
-                    freed += item.sizeBytes
                 }
             }
             val msg = if (removed > 0) {
@@ -219,14 +220,20 @@ class AutomationWorker(
             return Triple(removed, freed, msg)
         }
 
-        private suspend fun purgeEmptyFolders(): Triple<Int, Long, String> {
-            val emptyDirs = EmptyFolderSweeper.findEmptyFolders()
-            val deleted = if (emptyDirs.isNotEmpty()) EmptyFolderSweeper.deleteEmptyFolders(emptyDirs) else 0
+        private suspend fun purgeEmptyFolders(
+            whitelistRules: List<com.example.data.database.WhitelistEntity>
+        ): Triple<Int, Long, String> {
+            val emptyDirs = EmptyFolderSweeper.findEmptyFolders(whitelistRules = whitelistRules)
+            val deleted = if (emptyDirs.isNotEmpty()) {
+                EmptyFolderSweeper.deleteEmptyFolders(emptyDirs, whitelistRules = whitelistRules)
+            } else 0
             val msg = if (deleted > 0) "Deleted $deleted empty folder(s)" else "0 empty folders found"
             return Triple(deleted, 0L, msg)
         }
 
-        private fun purgeThumbnailCacheBloat(): Triple<Int, Long, String> {
+        private fun purgeThumbnailCacheBloat(
+            whitelistRules: List<com.example.data.database.WhitelistEntity>
+        ): Triple<Int, Long, String> {
             val root = try {
                 Environment.getExternalStorageDirectory()
             } catch (_: Exception) {
@@ -242,9 +249,13 @@ class AutomationWorker(
             var freed = 0L
             for (dir in candidateDirs) {
                 if (!dir.exists() || !dir.isDirectory) continue
+                if (com.example.scanner.StorageScannerEngine.matchesWhitelistPath(dir.absolutePath, whitelistRules)) continue
                 val children = dir.listFiles() ?: continue
                 for (child in children) {
-                    if (child.isFile && child.name != ".nomedia") {
+                    if (child.isFile &&
+                        child.name != ".nomedia" &&
+                        !com.example.scanner.StorageScannerEngine.matchesWhitelistPath(child.absolutePath, whitelistRules)
+                    ) {
                         val size = child.length().coerceAtLeast(0L)
                         if (child.delete()) {
                             count++

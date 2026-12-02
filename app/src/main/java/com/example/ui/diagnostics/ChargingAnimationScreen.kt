@@ -77,6 +77,9 @@ import com.example.ui.components.NativeTopBar
 import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.utils.FormatUtils
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -129,10 +132,13 @@ fun ChargingAnimationScreen(
         showSettings = false
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            onRefreshLive()
-            delay(3_000L)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                onRefreshLive()
+                delay(3_000L)
+            }
         }
     }
 

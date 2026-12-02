@@ -3,11 +3,13 @@ package com.example.scanner
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -16,6 +18,7 @@ import android.os.Looper
 import android.os.StatFs
 import androidx.annotation.OptIn
 import androidx.core.graphics.scale
+import androidx.exifinterface.media.ExifInterface
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -69,8 +72,10 @@ class MediaCompressorEngine(private val context: Context) {
         scaleFactor: Float = 0.85f,
         useWebP: Boolean = false
     ): CompressionResult? = withContext(Dispatchers.IO) {
+        var outFile: File? = null
         try {
             val originalBytes = resolveSizeBytes(sourceUri, sourcePath)
+            val orientation = readExifOrientation(sourceUri, sourcePath)
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             openStream(sourceUri, sourcePath)?.use { BitmapFactory.decodeStream(it, null, boundsOpts) }
             if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return@withContext null
@@ -78,9 +83,12 @@ class MediaCompressorEngine(private val context: Context) {
             val maxDim = maxOf(boundsOpts.outWidth, boundsOpts.outHeight)
             val sampleSize = if (maxDim > 3840) 2 else 1
             val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val decoded = openStream(sourceUri, sourcePath)?.use {
+            val rawDecoded = openStream(sourceUri, sourcePath)?.use {
                 BitmapFactory.decodeStream(it, null, decodeOpts)
             } ?: return@withContext null
+
+            val decoded = applyExifOrientation(rawDecoded, orientation)
+            if (decoded !== rawDecoded) rawDecoded.recycle()
 
             val clampedScale = scaleFactor.coerceIn(0.35f, 1.0f)
             val targetW = (decoded.width * clampedScale).roundToInt().coerceAtLeast(120)
@@ -94,7 +102,8 @@ class MediaCompressorEngine(private val context: Context) {
             val outDir = resolvePhotoOutputDir()
             val baseName = displayName.substringBeforeLast('.').ifBlank { "photo_${System.currentTimeMillis()}" }
             val ext = if (useWebP) "webp" else "jpg"
-            val outFile = File(outDir, "${baseName}_q${quality}.$ext")
+            val stamp = System.currentTimeMillis() % 10_000L
+            outFile = File(outDir, "${baseName}_q${quality}_$stamp.$ext")
 
             val format = if (useWebP) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -107,12 +116,19 @@ class MediaCompressorEngine(private val context: Context) {
                 Bitmap.CompressFormat.JPEG
             }
 
-            FileOutputStream(outFile).use { fos ->
+            val savedOk = FileOutputStream(outFile).use { fos ->
                 scaled.compress(format, quality.coerceIn(35, 95), fos)
             }
 
             if (scaled !== decoded) scaled.recycle()
             decoded.recycle()
+
+            if (!savedOk || !outFile.exists() || outFile.length() == 0L) {
+                outFile.delete()
+                return@withContext null
+            }
+
+            notifyMediaScanner(outFile, if (useWebP) "image/webp" else "image/jpeg")
 
             val compressedBytes = outFile.length()
             val baseline = originalBytes.coerceAtLeast(compressedBytes)
@@ -128,6 +144,7 @@ class MediaCompressorEngine(private val context: Context) {
                 operationLabel = if (useWebP) "Compressed to WebP" else "Compressed to JPEG"
             )
         } catch (_: Exception) {
+            outFile?.let { if (it.exists()) it.delete() }
             null
         }
     }
@@ -306,6 +323,7 @@ class MediaCompressorEngine(private val context: Context) {
                             onProgress(100, elapsedSec)
 
                             val outputBytes = outFile.length()
+                            notifyMediaScanner(outFile, "video/mp4")
                             val baseline = originalBytes.coerceAtLeast(outputBytes)
                             val saved = (baseline - outputBytes).coerceAtLeast(0L)
                             val percent = if (baseline > 0L) ((saved * 100.0) / baseline).roundToInt() else 0
@@ -436,7 +454,8 @@ class MediaCompressorEngine(private val context: Context) {
 
         val baseName = displayName.substringBeforeLast('.').ifBlank { "video_${System.currentTimeMillis()}" }
         val suffix = if (stripAudio) "clean_muted" else "clean_remux"
-        val outFile = File(outDir, "${baseName}_$suffix.mp4")
+        val stamp = System.currentTimeMillis() % 10_000L
+        val outFile = File(outDir, "${baseName}_${suffix}_$stamp.mp4")
 
         val extractor = MediaExtractor()
         var muxer: MediaMuxer? = null
@@ -516,6 +535,7 @@ class MediaCompressorEngine(private val context: Context) {
             extractor.release()
 
             val outputBytes = outFile.length()
+            notifyMediaScanner(outFile, "video/mp4")
             val baseline = originalBytes.coerceAtLeast(outputBytes)
             val saved = (baseline - outputBytes).coerceAtLeast(0L)
             val percent = if (baseline > 0L) ((saved * 100.0) / baseline).roundToInt() else 0
@@ -567,6 +587,57 @@ class MediaCompressorEngine(private val context: Context) {
             context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
         } catch (_: Exception) {
             0L
+        }
+    }
+
+    private fun readExifOrientation(uri: Uri, path: String?): Int {
+        return try {
+            openStream(uri, path)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (_: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+    }
+
+    private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+            else -> return bitmap
+        }
+        return try {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } catch (_: Exception) {
+            bitmap
+        }
+    }
+
+    private fun notifyMediaScanner(file: File, mimeType: String) {
+        try {
+            MediaScannerConnection.scanFile(
+                context.applicationContext,
+                arrayOf(file.absolutePath),
+                arrayOf(mimeType),
+                null
+            )
+        } catch (_: Exception) {
+            // Best-effort MediaStore indexing
         }
     }
 

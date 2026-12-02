@@ -228,19 +228,17 @@ fun MemoryInspectorScreen(
 
                         if (memoryTrimResult != null) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            val deltaLabel = if (memoryTrimResult.reclaimedBytes > 0L) {
-                                FormatUtils.bilingual(
-                                    "Measured +${FormatUtils.formatBytes(memoryTrimResult.reclaimedBytes)} available RAM after trimming ${memoryTrimResult.packagesTrimmed} background package(s).",
-                                    "${memoryTrimResult.packagesTrimmed} बैकग्राउंड ऐप ट्रिम के बाद +${FormatUtils.formatBytes(memoryTrimResult.reclaimedBytes)} रैम उपलब्ध।",
-                                    hindi
-                                )
-                            } else {
-                                FormatUtils.bilingual(
-                                    "Sent background trim request for ${memoryTrimResult.packagesTrimmed} app(s). Use Force stop below for stubborn active apps.",
-                                    "${memoryTrimResult.packagesTrimmed} ऐप्स को बैकग्राउंड ट्रिम भेजा गया। सक्रिय ऐप्स के लिए नीचे फ़ोर्स स्टॉप उपयोग करें।",
-                                    hindi
-                                )
+                            val signedDelta = memoryTrimResult.signedDeltaBytes
+                            val deltaStr = when {
+                                signedDelta > 0L -> "+${FormatUtils.formatBytes(signedDelta)}"
+                                signedDelta < 0L -> "-${FormatUtils.formatBytes(-signedDelta)}"
+                                else -> "0 B"
                             }
+                            val deltaLabel = FormatUtils.bilingual(
+                                "Background trim request sent to ${memoryTrimResult.packagesTrimmed} app(s). Snapshot delta: $deltaStr (Android manages active RAM automatically; use Force stop below for stubborn apps).",
+                                "${memoryTrimResult.packagesTrimmed} ऐप्स को बैकग्राउंड ट्रिम भेजा गया। स्नैपशॉट अंतर: $deltaStr (सक्रिय ऐप्स के लिए नीचे फ़ोर्स स्टॉप उपयोग करें)।",
+                                hindi
+                            )
                             Text(
                                 text = deltaLabel,
                                 style = MaterialTheme.typography.bodySmall,

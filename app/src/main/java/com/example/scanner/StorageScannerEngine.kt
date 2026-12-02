@@ -38,6 +38,10 @@ class StorageScannerEngine(
     private val apkAnalyzer = ApkAnalyzer(context)
     private val residualHunter = ResidualLeftoverHunter(context)
 
+    fun close() {
+        tfliteClassifier.close()
+    }
+
     suspend fun runSmartScan(
         grantedFolders: List<GrantedFolderEntity>,
         pickedMediaUris: List<Uri>,
@@ -166,16 +170,20 @@ class StorageScannerEngine(
                     .lowercase(Locale.US)
                 val lowerName = classified.name.lowercase(Locale.US)
 
-                // Detect hidden .thumbnails / .thumbdata gallery cache bloat
-                val isThumbBloat = lowerPath.contains("/.thumbnails/") ||
-                    lowerPath.contains("/thumbnails/") ||
-                    lowerName.startsWith(".thumbdata") ||
-                    lowerName.startsWith("thumbdata")
+                // Detect hidden Android gallery .thumbnails / .thumbdata cache bloat only
+                // (never auto-clean user-created non-hidden "thumbnails" folders)
+                val isHiddenGalleryThumb = lowerName != ".nomedia" && (
+                    lowerPath.contains("/dcim/.thumbnails/") ||
+                        lowerPath.contains("/pictures/.thumbnails/") ||
+                        lowerPath.contains("/movies/.thumbnails/") ||
+                        lowerPath.contains("/.thumbnails/") ||
+                        lowerName.startsWith(".thumbdata")
+                    )
 
                 // Detect 0-byte orphaned stub files (ignore .nomedia markers)
                 val isZeroStub = classified.sizeBytes == 0L && lowerName != ".nomedia"
 
-                if (isThumbBloat) {
+                if (isHiddenGalleryThumb) {
                     classified = classified.copy(
                         isThumbnailBloat = true,
                         category = FileCategory.JUNK,
@@ -234,9 +242,9 @@ class StorageScannerEngine(
                         misnamedFilesCount++
                         classified = classified.copy(
                             isCorruptedMedia = true,
-                            riskLevel = RiskLevel.SAFE_TO_CLEAN,
-                            reason = "Corrupted/Misnamed File (detected $detectedType header with .${classified.extension})",
-                            confidencePercent = 96
+                            riskLevel = RiskLevel.REVIEW_FIRST,
+                            reason = "Misnamed file header (detected $detectedType with .${classified.extension}) — review before removing",
+                            confidencePercent = 92
                         )
                     }
                 }
@@ -332,12 +340,12 @@ class StorageScannerEngine(
             val videoSimilarGroups = videoAnalyzer.findSimilarVideos(enrichedWithHash)
             val sensitiveDocCandidates = DocumentIntelligenceAnalyzer.analyze(enrichedWithHash)
             val emptyFolders = if (hasFullStorage) {
-                EmptyFolderSweeper.findEmptyFolders()
+                EmptyFolderSweeper.findEmptyFolders(whitelistRules = whitelistRules)
             } else {
                 emptyList()
             }
             val residualFolders = if (hasFullStorage) {
-                residualHunter.findResidualFolders()
+                residualHunter.findResidualFolders(whitelistRules = whitelistRules)
             } else {
                 emptyList()
             }
@@ -488,11 +496,15 @@ class StorageScannerEngine(
             )
 
             val elapsedDurationMs = (SystemClock.elapsedRealtime() - scanStartedRealtimeMs).coerceAtLeast(1L)
+            val totalImageCount = aiTaggedFinalFiles.count { it.category == FileCategory.IMAGES }
+            val imageCapNote = if (totalImageCount > imageCap) {
+                " • Photo quality check capped at $imageCap of $totalImageCount images"
+            } else ""
             val coverageSummary = when {
-                hasFullStorage -> "Full Device Storage (All Files Access): internal storage, empty folders, residual leftovers & app cache"
-                safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only Mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache"
-                grantedFolders.isNotEmpty() -> "SAF scoped mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache"
-                pickedMediaUris.isNotEmpty() -> "Photo Picker scoped mode (${pickedMediaUris.size} selected item(s) + app cache)"
+                hasFullStorage -> "Full Device Storage (All Files Access): internal storage, empty folders, residual leftovers & app cache$imageCapNote"
+                safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only Mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$imageCapNote"
+                grantedFolders.isNotEmpty() -> "SAF scoped mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$imageCapNote"
+                pickedMediaUris.isNotEmpty() -> "Photo Picker scoped mode (${pickedMediaUris.size} selected item(s) + app cache)$imageCapNote"
                 else -> "Limited scope (grant All Files Access or select a folder via SAF to scan device storage)"
             }
             val skippedCategoriesNote = when {
@@ -556,6 +568,20 @@ class StorageScannerEngine(
     }
 
     companion object {
+        private fun folderPatternMatches(pathLower: String, patternLower: String): Boolean {
+            val normPath = pathLower.trimEnd('/')
+            val normPattern = patternLower.trimEnd('/')
+            if (normPattern.isBlank()) return false
+            return if (normPattern.contains('/')) {
+                normPath == normPattern ||
+                    normPath.startsWith("$normPattern/") ||
+                    normPath.contains("/$normPattern/") ||
+                    normPath.endsWith("/$normPattern")
+            } else {
+                normPath.split('/').any { it == normPattern }
+            }
+        }
+
         fun matchesWhitelist(file: ScannedFile, rules: List<WhitelistEntity>): Boolean {
             if (rules.isEmpty()) return false
             val pathLower = (file.absolutePath ?: "${file.folderLabel}/${file.name}").lowercase(Locale.US)
@@ -567,10 +593,28 @@ class StorageScannerEngine(
                 val p = rule.pattern.trim().lowercase(Locale.US).removePrefix(".")
                 if (p.isBlank()) return@any false
                 when (rule.ruleType.uppercase(Locale.US)) {
-                    "FOLDER" -> pathLower.contains(p) || folderLower.contains(p)
+                    "FOLDER" -> folderPatternMatches(pathLower, p) || folderPatternMatches(folderLower, p)
                     "EXTENSION" -> extLower == p
                     "FILE" -> nameLower.contains(p) || pathLower.endsWith(p)
-                    else -> pathLower.contains(p)
+                    else -> folderPatternMatches(pathLower, p) || nameLower.contains(p)
+                }
+            }
+        }
+
+        fun matchesWhitelistPath(absolutePath: String, rules: List<WhitelistEntity>): Boolean {
+            if (rules.isEmpty() || absolutePath.isBlank()) return false
+            val pathLower = absolutePath.lowercase(Locale.US)
+            val fileObj = File(absolutePath)
+            val nameLower = fileObj.name.lowercase(Locale.US)
+            val extLower = fileObj.extension.lowercase(Locale.US)
+            return rules.any { rule ->
+                val p = rule.pattern.trim().lowercase(Locale.US).removePrefix(".")
+                if (p.isBlank()) return@any false
+                when (rule.ruleType.uppercase(Locale.US)) {
+                    "FOLDER" -> folderPatternMatches(pathLower, p)
+                    "EXTENSION" -> extLower == p
+                    "FILE" -> nameLower.contains(p) || pathLower.endsWith(p)
+                    else -> folderPatternMatches(pathLower, p) || nameLower.contains(p)
                 }
             }
         }

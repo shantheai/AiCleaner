@@ -44,7 +44,6 @@ class UserPreferencesRepository(private val context: Context) {
         val AUTO_LOCK_TIMEOUT_SEC = intPreferencesKey("auto_lock_timeout_sec")
         val DEAD_MAN_SWITCH_DAYS = intPreferencesKey("dead_man_switch_days")
         val INTRUDER_LOG_ENABLED = booleanPreferencesKey("intruder_log_enabled")
-        val TASKER_INTENTS_ENABLED = booleanPreferencesKey("tasker_intents_enabled")
         val BATTERY_LIMIT_80_ALERT = booleanPreferencesKey("battery_limit_80_alert")
         val BATTERY_CHARGE_TARGET_PCT = intPreferencesKey("battery_charge_target_pct")
         val BATTERY_LOW_ALERT = booleanPreferencesKey("battery_low_alert")
@@ -99,7 +98,6 @@ class UserPreferencesRepository(private val context: Context) {
             autoLockTimeoutSec = prefs[Keys.AUTO_LOCK_TIMEOUT_SEC] ?: 60,
             deadManSwitchDays = prefs[Keys.DEAD_MAN_SWITCH_DAYS] ?: 0,
             intruderLogEnabled = prefs[Keys.INTRUDER_LOG_ENABLED] ?: true,
-            taskerIntentsEnabled = prefs[Keys.TASKER_INTENTS_ENABLED] ?: false,
             batteryLimit80AlertEnabled = prefs[Keys.BATTERY_LIMIT_80_ALERT] ?: false,
             batteryChargeTargetPercent = (prefs[Keys.BATTERY_CHARGE_TARGET_PCT] ?: 80).coerceIn(80, 100),
             batteryLowAlertEnabled = prefs[Keys.BATTERY_LOW_ALERT] ?: false,
@@ -271,10 +269,6 @@ class UserPreferencesRepository(private val context: Context) {
         context.cleanerDataStore.edit { it[Keys.INTRUDER_LOG_ENABLED] = enabled }
     }
 
-    suspend fun setTaskerIntentsEnabled(enabled: Boolean) {
-        context.cleanerDataStore.edit { it[Keys.TASKER_INTENTS_ENABLED] = enabled }
-    }
-
     suspend fun setBatteryLimit80AlertEnabled(enabled: Boolean) {
         context.cleanerDataStore.edit { it[Keys.BATTERY_LIMIT_80_ALERT] = enabled }
     }
@@ -344,7 +338,6 @@ class UserPreferencesRepository(private val context: Context) {
             store[Keys.AUTO_LOCK_TIMEOUT_SEC] = prefs.autoLockTimeoutSec
             store[Keys.DEAD_MAN_SWITCH_DAYS] = prefs.deadManSwitchDays
             store[Keys.INTRUDER_LOG_ENABLED] = prefs.intruderLogEnabled
-            store[Keys.TASKER_INTENTS_ENABLED] = prefs.taskerIntentsEnabled
             store[Keys.BATTERY_LIMIT_80_ALERT] = prefs.batteryLimit80AlertEnabled
             store[Keys.BATTERY_CHARGE_TARGET_PCT] = prefs.batteryChargeTargetPercent
             store[Keys.BATTERY_LOW_ALERT] = prefs.batteryLowAlertEnabled

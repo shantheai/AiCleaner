@@ -3,9 +3,11 @@ package com.example
 import android.content.Intent
 import android.os.Bundle
 import android.os.StrictMode
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +47,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: CleanerViewModel = viewModel()
             val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+
+            LaunchedEffect(prefs.flagSecureEnabled) {
+                if (prefs.flagSecureEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
 
             AiCleanerTheme(
                 themeMode = prefs.themeMode,

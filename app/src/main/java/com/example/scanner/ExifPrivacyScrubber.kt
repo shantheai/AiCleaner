@@ -169,6 +169,14 @@ object ExifPrivacyScrubber {
         }
     }
 
+    const val MAX_SCRUB_BYTES: Long = 35L * 1024L * 1024L
+
+    fun isJpegHeader(bytes: ByteArray): Boolean =
+        bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xD8.toByte() &&
+            bytes[2] == 0xFF.toByte()
+
     suspend fun scrubFile(
         filePath: String,
         overwriteOriginal: Boolean = false
@@ -176,10 +184,24 @@ object ExifPrivacyScrubber {
         try {
             val src = File(filePath)
             if (!src.exists() || !src.isFile) return@withContext false to "File no longer exists."
+            val size = src.length()
+            if (size <= 0L) return@withContext false to "File is empty."
+            if (size > MAX_SCRUB_BYTES) {
+                return@withContext false to "File exceeds 35 MB safe in-memory EXIF scrubbing limit."
+            }
+
+            // Read 4-byte magic header first so non-JPEG containers (PNG/WebP/HEIC) are reported honestly
+            val magic = ByteArray(4)
+            val magicRead = src.inputStream().use { it.read(magic) }
+            if (magicRead < 3 || !isJpegHeader(magic)) {
+                val extLabel = src.extension.ifBlank { "unknown" }.uppercase()
+                return@withContext false to "Lossless EXIF scrubbing supports JPEG files only ($extLabel was left unmodified)."
+            }
+
             val originalBytes = src.readBytes()
             val summary = inspectJpegBytes(originalBytes)
             if (!summary.hasExif) {
-                return@withContext true to "${src.name} already has no EXIF/GPS metadata."
+                return@withContext true to "${src.name} already has no JPEG EXIF/GPS metadata."
             }
             val cleanedBytes = stripJpegMetadataBytes(originalBytes)
             val bytesRemoved = (originalBytes.size - cleanedBytes.size).coerceAtLeast(0)
@@ -193,7 +215,32 @@ object ExifPrivacyScrubber {
                 ).apply { mkdirs() }
                 File(outDir, "clean_${src.name}")
             }
-            targetFile.writeBytes(cleanedBytes)
+
+            // Atomic write: write to sibling temp file, fsync to disk, then rename over target
+            val parentDir = targetFile.parentFile ?: src.parentFile
+            val tempFile = File(parentDir, ".exif_tmp_${System.nanoTime()}_${targetFile.name}")
+            try {
+                java.io.FileOutputStream(tempFile).use { fos ->
+                    fos.write(cleanedBytes)
+                    fos.flush()
+                    fos.fd.sync()
+                }
+                val replaced = if (tempFile.renameTo(targetFile)) {
+                    true
+                } else {
+                    // Fallback on filesystems that disallow rename-over-existing
+                    if (targetFile.exists()) targetFile.delete()
+                    tempFile.renameTo(targetFile)
+                }
+                if (!replaced) {
+                    tempFile.delete()
+                    return@withContext false to "Could not atomically save scrubbed image."
+                }
+            } catch (e: Exception) {
+                if (tempFile.exists()) tempFile.delete()
+                throw e
+            }
+
             true to "Scrubbed $bytesRemoved bytes of EXIF/GPS metadata -> ${targetFile.name}"
         } catch (e: Exception) {
             false to "Failed to scrub EXIF: ${e.localizedMessage ?: "Permission or format error"}"

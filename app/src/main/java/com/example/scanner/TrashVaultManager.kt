@@ -118,44 +118,74 @@ class TrashVaultManager(
     }
 
     suspend fun permanentlyDeleteItem(item: TrashItemEntity): Boolean = withContext(Dispatchers.IO) {
-        try {
+        val removedFromDisk = try {
             val trashedFile = File(item.trashPath)
-            if (trashedFile.exists()) trashedFile.delete()
+            !trashedFile.exists() || trashedFile.delete()
         } catch (_: Exception) {
-            // Best-effort file deletion
+            false
         }
-        historyRepository.deleteTrashItemById(item.id)
-        true
+        if (removedFromDisk) {
+            historyRepository.deleteTrashItemById(item.id)
+        }
+        removedFromDisk
     }
 
     suspend fun emptyTrash(): Pair<Int, Long> = withContext(Dispatchers.IO) {
         val items = historyRepository.getTrashItemsOnce()
+        val trackedPaths = HashSet<String>(items.size)
         var count = 0
         var freed = 0L
         for (item in items) {
-            try {
+            trackedPaths.add(item.trashPath)
+            val removed = try {
                 val f = File(item.trashPath)
-                if (f.exists()) f.delete()
+                !f.exists() || f.delete()
             } catch (_: Exception) {
-                // Skip locked files
+                false
             }
-            count++
-            freed += item.sizeBytes
+            if (removed) {
+                historyRepository.deleteTrashItemById(item.id)
+                count++
+                freed += item.sizeBytes
+            }
         }
-        historyRepository.clearAllTrashItems()
-        count to freed
+        // Sweep any orphaned files left in trashRootDir without a matching Room record
+        val (orphanCount, orphanBytes) = sweepOrphanedTrashFiles(trackedPaths)
+        (count + orphanCount) to (freed + orphanBytes)
     }
 
     suspend fun purgeExpiredItems(): Int = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val items = historyRepository.getTrashItemsOnce()
+        val trackedPaths = items.mapTo(HashSet()) { it.trashPath }
         var purged = 0
         for (item in items) {
             if (item.expiresAtMs <= now) {
-                permanentlyDeleteItem(item)
-                purged++
+                if (permanentlyDeleteItem(item)) {
+                    purged++
+                }
             }
         }
-        purged
+        val (orphanCount, _) = sweepOrphanedTrashFiles(trackedPaths)
+        purged + orphanCount
+    }
+
+    private fun sweepOrphanedTrashFiles(trackedPaths: Set<String>): Pair<Int, Long> {
+        var count = 0
+        var bytes = 0L
+        try {
+            trashRootDir.listFiles()?.forEach { file ->
+                if (file.isFile && file.absolutePath !in trackedPaths) {
+                    val sz = file.length().coerceAtLeast(0L)
+                    if (file.delete()) {
+                        count++
+                        bytes += sz
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Ignore unreadable directory
+        }
+        return count to bytes
     }
 }

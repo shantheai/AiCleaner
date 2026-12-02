@@ -15,6 +15,7 @@ import com.example.data.database.VaultNoteEntity
 import com.example.data.database.VaultTotpEntity
 import com.example.data.database.WhitelistEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class CleanerHistoryRepository(private val dao: CleanerDao) {
 
@@ -123,6 +124,12 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
     suspend fun insertVaultTotp(entry: VaultTotpEntity) = dao.insertVaultTotp(entry)
     suspend fun deleteVaultTotpById(id: Long) = dao.deleteVaultTotpById(id)
 
+    suspend fun clearAllVaultTables() {
+        dao.clearVaultItems()
+        dao.clearVaultNotes()
+        dao.clearVaultTotps()
+    }
+
     // Permission Change Watcher (NEW-28)
     suspend fun getPermissionSnapshotsOnce(): List<AppPermissionSnapshotEntity> = dao.getPermissionSnapshotsOnce()
     suspend fun savePermissionSnapshots(snapshots: List<AppPermissionSnapshotEntity>) = dao.insertPermissionSnapshots(snapshots)
@@ -143,10 +150,12 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
     suspend fun saveIntegrityRecords(records: List<DataIntegrityRecordEntity>) =
         dao.insertIntegrityRecords(records)
 
-    // v4.0: 7-Day Battery Drain & Thermal History Logger
+    // v4.0: 7-Day Battery Drain & Thermal History Logger (dynamic rolling 7-day window)
     fun observeBatteryTelemetryLast7Days(): Flow<List<com.example.data.database.BatteryTelemetryEntity>> {
-        val sevenDaysAgo = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L
-        return dao.observeBatteryTelemetrySince(sevenDaysAgo)
+        return dao.observeBatteryTelemetrySince(0L).map { entries ->
+            val cutoff = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L
+            entries.filter { it.timestampMs >= cutoff }
+        }
     }
 
     suspend fun recordBatteryTelemetryIfDue(
@@ -209,6 +218,7 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
                 if (ongoing != null) {
                     dao.upsertChargingSession(ongoing.copy(isOngoing = false))
                 }
+                val initialValidSample = if (wattageWatts > 0f) 1 else 0
                 dao.upsertChargingSession(
                     com.example.data.database.ChargingSessionEntity(
                         startTimestampMs = nowMs,
@@ -220,15 +230,19 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
                         minTempCelsius = tempCelsius,
                         maxTempCelsius = tempCelsius,
                         plugTypeLabel = plugTypeLabel,
-                        sampleCount = 1,
+                        sampleCount = initialValidSample,
                         isOngoing = true
                     )
                 )
             } else {
-                val nextSamples = (ongoing.sampleCount + 1).coerceAtLeast(1)
-                val nextAvg = if (wattageWatts > 0f) {
-                    ((ongoing.avgPowerWatts * ongoing.sampleCount) + wattageWatts) / nextSamples
-                } else ongoing.avgPowerWatts
+                val (nextSamples, nextAvg) = if (wattageWatts > 0f) {
+                    val prevCount = ongoing.sampleCount.coerceAtLeast(0)
+                    val updatedCount = prevCount + 1
+                    val updatedAvg = ((ongoing.avgPowerWatts * prevCount) + wattageWatts) / updatedCount
+                    updatedCount to updatedAvg
+                } else {
+                    ongoing.sampleCount to ongoing.avgPowerWatts
+                }
                 val nextPeak = maxOf(ongoing.peakPowerWatts, wattageWatts)
                 val nextMinTemp = if (ongoing.minTempCelsius <= 0f) tempCelsius else minOf(ongoing.minTempCelsius, tempCelsius)
                 val nextMaxTemp = maxOf(ongoing.maxTempCelsius, tempCelsius)

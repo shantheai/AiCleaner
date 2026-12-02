@@ -335,6 +335,7 @@ class TFLitePhotoClassifier(
         const val MODEL_ASSET_NAME = "mobilenet_v1_1.0_224_quant.tflite"
         const val LABELS_ASSET_NAME = "labels_mobilenet_quant_v1_224.txt"
         const val DEFAULT_INPUT_SIZE = 224
+        const val MIN_CONFIDENCE_PERCENT = 20
 
         fun decodeQuantizedTopPrediction(
             rawBytes: ByteArray,
@@ -354,6 +355,7 @@ class TFLitePhotoClassifier(
             }
             if (bestIndex < 0 || bestScore <= 0) return null
             val confidence = ((bestScore / 255.0) * 100.0).toInt().coerceIn(1, 99)
+            if (confidence < MIN_CONFIDENCE_PERCENT) return null
             val rawLabel = formatLabel(labels.getOrNull(bestIndex) ?: "Class #$bestIndex")
             return PhotoAiClassification(
                 rawLabel = rawLabel,
@@ -382,6 +384,7 @@ class TFLitePhotoClassifier(
             if (bestIndex < 0 || bestScore <= 0f) return null
             val normalized = if (bestScore > 1f) bestScore / 100f else bestScore
             val confidence = (normalized * 100f).toInt().coerceIn(1, 99)
+            if (confidence < MIN_CONFIDENCE_PERCENT) return null
             val rawLabel = formatLabel(labels.getOrNull(bestIndex) ?: "Class #$bestIndex")
             return PhotoAiClassification(
                 rawLabel = rawLabel,

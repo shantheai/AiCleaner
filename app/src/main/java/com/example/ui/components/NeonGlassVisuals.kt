@@ -34,7 +34,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -49,12 +51,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.FolderSizeInfo
@@ -545,12 +549,25 @@ fun SquarifiedTreemapCanvas(
             .padding(8.dp)
             .testTag("storage_treemap_canvas")
     ) {
-        var computedItems = remember(folders) { emptyList<TreemapRectItem>() }
+        var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+        val computedItems = remember(folders, canvasSize, blockColors) {
+            if (canvasSize.width > 0 && canvasSize.height > 0) {
+                computeTreemapLayout(
+                    folders = folders,
+                    width = canvasSize.width.toFloat(),
+                    height = canvasSize.height.toFloat(),
+                    paletteColors = blockColors
+                )
+            } else {
+                emptyList()
+            }
+        }
 
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(folders) {
+                .onSizeChanged { canvasSize = it }
+                .pointerInput(computedItems) {
                     detectTapGestures { offset ->
                         val hit = computedItems.firstOrNull { it.rect.contains(offset) }
                         if (hit != null) {
@@ -559,10 +576,8 @@ fun SquarifiedTreemapCanvas(
                     }
                 }
         ) {
-            val items = computeTreemapLayout(folders, size.width, size.height, blockColors)
-            computedItems = items
             val gap = 6f
-            items.forEach { item ->
+            computedItems.forEach { item ->
                 val left = item.rect.left + gap / 2f
                 val top = item.rect.top + gap / 2f
                 val w = (item.rect.width - gap).coerceAtLeast(8f)

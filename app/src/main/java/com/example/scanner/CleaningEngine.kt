@@ -69,7 +69,8 @@ class CleaningEngine(private val context: Context) {
                         movedToTrashCount++
                         true
                     } else {
-                        deleteSingleFile(file)
+                        // Do not silently permanently delete when the user opted into Safe Trash Vault
+                        false
                     }
                 } else {
                     deleteSingleFile(file)

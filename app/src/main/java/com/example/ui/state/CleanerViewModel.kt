@@ -269,7 +269,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     val cacheClearSession: StateFlow<CacheClearSessionState> = CacheClearCoordinator.sessionState
 
-    private val _storageSummary = MutableStateFlow(storageProvider.getDeviceStorageSummary())
+    private val _storageSummary = MutableStateFlow(DeviceStorageSummary())
     val storageSummary: StateFlow<DeviceStorageSummary> = _storageSummary.asStateFlow()
 
     private val _scanProgress = MutableStateFlow(ScanProgressState())
@@ -315,7 +315,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     )
     val hasUsageAccess: StateFlow<Boolean> = _hasUsageAccess.asStateFlow()
 
-    private val _deviceHealth = MutableStateFlow(deviceHealthProvider.collectSnapshot())
+    private val _deviceHealth = MutableStateFlow(DeviceHealthReport())
     val deviceHealth: StateFlow<DeviceHealthReport> = _deviceHealth.asStateFlow()
 
     private val _benchmarkProgress = MutableStateFlow(HardwareBenchmarkProgress())
@@ -371,11 +371,14 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private val _decryptedVaultTotps = MutableStateFlow<List<DecryptedTotpEntry>>(emptyList())
     val decryptedVaultTotps: StateFlow<List<DecryptedTotpEntry>> = _decryptedVaultTotps.asStateFlow()
 
-    private val _hasPrimaryPin = MutableStateFlow(duressPinManager.hasPrimaryPin())
+    private val _hasPrimaryPin = MutableStateFlow(false)
     val hasPrimaryPin: StateFlow<Boolean> = _hasPrimaryPin.asStateFlow()
 
-    private val _hasDuressPin = MutableStateFlow(duressPinManager.hasDuressPin())
+    private val _hasDuressPin = MutableStateFlow(false)
     val hasDuressPin: StateFlow<Boolean> = _hasDuressPin.asStateFlow()
+
+    private val _deadManSwitchPendingDays = MutableStateFlow<Int?>(null)
+    val deadManSwitchPendingDays: StateFlow<Int?> = _deadManSwitchPendingDays.asStateFlow()
 
     // Phase 14 & 17: High-Privilege App Monitor & SHA-256 Data Integrity
     private val _highPrivilegeApps = MutableStateFlow<List<HighPrivilegeAppInfo>>(emptyList())
@@ -546,6 +549,8 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             _keystoreAliases.value = KeystoreCryptoManager.listKeystoreAliases()
             StorageAppWidgetProvider.updateAllWidgets(appContext)
             withContext(Dispatchers.IO) {
+                _hasPrimaryPin.value = duressPinManager.hasPrimaryPin()
+                _hasDuressPin.value = duressPinManager.hasDuressPin()
                 _aiModelReady.value = tfliteClassifier.isModelReady()
                 _activeAiModelLabel.value = tfliteClassifier.activeModelDisplayName
                 _offlineUpdateState.value = offlineUpdateManager.inspectCurrentState()
@@ -557,8 +562,12 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     fun onAppBackgrounded() {
         lastBackgroundedMs = System.currentTimeMillis()
-        if (preferences.value.autoLockTimeoutSec == 0) {
+        val prefs = preferences.value
+        if (prefs.autoLockTimeoutSec == 0) {
             lockVaultNow()
+        }
+        if (prefs.clipboardAutoClearSec > 0) {
+            SecureClipboardManager.clearIfSensitiveOnBackground(appContext)
         }
     }
 
@@ -584,13 +593,11 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         }
         lastBackgroundedMs = 0L
 
-        // NEW-15: Opt-in Dead Man's Switch inactivity check
+        // Opt-in Dead Man's Switch inactivity check: prompt user to confirm active or wipe explicitly
+        // (prevents irreversible silent vault wipe from clock skew or vacation travel).
         if (prefs.deadManSwitchDays > 0 && duressPinManager.isDeadManSwitchExpired(prefs.deadManSwitchDays)) {
-            viewModelScope.launch {
-                privateVault.wipeAllVaultFiles()
-                lockVaultNow()
-                showBanner("Dead Man's Switch triggered after ${prefs.deadManSwitchDays} days of inactivity: Private Vault cleared.")
-            }
+            lockVaultNow()
+            _deadManSwitchPendingDays.value = prefs.deadManSwitchDays
         }
 
         if (!prevStorage && nowStorage) {
@@ -1174,6 +1181,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         super.onCleared()
+        scannerEngine.close()
         tfliteClassifier.close()
     }
 
@@ -1189,24 +1197,26 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         }
         viewModelScope.launch {
             _shreddingBusy.value = true
-            var shreddedCount = 0
+            var overwrittenCount = 0
+            var unlinkOnlyCount = 0
             var freedBytes = 0L
             val removedIds = HashSet<String>()
             for (f in targets) {
                 val path = f.absolutePath ?: continue
-                val (ok, bytes) = SecureShredderEngine.shredFile(path)
-                if (ok) {
-                    shreddedCount++
-                    freedBytes += bytes
+                val res = SecureShredderEngine.shredFileDetailed(path)
+                if (res.deleted) {
+                    if (res.wasOverwritten) overwrittenCount++ else unlinkOnlyCount++
+                    freedBytes += res.bytesFreed
                     removedIds.add(f.id)
                 }
             }
+            val totalDeleted = overwrittenCount + unlinkOnlyCount
             if (removedIds.isNotEmpty()) {
                 pruneDeletedIdsFromState(removedIds)
                 historyRepository.recordClean(
                     CleanHistoryEntity(
                         timestampMs = System.currentTimeMillis(),
-                        filesRemoved = shreddedCount,
+                        filesRemoved = totalDeleted,
                         bytesFreed = freedBytes,
                         duplicatesReviewed = 0,
                         protectedTouched = 0
@@ -1214,7 +1224,16 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             _shreddingBusy.value = false
-            showBanner("Best-effort 2-pass overwrite completed for $shreddedCount file(s) (${FormatUtils.formatBytes(freedBytes)}). Flash storage may retain residual traces until TRIM completes.")
+            val summaryMsg = when {
+                totalDeleted == 0 -> "Could not delete selected file(s). Verify storage access permissions."
+                unlinkOnlyCount > 0 && overwrittenCount > 0 ->
+                    "Best-effort 2-pass overwrite completed for $overwrittenCount file(s); $unlinkOnlyCount file(s) over 120 MB were standard-deleted without overwrite (${FormatUtils.formatBytes(freedBytes)}). Flash wear-leveling may retain residual blocks."
+                unlinkOnlyCount > 0 ->
+                    "$unlinkOnlyCount file(s) exceeded the 120 MB overwrite cap and were deleted normally without overwrite (${FormatUtils.formatBytes(freedBytes)})."
+                else ->
+                    "Best-effort 2-pass overwrite completed for $overwrittenCount file(s) (${FormatUtils.formatBytes(freedBytes)}). Flash storage may retain residual traces until TRIM completes."
+            }
+            showBanner(summaryMsg)
             refreshStorageStats()
         }
     }
@@ -1222,11 +1241,18 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     // Residual Leftover Folder Cleaner & .thumbnails / 0-byte Sweeper
     fun cleanResidualFolder(folder: ResidualFolderInfo) {
         viewModelScope.launch {
-            val (count, freed) = ResidualLeftoverHunter.deleteResidualFolder(folder.folderPath)
-            _scanResult.update { cur ->
-                cur.copy(residualFolders = cur.residualFolders.filterNot { it.folderPath == folder.folderPath })
+            val (count, freed) = ResidualLeftoverHunter.deleteResidualFolder(
+                folderPath = folder.folderPath,
+                whitelistRules = whitelistRules.value
+            )
+            if (count == 0 && freed == 0L) {
+                showBanner("Skipped '${folder.displayName}' (protected or whitelisted path).")
+            } else {
+                _scanResult.update { cur ->
+                    cur.copy(residualFolders = cur.residualFolders.filterNot { it.folderPath == folder.folderPath })
+                }
+                showBanner("Cleaned leftover '${folder.displayName}' ($count files, ${FormatUtils.formatBytes(freed)} freed).")
             }
-            showBanner("Cleaned leftover '${folder.displayName}' ($count files, ${FormatUtils.formatBytes(freed)} freed).")
             refreshStorageStats()
         }
     }
@@ -1339,6 +1365,10 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     // AES-256-GCM Private Encrypted Vault (Phase 12: Files, Primary/Duress PIN, Secure Notes, Offline 2FA)
     fun unlockVaultViaBiometric() {
+        if (_hasDuressPin.value) {
+            showBanner("Enter your Vault PIN while Duress PIN protection is enabled.")
+            return
+        }
         _vaultIsDecoy.value = false
         _vaultUnlocked.value = true
         duressPinManager.recordVaultAccessNow()
@@ -1346,12 +1376,20 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         _keystoreAliases.value = KeystoreCryptoManager.listKeystoreAliases()
     }
 
-    fun authenticateVaultPin(enteredPin: String): PinAuthOutcome {
-        val outcome = duressPinManager.authenticatePin(enteredPin)
+    fun getVaultPinLockoutRemainingSec(): Int {
+        val remMs = duressPinManager.getLockoutRemainingMs()
+        return if (remMs <= 0L) 0 else ((remMs + 999L) / 1000L).toInt()
+    }
+
+    suspend fun authenticateVaultPin(enteredPin: String): PinAuthOutcome {
+        val outcome = withContext(Dispatchers.Default) {
+            duressPinManager.authenticatePin(enteredPin)
+        }
         when (outcome) {
             PinAuthOutcome.PRIMARY_VAULT -> {
                 _vaultIsDecoy.value = false
                 _vaultUnlocked.value = true
+                _deadManSwitchPendingDays.value = null
                 refreshDecryptedVaultContent(isDecoy = false)
             }
             PinAuthOutcome.DECOY_VAULT -> {
@@ -1375,6 +1413,39 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         return outcome
     }
 
+    fun confirmDeadManSwitchWipe() {
+        val days = _deadManSwitchPendingDays.value ?: preferences.value.deadManSwitchDays
+        _deadManSwitchPendingDays.value = null
+        viewModelScope.launch {
+            privateVault.wipeAllVaultFiles()
+            lockVaultNow()
+            duressPinManager.recordVaultAccessNow()
+            showBanner("Dead Man's Switch confirmed after $days days of inactivity: Private Vault cleared.")
+        }
+    }
+
+    suspend fun resetDeadManSwitchWithPin(enteredPin: String): Boolean {
+        if (!_hasPrimaryPin.value) {
+            duressPinManager.recordVaultAccessNow()
+            _deadManSwitchPendingDays.value = null
+            showBanner("Activity confirmed. Dead Man's Switch inactivity timer reset.")
+            return true
+        }
+        val verified = withContext(Dispatchers.Default) {
+            duressPinManager.verifyPrimaryPin(enteredPin)
+        }
+        if (verified) {
+            duressPinManager.recordVaultAccessNow()
+            _deadManSwitchPendingDays.value = null
+            showBanner("Primary PIN verified. Dead Man's Switch inactivity timer reset.")
+        } else if (preferences.value.intruderLogEnabled) {
+            viewModelScope.launch {
+                historyRepository.recordIntruderLog("Failed Dead Man's Switch PIN check")
+            }
+        }
+        return verified
+    }
+
     fun lockVaultNow() {
         _vaultUnlocked.value = false
         _vaultIsDecoy.value = false
@@ -1382,23 +1453,43 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         _decryptedVaultTotps.value = emptyList()
     }
 
-    fun setPrimaryVaultPin(pin: String) {
-        val (ok, msg) = duressPinManager.setPrimaryPin(pin)
-        _hasPrimaryPin.value = duressPinManager.hasPrimaryPin()
-        if (ok) {
-            _vaultUnlocked.value = true
-            _vaultIsDecoy.value = false
+    fun setPrimaryVaultPin(currentPin: String, newPin: String) {
+        if (_vaultIsDecoy.value) {
+            showBanner("Vault PIN settings cannot be changed from a Decoy session.")
+            return
         }
-        showBanner(msg)
+        viewModelScope.launch {
+            val (ok, msg) = withContext(Dispatchers.Default) {
+                duressPinManager.setPrimaryPin(newPin, currentPin)
+            }
+            _hasPrimaryPin.value = duressPinManager.hasPrimaryPin()
+            if (ok) {
+                _vaultUnlocked.value = true
+                _vaultIsDecoy.value = false
+            }
+            showBanner(msg)
+        }
     }
 
     fun setDuressVaultPin(pin: String) {
-        val (_, msg) = duressPinManager.setDuressPin(pin)
-        _hasDuressPin.value = duressPinManager.hasDuressPin()
-        showBanner(msg)
+        if (_vaultIsDecoy.value) {
+            showBanner("Duress PIN cannot be modified from a Decoy session.")
+            return
+        }
+        viewModelScope.launch {
+            val (_, msg) = withContext(Dispatchers.Default) {
+                duressPinManager.setDuressPin(pin)
+            }
+            _hasDuressPin.value = duressPinManager.hasDuressPin()
+            showBanner(msg)
+        }
     }
 
     fun clearDuressVaultPin() {
+        if (_vaultIsDecoy.value) {
+            showBanner("Duress PIN cannot be removed from a Decoy session.")
+            return
+        }
         duressPinManager.clearDuressPin()
         _hasDuressPin.value = false
         showBanner("Duress PIN removed.")
@@ -1557,7 +1648,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     removedIds.add(file.id)
                 }
             }
-            val cleanedDirs = if (emptyDirs.isNotEmpty()) EmptyFolderSweeper.deleteEmptyFolders(emptyDirs) else 0
+            val cleanedDirs = if (emptyDirs.isNotEmpty()) {
+                EmptyFolderSweeper.deleteEmptyFolders(emptyDirs, whitelistRules = whitelistRules.value)
+            } else 0
             if (removedIds.isNotEmpty()) {
                 pruneDeletedIdsFromState(removedIds)
                 historyRepository.recordClean(
@@ -2262,7 +2355,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         viewModelScope.launch {
-            val removed = EmptyFolderSweeper.deleteEmptyFolders(paths)
+            val removed = EmptyFolderSweeper.deleteEmptyFolders(paths, whitelistRules = whitelistRules.value)
             _scanResult.update { it.copy(emptyFolders = emptyList()) }
             showBanner("Cleaned $removed empty leftover folder(s).")
         }
@@ -2651,7 +2744,6 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         )
     }
     fun setIntruderLogEnabled(v: Boolean) = viewModelScope.launch { prefsRepository.setIntruderLogEnabled(v) }
-    fun setTaskerIntentsEnabled(v: Boolean) = viewModelScope.launch { prefsRepository.setTaskerIntentsEnabled(v) }
     fun setScheduledMonitorEnabled(enabled: Boolean) = viewModelScope.launch {
         prefsRepository.setScheduledMonitorEnabled(enabled)
         StorageMonitorJobService.scheduleOrCancel(appContext, enabled)

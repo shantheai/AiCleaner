@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -133,8 +134,8 @@ fun SwipeReviewScreen(
             .take(8)
     }
 
-    var activeFilter by remember { mutableStateOf(SwipeDeckFilter.SMART) }
-    var selectedMonth by remember { mutableStateOf<String?>(null) }
+    var activeFilter by rememberSaveable { mutableStateOf(SwipeDeckFilter.SMART) }
+    var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
 
     val reviewDeck = remember(allPhotoCandidates, activeFilter, selectedMonth) {
         val monthFiltered = if (selectedMonth != null) {
@@ -167,8 +168,14 @@ fun SwipeReviewScreen(
         categoryFiltered.take(120)
     }
 
-    var currentIndex by remember(activeFilter, selectedMonth, reviewDeck.size) { mutableIntStateOf(0) }
-    val queuedForTrash = remember { mutableStateListOf<ScannedFile>() }
+    var currentIndex by rememberSaveable(activeFilter, selectedMonth, reviewDeck.size) { mutableIntStateOf(0) }
+    var savedQueuedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val queuedForTrash = remember(allPhotoCandidates) {
+        mutableStateListOf<ScannedFile>().apply {
+            val lookup = allPhotoCandidates.associateBy { it.id }
+            savedQueuedIds.mapNotNullTo(this) { lookup[it] }
+        }
+    }
     val decisionHistory = remember { mutableStateListOf<SwipeDecisionEntry>() }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var showReviewSheet by remember { mutableStateOf(false) }
@@ -187,6 +194,7 @@ fun SwipeReviewScreen(
         val item = reviewDeck[currentIndex]
         if (trash && queuedForTrash.none { it.id == item.id }) {
             queuedForTrash.add(item)
+            savedQueuedIds = queuedForTrash.map { it.id }
         }
         decisionHistory.add(SwipeDecisionEntry(item, trash))
         currentIndex++
@@ -199,6 +207,7 @@ fun SwipeReviewScreen(
         currentIndex = (currentIndex - 1).coerceAtLeast(0)
         if (last.trashed) {
             queuedForTrash.removeAll { it.id == last.file.id }
+            savedQueuedIds = queuedForTrash.map { it.id }
         }
         dragOffsetX = 0f
     }

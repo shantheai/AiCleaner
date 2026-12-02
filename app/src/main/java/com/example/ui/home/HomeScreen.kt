@@ -180,12 +180,12 @@ fun HomeScreen(
                 StorageBarSegment("System", otherUsedBytes, Color.White.copy(alpha = if (palette.isDark) 0.24f else 0.35f))
             )
         } else {
-            val used = storageSummary.usedBytes.coerceAtLeast(1L)
-            listOf(
-                StorageBarSegment("Used", (used * 0.55).toLong(), palette.primary),
-                StorageBarSegment("Apps", (used * 0.25).toLong(), palette.secondary),
-                StorageBarSegment("System", (used * 0.20).toLong(), Color.White.copy(alpha = if (palette.isDark) 0.22f else 0.30f))
-            )
+            val used = storageSummary.usedBytes.coerceAtLeast(0L)
+            if (used > 0L) {
+                listOf(StorageBarSegment("Used", used, palette.primary))
+            } else {
+                emptyList()
+            }
         }
     }
 

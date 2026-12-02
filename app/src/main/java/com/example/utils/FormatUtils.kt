@@ -56,21 +56,6 @@ object FormatUtils {
         return when (language) {
             com.example.domain.model.AppLanguage.ENGLISH -> getGreeting(false, hourOfDay)
             com.example.domain.model.AppLanguage.HINDI -> getGreeting(true, hourOfDay)
-            com.example.domain.model.AppLanguage.MARATHI -> when (hourOfDay) {
-                in 5..11 -> "शुभ प्रभात"
-                in 12..16 -> "नमस्कार"
-                else -> "शुभ संध्याकाळ"
-            }
-            com.example.domain.model.AppLanguage.TAMIL -> when (hourOfDay) {
-                in 5..11 -> "காலை வணக்கம்"
-                in 12..16 -> "வணக்கம்"
-                else -> "மாலை வணக்கம்"
-            }
-            com.example.domain.model.AppLanguage.BENGALI -> when (hourOfDay) {
-                in 5..11 -> "সুপ্রভাত"
-                in 12..16 -> "নমস্কার"
-                else -> "শুভ সন্ধ্যা"
-            }
         }
     }
 
