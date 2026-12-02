@@ -43,15 +43,24 @@ class VaultSecurityRobolectricTest {
         assertTrue(goodChange)
         assertTrue(manager.verifyPrimaryPin("1357"))
 
-        // Trigger exponential lockout after 6 failed attempts (5 free + 1st locked)
-        repeat(6) {
-            assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("9999"))
+        // Trigger exponential lockout on the 5th failed attempt (MAX_FREE_ATTEMPTS = 5 -> 30s lockout)
+        val baseTime = System.currentTimeMillis()
+        repeat(5) {
+            assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("9999", nowMs = baseTime))
         }
-        assertTrue(manager.getLockoutRemainingMs() > 0L)
-        assertEquals(6, manager.getFailedAttemptsCount())
+        assertEquals(5, manager.getFailedAttemptsCount())
+        assertTrue(manager.getLockoutRemainingMs(nowMs = baseTime) >= DuressPinManager.BASE_LOCKOUT_MS)
 
-        // Even the correct PIN is rejected while locked out
-        assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("1357"))
+        // During active lockout, both wrong and correct PINs are rejected without incrementing failures
+        assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("9999", nowMs = baseTime + 1_000L))
+        assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("1357", nowMs = baseTime + 1_000L))
+        assertEquals(5, manager.getFailedAttemptsCount())
+
+        // After lockout expires, another failed attempt increments to 6 and escalates lockout to 60s
+        val afterFirstLockout = baseTime + DuressPinManager.BASE_LOCKOUT_MS + 1_000L
+        assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("9999", nowMs = afterFirstLockout))
+        assertEquals(6, manager.getFailedAttemptsCount())
+        assertTrue(manager.getLockoutRemainingMs(nowMs = afterFirstLockout) >= DuressPinManager.BASE_LOCKOUT_MS * 2)
     }
 
     @Test

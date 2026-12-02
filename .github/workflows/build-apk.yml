@@ -19,11 +19,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Temurin Java 17
+      - name: Set up Temurin Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
@@ -50,7 +50,35 @@ jobs:
           fi
 
       - name: Run JVM & Robolectric unit test suite
+        env:
+          GRADLE_OPTS: -Djava.awt.headless=true
         run: gradle :app:testDebugUnitTest --stacktrace --no-daemon
+
+      - name: Print failed unit test details
+        if: failure()
+        run: |
+          set +e
+          TEST_RESULTS_DIR="app/build/test-results/testDebugUnitTest"
+          if [ -d "$TEST_RESULTS_DIR" ]; then
+            echo "### Failed Unit Test Details" >> "$GITHUB_STEP_SUMMARY"
+            for f in "$TEST_RESULTS_DIR"/TEST-*.xml; do
+              if grep -qE '<failure|<error' "$f"; then
+                echo "==== $(basename "$f") ===="
+                cat "$f"
+                echo ""
+                echo "- \`$(basename "$f")\` failed (see uploaded HTML report artifact)" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            done
+          fi
+
+      - name: Upload unit test HTML report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          retention-days: 14
+          if-no-files-found: ignore
 
   build-release:
     needs: verify
@@ -63,11 +91,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Set up Temurin Java 17
+      - name: Set up Temurin Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Verify Java environment
         run: |
