@@ -348,16 +348,22 @@ fun PrivacyCenterScreen(
             }
 
             item {
+                val supportsAllFiles = com.example.utils.PermissionHelper.supportsAllFilesAccess()
                 val effectiveStatus = when {
+                    !supportsAllFiles -> "ANDROID 11+ ONLY (SAF)"
                     preferences.safOnlyMode -> "PAUSED (SAF-ONLY)"
                     hasFullStorageAccess -> "GRANTED"
                     else -> "NOT GRANTED"
                 }
                 PermissionTransparencyCard(
                     title = "All Files Access (MANAGE_EXTERNAL_STORAGE)",
-                    granted = hasFullStorageAccess && !preferences.safOnlyMode,
+                    granted = supportsAllFiles && hasFullStorageAccess && !preferences.safOnlyMode,
                     statusLabel = effectiveStatus,
-                    whyUsed = "Enables full offline scanning of shared device storage for junk files, exact duplicates, obsolete APKs, empty folders, and uninstalled app leftovers.",
+                    whyUsed = if (supportsAllFiles) {
+                        "Enables full offline scanning of shared device storage for junk files, exact duplicates, obsolete APKs, empty folders, and uninstalled app leftovers."
+                    } else {
+                        "All Files Access requires Android 11+. On Android 7–10, AI Cleaner uses Storage Access Framework (SAF) folders and Photo Picker without requesting legacy storage permissions."
+                    },
                     whatWeAccess = listOf(
                         "Shared internal storage files & folders you choose to scan locally",
                         "Empty directories and orphaned leftovers from uninstalled apps"
@@ -367,7 +373,11 @@ fun PrivacyCenterScreen(
                         "Upload any file, photo, or filename off your device (zero INTERNET permission)",
                         "Auto-delete personal media without your explicit confirmation"
                     ),
-                    actionLabel = if (hasFullStorageAccess) "Manage / Revoke" else "Grant All Files Access",
+                    actionLabel = when {
+                        !supportsAllFiles -> "Select SAF Folder"
+                        hasFullStorageAccess -> "Manage / Revoke"
+                        else -> "Grant All Files Access"
+                    },
                     onAction = onManageStoragePermission
                 )
             }

@@ -123,7 +123,9 @@ enum class PinAuthOutcome {
 data class DeviceStorageSummary(
     val totalBytes: Long = 0L,
     val usedBytes: Long = 0L,
-    val freeBytes: Long = 0L
+    val freeBytes: Long = 0L,
+    val volumeCount: Int = 1,
+    val hasRemovableStorage: Boolean = false
 ) {
     val usedPercent: Int
         get() = if (totalBytes > 0L) ((usedBytes.toDouble() / totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100) else 0
@@ -401,7 +403,9 @@ data class ScanResultSummary(
     val misnamedFilesCount: Int = 0,
     val elapsedDurationMs: Long = 0L,
     val coverageSummary: String = "",
-    val skippedCategoriesNote: String? = null
+    val skippedCategoriesNote: String? = null,
+    val wasFileScanTruncated: Boolean = false,
+    val scannedFileCap: Int? = null
 ) {
     val potentiallyRecoverableBytes: Long get() = safeToCleanBytes + reviewFirstBytes
     val safeFiles: List<ScannedFile> get() = files.filter { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }

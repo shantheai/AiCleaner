@@ -129,7 +129,7 @@ fun WhitelistScreen(
                                 when (selectedType) {
                                     "FOLDER" -> "Folder path or name (e.g. WorkDocs, DCIM/Family)"
                                     "EXTENSION" -> "Extension without dot (e.g. pdf, docx, mp3)"
-                                    else -> "Filename keyword (e.g. passport, invoice)"
+                                    else -> "Filename, wildcard (*, ?), or keyword (e.g. IMG_*.jpg, passport)"
                                 }
                             )
                         },

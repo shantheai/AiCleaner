@@ -1,5 +1,6 @@
 package com.example.data.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -178,7 +179,9 @@ data class AutomationRuleEntity(
     val scheduleLabel: String = "Storage > 90%",
     val actionType: String = "CLEAN_TRASH",
     val lastRunMs: Long = 0L,
-    val lastResultSummary: String = "Never run yet"
+    val lastResultSummary: String = "Never run yet",
+    @ColumnInfo(defaultValue = "-1") val scheduleHour: Int = -1,
+    @ColumnInfo(defaultValue = "0") val scheduleDayOfWeek: Int = 0
 )
 
 /**

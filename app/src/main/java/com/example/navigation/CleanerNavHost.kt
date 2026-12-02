@@ -519,6 +519,11 @@ fun CleanerAppRoot(
     }
 
     fun requestFullStorageAccessNow() {
+        if (!PermissionHelper.supportsAllFilesAccess()) {
+            viewModel.showBanner("All Files Access requires Android 11+. Select a folder safely via SAF.")
+            safFolderLauncher.launch(null)
+            return
+        }
         if (hasStorageAccess) {
             openAllFilesAccessSettingsNow()
         } else {
@@ -1494,8 +1499,8 @@ fun CleanerAppRoot(
                                 onGetLockoutRemainingSec = { viewModel.getVaultPinLockoutRemainingSec() },
                                 onLockNow = { viewModel.lockVaultNow() },
                                 onSetPrimaryPin = { currentPin, newPin -> viewModel.setPrimaryVaultPin(currentPin, newPin) },
-                                onSetDuressPin = { pin -> viewModel.setDuressVaultPin(pin) },
-                                onClearDuressPin = { viewModel.clearDuressVaultPin() },
+                                onSetDuressPin = { currentPrimaryPin, pin -> viewModel.setDuressVaultPin(currentPrimaryPin, pin) },
+                                onClearDuressPin = { currentPrimaryPin -> viewModel.clearDuressVaultPin(currentPrimaryPin) },
                                 onAddMediaToVault = { isDecoy ->
                                     pendingVaultIsDecoy = isDecoy
                                     vaultPhotoPickerLauncher.launch(
@@ -1949,15 +1954,24 @@ fun CleanerAppRoot(
                 }
             },
             confirmButton = {
+                val supportsAllFiles = PermissionHelper.supportsAllFilesAccess()
                 TextButton(
                     onClick = {
                         showStoragePermissionDialog = false
                         viewModel.acceptStorageDisclosure()
-                        openAllFilesAccessSettingsNow()
+                        if (supportsAllFiles) {
+                            openAllFilesAccessSettingsNow()
+                        } else {
+                            safFolderLauncher.launch(null)
+                        }
                     },
                     modifier = Modifier.testTag("disclosure_allow_all_files_btn")
                 ) {
-                    Text("Allow All Files Access", color = palette.primary, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (supportsAllFiles) "Allow All Files Access" else "Select Folder (SAF)",
+                        color = palette.primary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {

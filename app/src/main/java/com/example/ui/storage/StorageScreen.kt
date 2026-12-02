@@ -211,37 +211,45 @@ fun StorageScreen(
             }
 
             item {
+                val supportsAllFiles = com.example.utils.PermissionHelper.supportsAllFilesAccess()
                 LiquidGlassCard(
                     cornerRadius = 20.dp,
                     contentPadding = 16.dp,
-                    accentBorder = if (!hasFullStorageAccess) palette.primary else null
+                    accentBorder = if (!hasFullStorageAccess && supportsAllFiles) palette.primary else null
                 ) {
                     Text(
-                        text = if (hasFullStorageAccess) {
-                            FormatUtils.bilingual(
+                        text = when {
+                            hasFullStorageAccess -> FormatUtils.bilingual(
                                 "All Files Access Active",
                                 "ऑल फ़ाइल्स एक्सेस सक्रिय है",
                                 hindi
                             )
-                        } else {
-                            FormatUtils.bilingual("Enable All Files Access", "ऑल फ़ाइल्स एक्सेस चालू करें", hindi)
+                            !supportsAllFiles -> FormatUtils.bilingual(
+                                "SAF Folder Mode (Android 7–10)",
+                                "SAF फ़ोल्डर मोड (Android 7–10)",
+                                hindi
+                            )
+                            else -> FormatUtils.bilingual("Enable All Files Access", "ऑल फ़ाइल्स एक्सेस चालू करें", hindi)
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = if (hasFullStorageAccess) palette.success else palette.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (hasFullStorageAccess) {
-                            "Full offline device scanning is enabled for junk files, duplicates, empty folders, and uninstalled app leftovers." +
-                                if (grantedFolders.isNotEmpty()) " (${grantedFolders.size} SAF folder(s) also linked.)" else ""
-                        } else {
-                            "Grant All Files Access for full deep storage cleaning (junk, empty folders, uninstalled leftovers), or use SAF & Photo Picker fallback below."
+                        text = when {
+                            hasFullStorageAccess ->
+                                "Full offline device scanning is enabled for junk files, duplicates, empty folders, and uninstalled app leftovers." +
+                                    if (grantedFolders.isNotEmpty()) " (${grantedFolders.size} SAF folder(s) also linked.)" else ""
+                            !supportsAllFiles ->
+                                "All Files Access requires Android 11+. On Android 7–10, select folders via SAF or use Photo Picker below for safe offline scanning."
+                            else ->
+                                "Grant All Files Access for full deep storage cleaning (junk, empty folders, uninstalled leftovers), or use SAF & Photo Picker fallback below."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    if (!hasFullStorageAccess) {
+                    if (!hasFullStorageAccess && supportsAllFiles) {
                         GlassCTA(
                             text = FormatUtils.bilingual("Grant All Files Access", "ऑल फ़ाइल्स एक्सेस दें", hindi),
                             icon = Icons.Rounded.FolderOpen,

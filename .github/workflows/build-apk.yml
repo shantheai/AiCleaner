@@ -3,6 +3,8 @@ name: Android Signed Release Build (APK & AAB)
 on:
   push:
     branches: [ main ]
+    tags:
+      - 'v*'
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -77,6 +79,20 @@ jobs:
         with:
           name: unit-test-report
           path: app/build/reports/tests/testDebugUnitTest
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Run Android Lint static analysis
+        env:
+          GRADLE_OPTS: -Djava.awt.headless=true
+        run: gradle :app:lintDebug --stacktrace --no-daemon
+
+      - name: Upload Android Lint report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: app/build/reports/lint-results-debug.*
           retention-days: 14
           if-no-files-found: ignore
 
@@ -272,6 +288,7 @@ jobs:
 
       - name: Prepare Release assets
         id: prepare_assets
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           APK_SRC="app/build/outputs/apk/release/app-release.apk"
@@ -299,6 +316,7 @@ jobs:
 
       - name: Publish signed APK & AAB to GitHub Releases
         id: publish_release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -411,6 +429,10 @@ jobs:
               echo "| Upload APK Artifact | $UPLOAD_APK_OUTCOME |"
               echo "| Upload AAB Artifact | $UPLOAD_AAB_OUTCOME |"
               echo "| Publish GitHub Release | $RELEASE_OUTCOME |"
+              if [ "$RELEASE_OUTCOME" = "skipped" ]; then
+                echo ""
+                echo "> Regular pushes to \`main\` build and upload signed APK/AAB workflow artifacts without publishing a public Release. Push a version tag (e.g. \`v2.1.5\`) or trigger \`workflow_dispatch\` to publish."
+              fi
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 

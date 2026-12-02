@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.example.domain.model.DeviceStorageSummary
@@ -28,17 +29,62 @@ data class RawFileMetadata(
 
 class DeviceStorageProvider(private val context: Context) {
 
+    /**
+     * L-4 Multi-Volume Storage Summary:
+     * Queries primary internal storage via StatFs and inspects mounted removable volumes
+     * via StorageManager (API 30+ `StorageVolume.directory`) so SD cards are reflected
+     * without double-counting the primary emulated volume.
+     */
     fun getDeviceStorageSummary(): DeviceStorageSummary {
         return try {
             val dataDir = Environment.getDataDirectory()
-            val stat = StatFs(dataDir.path)
-            val total = stat.totalBytes
-            val free = stat.availableBytes
+            val primaryStat = StatFs(dataDir.path)
+            var total = primaryStat.totalBytes
+            var free = primaryStat.availableBytes
+            var volumeCount = 1
+            var hasRemovable = false
+
+            try {
+                val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+                if (storageManager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val primaryCanonical = try {
+                        Environment.getExternalStorageDirectory().canonicalPath
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    for (vol in storageManager.storageVolumes) {
+                        if (vol.isPrimary || vol.state != Environment.MEDIA_MOUNTED) continue
+                        val dir = vol.directory ?: continue
+                        val volPath = try {
+                            dir.canonicalPath
+                        } catch (_: Exception) {
+                            dir.absolutePath
+                        }
+                        if (volPath.isBlank() || volPath == primaryCanonical) continue
+                        try {
+                            val volStat = StatFs(volPath)
+                            if (volStat.totalBytes > 0L) {
+                                total += volStat.totalBytes
+                                free += volStat.availableBytes
+                                volumeCount++
+                                if (vol.isRemovable) hasRemovable = true
+                            }
+                        } catch (_: Exception) {
+                            // Unreadable secondary volume; skip safely
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Fallback to primary internal StatFs totals
+            }
+
             val used = (total - free).coerceAtLeast(0L)
             DeviceStorageSummary(
                 totalBytes = total,
                 usedBytes = used,
-                freeBytes = free
+                freeBytes = free,
+                volumeCount = volumeCount,
+                hasRemovableStorage = hasRemovable
             )
         } catch (_: Exception) {
             DeviceStorageSummary(totalBytes = 0L, usedBytes = 0L, freeBytes = 0L)
@@ -93,27 +139,35 @@ class DeviceStorageProvider(private val context: Context) {
      * when Full Storage Access has been granted by the user.
      * Respects [maxDepth] and [includeHiddenFiles], while ALWAYS allowing `.thumbnails` / `.thumbdata`
      * so hidden gallery thumbnail bloat is detected even during Normal scans.
+     *
+     * @return `true` if traversal stopped early because [maxFiles] was reached (M-7 truncation flag),
+     *   `false` if traversal finished completely.
      */
     suspend fun enumerateExternalStorage(
         maxFiles: Int = 25_000,
         maxDepth: Int = 16,
         includeHiddenFiles: Boolean = true,
         onFileFound: (RawFileMetadata) -> Unit
-    ) {
+    ): Boolean {
         val root = try {
             Environment.getExternalStorageDirectory()
         } catch (_: Exception) {
             null
-        } ?: return
+        } ?: return false
 
-        if (!root.exists() || !root.isDirectory || !root.canRead()) return
+        if (!root.exists() || !root.isDirectory || !root.canRead()) return false
 
         val rootPath = root.absolutePath.trimEnd('/')
         val stack = ArrayDeque<Pair<File, Int>>()
         stack.addLast(root to 0)
         var scannedCount = 0
+        var truncated = false
 
-        while (stack.isNotEmpty() && scannedCount < maxFiles) {
+        while (stack.isNotEmpty()) {
+            if (scannedCount >= maxFiles) {
+                truncated = true
+                break
+            }
             currentCoroutineContext().ensureActive()
             val (currentDir, depth) = stack.removeLast()
             val children = try {
@@ -125,7 +179,6 @@ class DeviceStorageProvider(private val context: Context) {
             } ?: continue
 
             for (child in children) {
-                if (scannedCount >= maxFiles) break
                 currentCoroutineContext().ensureActive()
                 val childName = child.name
                 val lowerName = childName.lowercase()
@@ -148,6 +201,10 @@ class DeviceStorageProvider(private val context: Context) {
                         stack.addLast(child to (depth + 1))
                     }
                 } else if (child.isFile) {
+                    if (scannedCount >= maxFiles) {
+                        truncated = true
+                        break
+                    }
                     val parentRel = relativePath.substringBeforeLast('/', "Internal Storage")
                     scannedCount++
                     onFileFound(
@@ -166,7 +223,9 @@ class DeviceStorageProvider(private val context: Context) {
                     )
                 }
             }
+            if (truncated) break
         }
+        return truncated
     }
 
     suspend fun enumerateSafTree(
@@ -293,17 +352,31 @@ class DeviceStorageProvider(private val context: Context) {
         return afterColon.ifBlank { "Internal Storage Folder" }
     }
 
-    private fun guessMimeFromName(name: String): String {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return when (ext) {
-            "jpg", "jpeg", "png", "webp", "heic", "gif", "bmp" -> "image/$ext"
-            "mp4", "mkv", "mov", "avi", "webm", "3gp" -> "video/$ext"
-            "mp3", "wav", "m4a", "flac", "ogg", "aac" -> "audio/$ext"
-            "pdf" -> "application/pdf"
-            "apk" -> "application/vnd.android.package-archive"
-            "zip", "rar", "7z", "tar", "gz" -> "application/zip"
-            "txt", "log", "tmp", "temp", "bak", "cache" -> "text/plain"
-            else -> "application/octet-stream"
+    companion object {
+        /**
+         * L-10 Accurate MIME type inference by filename extension.
+         */
+        fun guessMimeFromName(name: String): String {
+            val ext = name.substringAfterLast('.', "").lowercase()
+            return when (ext) {
+                "jpg", "jpeg" -> "image/jpeg"
+                "png", "webp", "heic", "heif", "gif", "bmp" -> "image/$ext"
+                "mp4", "mkv", "mov", "avi", "webm", "3gp" -> "video/$ext"
+                "mp3" -> "audio/mpeg"
+                "wav", "m4a", "flac", "ogg", "aac", "opus" -> "audio/$ext"
+                "pdf" -> "application/pdf"
+                "apk" -> "application/vnd.android.package-archive"
+                "zip" -> "application/zip"
+                "rar" -> "application/vnd.rar"
+                "7z" -> "application/x-7z-compressed"
+                "tar" -> "application/x-tar"
+                "gz" -> "application/gzip"
+                "bz2" -> "application/x-bzip2"
+                "xz" -> "application/x-xz"
+                "iso" -> "application/x-iso9660-image"
+                "txt", "log", "tmp", "temp", "bak", "cache", "csv" -> "text/plain"
+                else -> "application/octet-stream"
+            }
         }
     }
 }

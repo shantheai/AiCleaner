@@ -243,6 +243,7 @@ fun SettingsScreen(
                                 icon = Icons.Outlined.Storage,
                                 iconTint = palette.textPrimary,
                                 trailingText = when {
+                                    !com.example.utils.PermissionHelper.supportsAllFilesAccess() -> "Android 11+ (SAF)"
                                     preferences.safOnlyMode -> "SAF-only"
                                     hasFullStorageAccess -> "Allowed"
                                     else -> "Not granted"

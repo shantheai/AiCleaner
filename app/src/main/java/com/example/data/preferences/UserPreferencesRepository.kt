@@ -313,41 +313,50 @@ class UserPreferencesRepository(private val context: Context) {
         context.cleanerDataStore.edit { it.clear() }
     }
 
-    suspend fun restorePreferences(prefs: UserPreferences) {
+    suspend fun restorePreferences(
+        prefs: UserPreferences,
+        presentKeys: Set<String> = emptySet()
+    ) {
+        val writeAll = presentKeys.isEmpty()
+        fun shouldWrite(jsonKey: String): Boolean = writeAll || jsonKey in presentKeys
+
         context.cleanerDataStore.edit { store ->
-            store[Keys.THEME_MODE] = prefs.themeMode.id
-            store[Keys.REDUCED_TRANSPARENCY] = prefs.reducedTransparency
-            store[Keys.REDUCED_MOTION] = prefs.reducedMotion
-            store[Keys.PERFORMANCE_MODE] = prefs.performanceMode
-            store[Keys.HIGH_CONTRAST] = prefs.highContrast
-            store[Keys.HINDI_ENABLED] = prefs.hindiEnabled
-            store[Keys.APP_LANGUAGE] = prefs.appLanguage.code
-            store[Keys.CHARGING_ANIM_STYLE] = prefs.chargingAnimStyle.id
-            store[Keys.ALERT_85] = prefs.alert85Enabled
-            store[Keys.ALERT_95] = prefs.alert95Enabled
-            store[Keys.WEEKLY_SUMMARY] = prefs.weeklySummaryEnabled
-            store[Keys.BIOMETRIC_LOCK] = prefs.biometricLockEnabled
-            store[Keys.CONFIRM_BEFORE_CLEAN] = prefs.confirmBeforeClean
-            store[Keys.USE_SAFE_TRASH] = prefs.useSafeTrashVault
-            store[Keys.TRASH_RETENTION_DAYS] = prefs.trashRetentionDays
-            store[Keys.SCHEDULED_MONITOR] = prefs.scheduledMonitorEnabled
-            store[Keys.ONBOARDING_COMPLETED] = prefs.onboardingCompleted
-            store[Keys.SAF_ONLY_MODE] = prefs.safOnlyMode
-            store[Keys.FLAG_SECURE] = prefs.flagSecureEnabled
-            store[Keys.CLIPBOARD_AUTO_CLEAR_SEC] = prefs.clipboardAutoClearSec
-            store[Keys.AUTO_LOCK_TIMEOUT_SEC] = prefs.autoLockTimeoutSec
-            store[Keys.DEAD_MAN_SWITCH_DAYS] = prefs.deadManSwitchDays
-            store[Keys.INTRUDER_LOG_ENABLED] = prefs.intruderLogEnabled
-            store[Keys.BATTERY_LIMIT_80_ALERT] = prefs.batteryLimit80AlertEnabled
-            store[Keys.BATTERY_CHARGE_TARGET_PCT] = prefs.batteryChargeTargetPercent
-            store[Keys.BATTERY_LOW_ALERT] = prefs.batteryLowAlertEnabled
-            store[Keys.BATTERY_LOW_THRESHOLD_PCT] = prefs.batteryLowThresholdPercent
-            store[Keys.BATTERY_HIGH_TEMP_ALERT] = prefs.batteryHighTempAlertEnabled
-            store[Keys.BATTERY_HIGH_TEMP_THRESHOLD_C] = prefs.batteryHighTempThresholdC
-            store[Keys.BATTERY_TEMP_RECOVERY_ALERT] = prefs.batteryTempRecoveryAlertEnabled
-            store[Keys.BATTERY_UNUSUAL_DRAIN_ALERT] = prefs.batteryUnusualDrainAlertEnabled
-            store[Keys.BATTERY_SLOW_CHARGING_ALERT] = prefs.batterySlowChargingAlertEnabled
-            store[Keys.BATTERY_HISTORY_RETENTION_DAYS] = prefs.batteryHistoryRetentionDays
+            if (shouldWrite("themeMode")) store[Keys.THEME_MODE] = prefs.themeMode.id
+            if (shouldWrite("reducedTransparency")) store[Keys.REDUCED_TRANSPARENCY] = prefs.reducedTransparency
+            if (shouldWrite("reducedMotion")) store[Keys.REDUCED_MOTION] = prefs.reducedMotion
+            if (shouldWrite("performanceMode")) store[Keys.PERFORMANCE_MODE] = prefs.performanceMode
+            if (shouldWrite("highContrast")) store[Keys.HIGH_CONTRAST] = prefs.highContrast
+            if (shouldWrite("hindiEnabled") || shouldWrite("appLanguage")) {
+                store[Keys.HINDI_ENABLED] = prefs.hindiEnabled
+                store[Keys.APP_LANGUAGE] = prefs.appLanguage.code
+            }
+            if (shouldWrite("chargingAnimStyle")) store[Keys.CHARGING_ANIM_STYLE] = prefs.chargingAnimStyle.id
+            if (shouldWrite("alert85Enabled")) store[Keys.ALERT_85] = prefs.alert85Enabled
+            if (shouldWrite("alert95Enabled")) store[Keys.ALERT_95] = prefs.alert95Enabled
+            if (shouldWrite("weeklySummaryEnabled")) store[Keys.WEEKLY_SUMMARY] = prefs.weeklySummaryEnabled
+            if (shouldWrite("biometricLockEnabled")) store[Keys.BIOMETRIC_LOCK] = prefs.biometricLockEnabled
+            if (shouldWrite("confirmBeforeClean")) store[Keys.CONFIRM_BEFORE_CLEAN] = prefs.confirmBeforeClean
+            if (shouldWrite("useSafeTrashVault")) store[Keys.USE_SAFE_TRASH] = prefs.useSafeTrashVault
+            if (shouldWrite("trashRetentionDays")) store[Keys.TRASH_RETENTION_DAYS] = prefs.trashRetentionDays
+            if (shouldWrite("scheduledMonitorEnabled")) store[Keys.SCHEDULED_MONITOR] = prefs.scheduledMonitorEnabled
+            if (shouldWrite("onboardingCompleted")) store[Keys.ONBOARDING_COMPLETED] = prefs.onboardingCompleted
+            if (shouldWrite("safOnlyMode")) store[Keys.SAF_ONLY_MODE] = prefs.safOnlyMode
+            if (shouldWrite("flagSecureEnabled")) store[Keys.FLAG_SECURE] = prefs.flagSecureEnabled
+            if (shouldWrite("clipboardAutoClearSec")) store[Keys.CLIPBOARD_AUTO_CLEAR_SEC] = prefs.clipboardAutoClearSec
+            if (shouldWrite("autoLockTimeoutSec")) store[Keys.AUTO_LOCK_TIMEOUT_SEC] = prefs.autoLockTimeoutSec
+            if (shouldWrite("deadManSwitchDays")) store[Keys.DEAD_MAN_SWITCH_DAYS] = prefs.deadManSwitchDays
+            if (shouldWrite("intruderLogEnabled")) store[Keys.INTRUDER_LOG_ENABLED] = prefs.intruderLogEnabled
+            if (shouldWrite("batteryLimit80AlertEnabled")) store[Keys.BATTERY_LIMIT_80_ALERT] = prefs.batteryLimit80AlertEnabled
+            if (shouldWrite("batteryChargeTargetPercent")) store[Keys.BATTERY_CHARGE_TARGET_PCT] = prefs.batteryChargeTargetPercent.coerceIn(80, 100)
+            if (shouldWrite("batteryLowAlertEnabled")) store[Keys.BATTERY_LOW_ALERT] = prefs.batteryLowAlertEnabled
+            if (shouldWrite("batteryLowThresholdPercent")) store[Keys.BATTERY_LOW_THRESHOLD_PCT] = prefs.batteryLowThresholdPercent.coerceIn(10, 25)
+            if (shouldWrite("batteryHighTempAlertEnabled")) store[Keys.BATTERY_HIGH_TEMP_ALERT] = prefs.batteryHighTempAlertEnabled
+            if (shouldWrite("batteryHighTempThresholdC")) store[Keys.BATTERY_HIGH_TEMP_THRESHOLD_C] = prefs.batteryHighTempThresholdC.coerceIn(38, 46)
+            if (shouldWrite("batteryTempRecoveryAlertEnabled")) store[Keys.BATTERY_TEMP_RECOVERY_ALERT] = prefs.batteryTempRecoveryAlertEnabled
+            if (shouldWrite("batteryUnusualDrainAlertEnabled")) store[Keys.BATTERY_UNUSUAL_DRAIN_ALERT] = prefs.batteryUnusualDrainAlertEnabled
+            if (shouldWrite("batterySlowChargingAlertEnabled")) store[Keys.BATTERY_SLOW_CHARGING_ALERT] = prefs.batterySlowChargingAlertEnabled
+            if (shouldWrite("batteryHistoryRetentionDays")) store[Keys.BATTERY_HISTORY_RETENTION_DAYS] = prefs.batteryHistoryRetentionDays.coerceIn(7, 30)
+            if (shouldWrite("storageDisclosureAccepted")) store[Keys.STORAGE_DISCLOSURE_ACCEPTED] = prefs.storageDisclosureAccepted
         }
     }
 }

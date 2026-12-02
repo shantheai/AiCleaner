@@ -79,10 +79,17 @@ class DuressPinManager(context: Context) {
         return true to "Primary Vault PIN saved (PBKDF2-SHA256, 100k iterations)."
     }
 
-    fun setDuressPin(pin: String): Pair<Boolean, String> {
+    fun setDuressPin(pin: String, currentPrimaryPin: String): Pair<Boolean, String> {
         val clean = pin.trim()
         if (!hasPrimaryPin()) {
             return false to "Set a Primary Vault PIN first before configuring a Duress PIN."
+        }
+        val existingPrimary = currentPrimaryPin.trim()
+        if (existingPrimary.isEmpty()) {
+            return false to "Enter your current Primary PIN before changing the Duress PIN."
+        }
+        if (!verifyStoredPin(existingPrimary, KEY_PRIMARY_HASH, KEY_PRIMARY_SALT)) {
+            return false to "Current Primary PIN is incorrect."
         }
         if (clean.length < 4 || clean.length > 12 || !clean.all { it.isDigit() }) {
             return false to "Duress PIN must be 4 to 12 digits."
@@ -99,11 +106,22 @@ class DuressPinManager(context: Context) {
         return true to "Duress PIN configured. Biometric vault unlock is paused to preserve plausible deniability."
     }
 
-    fun clearDuressPin() {
+    fun clearDuressPin(currentPrimaryPin: String): Pair<Boolean, String> {
+        if (!hasDuressPin()) {
+            return false to "No Duress PIN is currently configured."
+        }
+        val existingPrimary = currentPrimaryPin.trim()
+        if (existingPrimary.isEmpty()) {
+            return false to "Enter your current Primary PIN before removing the Duress PIN."
+        }
+        if (!verifyStoredPin(existingPrimary, KEY_PRIMARY_HASH, KEY_PRIMARY_SALT)) {
+            return false to "Current Primary PIN is incorrect."
+        }
         prefs.edit {
             remove(KEY_DURESS_HASH)
             remove(KEY_DURESS_SALT)
         }
+        return true to "Duress PIN removed."
     }
 
     fun clearAllPins() {

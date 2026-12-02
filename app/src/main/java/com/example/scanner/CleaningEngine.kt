@@ -1,6 +1,8 @@
 package com.example.scanner
 
 import android.content.Context
+import android.os.Environment
+import android.os.StatFs
 import android.provider.DocumentsContract
 import com.example.domain.model.CleanProgressState
 import com.example.domain.model.CleanResultSummary
@@ -15,10 +17,20 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
+ * Three-state deletion outcome so vanished files never inflate bytesFreed.
+ */
+enum class SingleDeleteOutcome {
+    DELETED,
+    ALREADY_ABSENT,
+    FAILED
+}
+
+/**
  * Safe, transparent cleaning engine.
  * - Never deletes PROTECTED files in bulk cleaning.
  * - Supports Safe Trash Vault (reversible deletion with retention period) for shared storage files.
- * - Never fakes deletion success; verifies real Android API deletion result.
+ * - Uses three-state accounting (DELETED / ALREADY_ABSENT / FAILED) so vanished files are tracked
+ *   under skippedCount instead of inflating freed bytes, and records measured StatFs free-space delta.
  */
 class CleaningEngine(private val context: Context) {
 
@@ -38,9 +50,12 @@ class CleaningEngine(private val context: Context) {
                 file.source != FileSource.PHOTO_PICKER
         }
 
+        val availableBeforeBytes = readAvailableDataBytes()
         val deletedIds = HashSet<String>()
+        val removedFromUiIds = HashSet<String>()
         var bytesFreed = 0L
         var failedCount = 0
+        var skippedCount = 0
         var movedToTrashCount = 0
         var processed = 0
         var cancelled = false
@@ -63,24 +78,38 @@ class CleaningEngine(private val context: Context) {
                     file.absolutePath != null
                 ) trashVaultManager else null
 
-                val removed = if (vault != null) {
-                    val trashed = vault.moveToTrash(file, trashRetentionDays)
-                    if (trashed) {
-                        movedToTrashCount++
-                        true
+                val outcome = if (vault != null) {
+                    val src = File(file.absolutePath!!)
+                    if (!src.exists()) {
+                        SingleDeleteOutcome.ALREADY_ABSENT
                     } else {
-                        // Do not silently permanently delete when the user opted into Safe Trash Vault
-                        false
+                        val trashed = vault.moveToTrash(file, trashRetentionDays)
+                        if (trashed) {
+                            movedToTrashCount++
+                            SingleDeleteOutcome.DELETED
+                        } else {
+                            // Do not silently permanently delete when the user opted into Safe Trash Vault
+                            SingleDeleteOutcome.FAILED
+                        }
                     }
                 } else {
                     deleteSingleFile(file)
                 }
 
-                if (removed) {
-                    deletedIds.add(file.id)
-                    bytesFreed += file.sizeBytes
-                } else {
-                    failedCount++
+                when (outcome) {
+                    SingleDeleteOutcome.DELETED -> {
+                        deletedIds.add(file.id)
+                        removedFromUiIds.add(file.id)
+                        bytesFreed += file.sizeBytes
+                    }
+                    SingleDeleteOutcome.ALREADY_ABSENT -> {
+                        // File disappeared between scan and clean: drop from stale UI list without inflating freed bytes
+                        removedFromUiIds.add(file.id)
+                        skippedCount++
+                    }
+                    SingleDeleteOutcome.FAILED -> {
+                        failedCount++
+                    }
                 }
                 processed++
             }
@@ -97,6 +126,13 @@ class CleaningEngine(private val context: Context) {
             )
         )
 
+        val availableAfterBytes = readAvailableDataBytes()
+        val measuredDelta = if (availableBeforeBytes != null && availableAfterBytes != null) {
+            availableAfterBytes - availableBeforeBytes
+        } else {
+            null
+        }
+
         val summary = CleanResultSummary(
             timestampMs = System.currentTimeMillis(),
             filesRemoved = deletedIds.size,
@@ -105,29 +141,64 @@ class CleaningEngine(private val context: Context) {
             failedCount = failedCount,
             protectedFilesTouched = 0,
             movedToTrashCount = movedToTrashCount,
-            wasCancelled = cancelled
+            wasCancelled = cancelled,
+            requestedCount = eligible.size,
+            skippedCount = skippedCount,
+            measuredFreeSpaceDeltaBytes = measuredDelta
         )
-        summary to deletedIds
+        summary to removedFromUiIds
     }
 
-    private fun deleteSingleFile(file: ScannedFile): Boolean {
+    private fun deleteSingleFile(file: ScannedFile): SingleDeleteOutcome {
         return try {
             when (file.source) {
                 FileSource.APP_CACHE, FileSource.EXTERNAL_STORAGE -> {
-                    val path = file.absolutePath ?: return false
-                    val f = File(path)
-                    if (!f.exists()) true else f.delete()
+                    val path = file.absolutePath ?: return SingleDeleteOutcome.FAILED
+                    deleteLocalFile(File(path))
                 }
                 FileSource.SAF_FOLDER -> {
-                    DocumentsContract.deleteDocument(context.contentResolver, file.uri)
+                    val deleted = DocumentsContract.deleteDocument(context.contentResolver, file.uri)
+                    if (deleted) SingleDeleteOutcome.DELETED else SingleDeleteOutcome.FAILED
                 }
                 FileSource.PHOTO_PICKER -> {
                     // Handled via MediaStore.createDeleteRequest() system dialog on Android 11+
-                    false
+                    SingleDeleteOutcome.FAILED
                 }
             }
+        } catch (_: java.io.FileNotFoundException) {
+            SingleDeleteOutcome.ALREADY_ABSENT
         } catch (_: Exception) {
-            false
+            SingleDeleteOutcome.FAILED
+        }
+    }
+
+    private fun readAvailableDataBytes(): Long? {
+        return try {
+            StatFs(Environment.getDataDirectory().path).availableBytes
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    companion object {
+        /**
+         * Pure-JVM testable local-file deletion returning a strict three-state outcome:
+         * - [SingleDeleteOutcome.ALREADY_ABSENT] when the file vanished before clean ran.
+         * - [SingleDeleteOutcome.DELETED] only when [File.delete] actually removed an existing file.
+         * - [SingleDeleteOutcome.FAILED] when the file could not be deleted.
+         */
+        fun deleteLocalFile(file: File): SingleDeleteOutcome {
+            return try {
+                if (!file.exists()) {
+                    SingleDeleteOutcome.ALREADY_ABSENT
+                } else if (file.delete()) {
+                    SingleDeleteOutcome.DELETED
+                } else {
+                    SingleDeleteOutcome.FAILED
+                }
+            } catch (_: Exception) {
+                SingleDeleteOutcome.FAILED
+            }
         }
     }
 }

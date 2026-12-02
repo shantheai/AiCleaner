@@ -898,8 +898,13 @@ private fun CleanupReportPanel(
                     ),
                     color = palette.textPrimary
                 )
+                val subtitleParts = buildList {
+                    add("${result.filesRemoved} item(s) cleaned")
+                    if (result.skippedCount > 0) add("${result.skippedCount} already absent (skipped)")
+                    if (result.failedCount > 0) add("${result.failedCount} could not be removed")
+                }
                 Text(
-                    text = "${result.filesRemoved} item(s) cleaned",
+                    text = subtitleParts.joinToString(" • "),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textMuted
                 )
@@ -908,9 +913,11 @@ private fun CleanupReportPanel(
         val measuredDelta = result.measuredFreeSpaceDeltaBytes
         val deltaText = when {
             measuredDelta != null && measuredDelta > 0L ->
-                "+${FormatUtils.formatBytes(measuredDelta)} free space verified"
+                "Measured free-space delta: +${FormatUtils.formatBytes(measuredDelta)}"
             result.movedToTrashCount > 0 ->
-                "${result.movedToTrashCount} item(s) moved to Safe Trash"
+                "${result.movedToTrashCount} item(s) moved to app-private Safe Trash (space frees when emptied)"
+            result.skippedCount > 0 && result.filesRemoved == 0 ->
+                "All selected items were already removed externally"
             else ->
                 "Cleanup finished"
         }

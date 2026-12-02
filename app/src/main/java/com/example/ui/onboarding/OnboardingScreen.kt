@@ -315,24 +315,27 @@ fun OnboardingScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    val supportsAllFiles = com.example.utils.PermissionHelper.supportsAllFilesAccess()
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedButton(
-                            onClick = onGrantFolderAndStart,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("onboarding_grant_all_files")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Storage,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("All Files Access", color = palette.primary)
+                        if (supportsAllFiles) {
+                            OutlinedButton(
+                                onClick = onGrantFolderAndStart,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("onboarding_grant_all_files")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Storage,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("All Files Access", color = palette.primary)
+                            }
                         }
                         OutlinedButton(
                             onClick = onRunFirstScan,
@@ -347,7 +350,10 @@ fun OnboardingScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pick Folder (SAF)", color = palette.secondary)
+                            Text(
+                                if (supportsAllFiles) "Pick Folder (SAF)" else "Pick Folder (SAF • Android 7–10)",
+                                color = palette.secondary
+                            )
                         }
                     }
                 }

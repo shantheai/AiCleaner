@@ -79,7 +79,9 @@ import com.example.utils.FormatUtils
 private data class TriggerPreset(
     val label: String,
     val triggerType: String,
-    val thresholdPercent: Int
+    val thresholdPercent: Int,
+    val scheduleHour: Int = AutomationWorker.SCHEDULE_HOUR_ANY,
+    val scheduleDayOfWeek: Int = AutomationWorker.SCHEDULE_DAY_ANY
 )
 
 private data class ActionPreset(
@@ -91,13 +93,31 @@ private val TRIGGER_PRESETS = listOf(
     TriggerPreset("Storage > 90%", AutomationWorker.TRIGGER_STORAGE_THRESHOLD, 90),
     TriggerPreset("Storage > 85%", AutomationWorker.TRIGGER_STORAGE_THRESHOLD, 85),
     TriggerPreset("Storage > 80%", AutomationWorker.TRIGGER_STORAGE_THRESHOLD, 80),
-    TriggerPreset("Every Sunday", AutomationWorker.TRIGGER_TIME_OF_DAY, 0),
-    TriggerPreset("Daily (Every 12 Hours)", AutomationWorker.TRIGGER_TIME_OF_DAY, 0),
-    TriggerPreset("Nightly (10 PM – 6 AM)", AutomationWorker.TRIGGER_TIME_OF_DAY, 0)
+    TriggerPreset(
+        label = "Every Sunday",
+        triggerType = AutomationWorker.TRIGGER_TIME_OF_DAY,
+        thresholdPercent = 0,
+        scheduleHour = AutomationWorker.SCHEDULE_HOUR_ANY,
+        scheduleDayOfWeek = java.util.Calendar.SUNDAY
+    ),
+    TriggerPreset(
+        label = "Daily (Every 12 Hours)",
+        triggerType = AutomationWorker.TRIGGER_TIME_OF_DAY,
+        thresholdPercent = 0,
+        scheduleHour = AutomationWorker.SCHEDULE_HOUR_ANY,
+        scheduleDayOfWeek = AutomationWorker.SCHEDULE_DAY_ANY
+    ),
+    TriggerPreset(
+        label = "Nightly (10 PM – 6 AM)",
+        triggerType = AutomationWorker.TRIGGER_TIME_OF_DAY,
+        thresholdPercent = 0,
+        scheduleHour = AutomationWorker.SCHEDULE_HOUR_NIGHTLY,
+        scheduleDayOfWeek = AutomationWorker.SCHEDULE_DAY_ANY
+    )
 )
 
 private val ACTION_PRESETS = listOf(
-    ActionPreset("Clear Trash Vault (> 30d)", AutomationWorker.ACTION_CLEAN_TRASH),
+    ActionPreset("Purge Expired Safe Trash", AutomationWorker.ACTION_CLEAN_TRASH),
     ActionPreset("Delete Empty Folders", AutomationWorker.ACTION_CLEAN_EMPTY_FOLDERS),
     ActionPreset("Sweep .thumbnails Cache", AutomationWorker.ACTION_CLEAN_THUMBNAILS)
 )
@@ -589,7 +609,9 @@ fun AutomationCenterScreen(
                                 triggerType = selectedTrigger.triggerType,
                                 thresholdPercent = selectedTrigger.thresholdPercent,
                                 scheduleLabel = selectedTrigger.label,
-                                actionType = selectedAction.actionType
+                                actionType = selectedAction.actionType,
+                                scheduleHour = selectedTrigger.scheduleHour,
+                                scheduleDayOfWeek = selectedTrigger.scheduleDayOfWeek
                             )
                         )
                         AutomationWorker.schedulePeriodic(context)

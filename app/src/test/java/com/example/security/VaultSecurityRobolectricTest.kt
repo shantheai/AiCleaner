@@ -111,4 +111,95 @@ class VaultSecurityRobolectricTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun duressPinManager_requiresVerifiedPrimaryPinForSetAndClearDuressPin() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = DuressPinManager(context)
+        val (created, _) = manager.setPrimaryPin("2468")
+        assertTrue(created)
+
+        // Setting Duress PIN with blank or wrong Primary PIN must fail (M-5)
+        assertFalse(manager.setDuressPin("9876", "").first)
+        assertFalse(manager.setDuressPin("9876", "0000").first)
+        assertFalse(manager.hasDuressPin())
+
+        // Setting Duress PIN equal to Primary PIN must fail
+        assertFalse(manager.setDuressPin("2468", "2468").first)
+
+        // Setting Duress PIN with verified Primary PIN succeeds
+        assertTrue(manager.setDuressPin("9876", "2468").first)
+        assertTrue(manager.hasDuressPin())
+        assertEquals(PinAuthOutcome.DECOY_VAULT, manager.authenticatePin("9876"))
+
+        // Clearing Duress PIN without valid Primary PIN must fail (M-5)
+        assertFalse(manager.clearDuressPin("").first)
+        assertFalse(manager.clearDuressPin("9876").first) // Decoy PIN must NOT clear Duress PIN
+        assertTrue(manager.hasDuressPin())
+
+        // Clearing Duress PIN with verified Primary PIN succeeds
+        assertTrue(manager.clearDuressPin("2468").first)
+        assertFalse(manager.hasDuressPin())
+    }
+
+    @Test
+    fun keystoreCryptoManager_v2FullPreferencesRoundTripAndV1PartialCompatibility() {
+        val customPrefs = com.example.domain.model.UserPreferences(
+            themeMode = com.example.domain.model.AppThemeMode.LIQUID_GLASS,
+            reducedTransparency = true,
+            reducedMotion = true,
+            performanceMode = true,
+            highContrast = true,
+            hindiEnabled = true,
+            appLanguage = com.example.domain.model.AppLanguage.HINDI,
+            chargingAnimStyle = com.example.domain.model.ChargingAnimStyle.NEON_PLASMA,
+            alert85Enabled = false,
+            alert95Enabled = false,
+            weeklySummaryEnabled = true,
+            biometricLockEnabled = true,
+            confirmBeforeClean = false,
+            useSafeTrashVault = false,
+            trashRetentionDays = 7,
+            scheduledMonitorEnabled = false,
+            onboardingCompleted = true,
+            safOnlyMode = true,
+            flagSecureEnabled = false,
+            clipboardAutoClearSec = 90,
+            autoLockTimeoutSec = 120,
+            deadManSwitchDays = 45,
+            intruderLogEnabled = false,
+            batteryLimit80AlertEnabled = true,
+            batteryChargeTargetPercent = 85,
+            batteryLowAlertEnabled = false,
+            batteryLowThresholdPercent = 15,
+            batteryHighTempAlertEnabled = false,
+            batteryHighTempThresholdC = 44,
+            batteryTempRecoveryAlertEnabled = false,
+            batteryUnusualDrainAlertEnabled = false,
+            batterySlowChargingAlertEnabled = true,
+            batteryHistoryRetentionDays = 14,
+            storageDisclosureAccepted = true
+        )
+
+        val payload = KeystoreCryptoManager.BackupPayload(
+            preferences = customPrefs,
+            scanHistory = emptyList(),
+            cleanHistory = emptyList()
+        )
+        val encrypted = KeystoreCryptoManager.encryptBackup(payload, "StrongPass#2026")
+        val envelopeText = String(encrypted, Charsets.UTF_8)
+        assertTrue(envelopeText.contains(KeystoreCryptoManager.BACKUP_FORMAT_V2))
+
+        val restored = KeystoreCryptoManager.decryptBackup(encrypted, "StrongPass#2026")
+        assertEquals(customPrefs, restored.preferences)
+        assertTrue("safOnlyMode" in restored.presentPreferenceKeys)
+        assertTrue("flagSecureEnabled" in restored.presentPreferenceKeys)
+        assertTrue("batteryChargeTargetPercent" in restored.presentPreferenceKeys)
+
+        // Legacy partial JSON must only list keys actually present so restorePreferences preserves untouched settings
+        val legacyPartialJson = """{"version":1,"preferences":{"themeMode":"amoled_black","trashRetentionDays":15},"scans":[],"cleans":[]}"""
+        val partial = KeystoreCryptoManager.deserializePayload(legacyPartialJson)
+        assertEquals(setOf("themeMode", "trashRetentionDays"), partial.presentPreferenceKeys)
+        assertFalse("safOnlyMode" in partial.presentPreferenceKeys)
+    }
 }

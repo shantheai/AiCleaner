@@ -29,8 +29,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FileDistributionCacheEntity::class,
         ChargingSessionEntity::class
     ],
-    version = 9,
-    exportSchema = false
+    version = 10,
+    exportSchema = true
 )
 abstract class CleanerDatabase : RoomDatabase() {
     abstract fun cleanerDao(): CleanerDao
@@ -352,6 +352,43 @@ abstract class CleanerDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val existingCols = HashSet<String>()
+                db.query("PRAGMA table_info(`automation_rules`)").use { cursor ->
+                    val nameIdx = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) {
+                        if (nameIdx >= 0) existingCols.add(cursor.getString(nameIdx))
+                    }
+                }
+                if ("scheduleHour" !in existingCols) {
+                    db.execSQL("ALTER TABLE `automation_rules` ADD COLUMN `scheduleHour` INTEGER NOT NULL DEFAULT -1")
+                }
+                if ("scheduleDayOfWeek" !in existingCols) {
+                    db.execSQL("ALTER TABLE `automation_rules` ADD COLUMN `scheduleDayOfWeek` INTEGER NOT NULL DEFAULT 0")
+                }
+                // Backfill structured schedule columns for pre-v10 rules created with text labels
+                db.execSQL(
+                    "UPDATE `automation_rules` SET `scheduleDayOfWeek` = 1 WHERE `triggerType` = 'TIME_OF_DAY' AND LOWER(`scheduleLabel`) LIKE '%sunday%'"
+                )
+                db.execSQL(
+                    "UPDATE `automation_rules` SET `scheduleHour` = -2 WHERE `triggerType` = 'TIME_OF_DAY' AND (LOWER(`scheduleLabel`) LIKE '%night%' OR LOWER(`scheduleLabel`) LIKE '%2:00%')"
+                )
+            }
+        }
+
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10
+        )
+
         fun getInstance(context: Context): CleanerDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -359,16 +396,7 @@ abstract class CleanerDatabase : RoomDatabase() {
                     CleanerDatabase::class.java,
                     "ai_cleaner_local.db"
                 )
-                    .addMigrations(
-                        MIGRATION_1_2,
-                        MIGRATION_2_3,
-                        MIGRATION_3_4,
-                        MIGRATION_4_5,
-                        MIGRATION_5_6,
-                        MIGRATION_6_7,
-                        MIGRATION_7_8,
-                        MIGRATION_8_9
-                    )
+                    .addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { INSTANCE = it }
             }

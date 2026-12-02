@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
                 StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
                     .detectDiskWrites()
                     .detectCustomSlowCalls()
                     .penaltyLog()
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val shortcutRoute = incoming.getStringExtra(EXTRA_SHORTCUT_ROUTE)?.trim()
+            ?: incoming.getStringExtra(LEGACY_EXTRA_SHORTCUT_ROUTE)?.trim()
         if (!shortcutRoute.isNullOrBlank()) {
             initialRouteState = shortcutRoute
             sharedLinkTextState = null
@@ -109,6 +111,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        const val EXTRA_SHORTCUT_ROUTE = "com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+        const val EXTRA_SHORTCUT_ROUTE = "com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE"
+        private const val LEGACY_EXTRA_SHORTCUT_ROUTE = "com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
     }
 }

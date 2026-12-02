@@ -120,8 +120,8 @@ fun PrivateVaultScreen(
     onGetLockoutRemainingSec: () -> Int,
     onLockNow: () -> Unit,
     onSetPrimaryPin: (currentPin: String, newPin: String) -> Unit,
-    onSetDuressPin: (String) -> Unit,
-    onClearDuressPin: () -> Unit,
+    onSetDuressPin: (currentPrimaryPin: String, duressPin: String) -> Unit,
+    onClearDuressPin: (currentPrimaryPin: String) -> Unit,
     onAddMediaToVault: (Boolean) -> Unit,
     onAddDocumentToVault: (Boolean) -> Unit,
     onLoadPreview: suspend (VaultItemEntity) -> Bitmap?,
@@ -655,7 +655,7 @@ fun PrivateVaultScreen(
                                         OutlinedTextField(
                                             value = currentPrimaryPin,
                                             onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) currentPrimaryPin = it },
-                                            label = { Text("Current Primary PIN (required to change)") },
+                                            label = { Text("Current Primary PIN (required for Primary & Duress changes)") },
                                             singleLine = true,
                                             visualTransformation = PasswordVisualTransformation(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -698,7 +698,8 @@ fun PrivateVaultScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         OutlinedButton(
                                             onClick = {
-                                                onSetDuressPin(newDuressPin)
+                                                onSetDuressPin(currentPrimaryPin, newDuressPin)
+                                                currentPrimaryPin = ""
                                                 newDuressPin = ""
                                             },
                                             modifier = Modifier.weight(1f).testTag("vault_save_duress_pin_btn")
@@ -706,7 +707,13 @@ fun PrivateVaultScreen(
                                             Text("Save Duress PIN", color = palette.warning)
                                         }
                                         if (hasDuressPin) {
-                                            OutlinedButton(onClick = onClearDuressPin, modifier = Modifier.weight(1f)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    onClearDuressPin(currentPrimaryPin)
+                                                    currentPrimaryPin = ""
+                                                },
+                                                modifier = Modifier.weight(1f).testTag("vault_clear_duress_pin_btn")
+                                            ) {
                                                 Text("Remove Duress", color = palette.danger)
                                             }
                                         }

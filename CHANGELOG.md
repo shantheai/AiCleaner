@@ -4,6 +4,32 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.1.5] — Engineering Audit Remediation & Play Store Readiness
+
+**Release Tag:** `v2.1.5` • **Version Code:** `26`
+
+### Storage, Cleaning & Scan Engine Hardening
+- **Three-State Deletion Accounting & Verified Free-Space Delta**: Refactored `CleaningEngine` so files that vanished before deletion are recorded as `ALREADY_ABSENT` (`skippedCount`) rather than inflating `bytesFreed` or `filesRemoved`, while still pruning stale items from UI state and reporting real before-and-after `StatFs` free-space deltas in the cleanup report.
+- **App-Private Safe Trash & Unified Retention**: Relocated Safe Trash storage to app-private internal storage (`files/ai_cleaner_trash` with `.nomedia`) so other gallery apps and third-party cleaners cannot access trashed files, while preserving backward-compatible restore/delete for legacy external trash entries. Consolidated background `AutomationWorker` trash purging through `TrashVaultManager.purgeExpiredItemsWithBytes()` so the user's configured 7d / 15d / 30d retention is enforced uniformly everywhere.
+- **Honest Scan Caps & Multi-Volume Storage Telemetry**: Raised external scan limits cleanly (`25,000` Quick / `60,000` Deep), surfaced explicit truncation disclosures in scan coverage notes whenever a cap is reached, aggregated secondary/removable SD storage volumes on Android 11+ (`StorageManager.storageVolumes`), and corrected archive MIME mappings (`.rar`, `.7z`, `.tar`, `.gz`, `.bz2`, `.xz`, `.iso`).
+- **Whitelist Glob Wildcards & Safer Residual Rules**: Upgraded `FILE` whitelist matching to support `*` and `?` glob wildcards alongside exact and keyword matching (documented in the Whitelist UI), and prioritized durable `Android/media/<package>` residual detection with strict target-path guards.
+- **Android 7–10 (API 24–29) SAF Experience**: Clarified All Files Access as Android 11+ across Onboarding, Storage, Settings, Privacy Center, and recommendations, routing Android 7–10 devices directly into the Storage Access Framework (SAF) folder picker instead of a dead-end Settings screen while keeping zero legacy storage permissions.
+
+### Security, Backup & Database Integrity
+- **Full-Fidelity Encrypted Backups (`AI_CLEANER_ENC_V2`)**: Upgraded encrypted settings export/import to PBKDF2-HMAC-SHA256 with `100,000` iterations, serializing all 34 user preferences (including `safOnlyMode`, `flagSecureEnabled`, `appLanguage`, and battery thresholds) while preserving backward-compatible `AI_CLEANER_ENC_V1` decryption and partial-key DataStore restore (preventing unexported settings from silently resetting).
+- **Verified Primary PIN for Duress PIN Changes**: Required the verified current Primary PIN for both setting and clearing a Duress PIN, executing PBKDF2 verification off the main thread.
+- **Streaming Private Media Vault & Path-Traversal Defense**: Switched Private Media Vault encryption/decryption to 64 KB chunked `CipherOutputStream` / `CipherInputStream` streaming (100% compatible with existing AES-256-GCM vault files) to eliminate large-video OOM risk, and sanitized/canonicalized restore paths to block traversal attacks.
+- **Room Schema Export & Structured Automation Schedules (v10)**: Enabled Room schema export (`app/schemas/`), added non-destructive `MIGRATION_9_10` with structured `scheduleHour` and `scheduleDayOfWeek` columns so Automation rules evaluate reliably regardless of locale or label wording, and added an end-to-end v1→v10 migration test.
+- **Debug `StrictMode` Disk Reads**: Added `.detectDiskReads()` alongside `.detectDiskWrites()` in debug builds.
+
+### Play Store Readiness, Build Hygiene & CI
+- **Privacy Policy & Play Console Submission Kit**: Added `PRIVACY_POLICY.md`, GitHub Pages-ready `docs/privacy-policy.html` + `docs/index.html`, and `PLAY_STORE_SUBMISSION.md` with copy-ready declarations (All Files Access, Usage Access, Data Safety, `KILL_BACKGROUND_PROCESSES` manual-only reviewer note) and maintainer GitHub settings/release-cleanup checklists.
+- **Fresh-Clone Gradle Wrapper & Keystore Bootstrap**: Added the Gradle 9.3.1 wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`) and a non-invasive `ensureDebugKeystore` pre-build task so fresh local clones run `./gradlew :app:assembleDebug` out of the box.
+- **CI Lint Gate & Tag-Gated Releases**: Added `:app:lintDebug` to the GitHub Actions `verify` job and gated public GitHub Release publishing to `v*` version tags or manual `workflow_dispatch` (regular `main` pushes build and upload signed APK/AAB artifacts without auto-publishing).
+- **Template Cleanup & Canonical Apache 2.0 License**: Replaced `LICENSE` with the verbatim official Apache 2.0 text for GitHub license detection, stripped template residue from `.env.example`, renamed `Theme.MyApplication` → `Theme.AiCleaner`, updated shortcut extras to `com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE` (with legacy fallback), tightened backup/data-extraction XML exclusions, and removed unused example placeholder tests.
+
+---
+
 ## [2.1.4] — Security, Data-Safety & Reliability Hardening
 
 **Release Tag:** `v2.1.4` • **Version Code:** `25`

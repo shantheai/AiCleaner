@@ -13,7 +13,7 @@
             android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
-                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:name="com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE"
                 android:value="clean" />
         </intent>
     </shortcut>
@@ -29,7 +29,7 @@
             android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
-                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:name="com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE"
                 android:value="charging_studio" />
         </intent>
     </shortcut>
@@ -45,7 +45,7 @@
             android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
-                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:name="com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE"
                 android:value="hardware_lab" />
         </intent>
     </shortcut>
@@ -61,7 +61,7 @@
             android:targetPackage="com.aicleaner.shan"
             android:targetClass="com.example.MainActivity">
             <extra
-                android:name="com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+                android:name="com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE"
                 android:value="threat_lab" />
         </intent>
     </shortcut>

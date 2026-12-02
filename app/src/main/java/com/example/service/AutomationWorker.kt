@@ -14,6 +14,7 @@ import com.example.data.database.CleanerDatabase
 import com.example.data.repository.CleanerHistoryRepository
 import com.example.data.storage.DeviceStorageProvider
 import com.example.scanner.EmptyFolderSweeper
+import com.example.scanner.TrashVaultManager
 import com.example.utils.FormatUtils
 import com.example.widget.StorageAppWidgetProvider
 import java.io.File
@@ -25,9 +26,11 @@ import java.util.concurrent.TimeUnit
  *
  * Scheduled via `WorkManager.enqueueUniquePeriodicWork` every 12 hours:
  * 1. Queries Room for enabled [AutomationRuleEntity] rules.
- * 2. Evaluates `STORAGE_THRESHOLD` (e.g., storage >= 90%) or `TIME_OF_DAY` (e.g., Every Sunday / Daily).
+ * 2. Evaluates `STORAGE_THRESHOLD` (e.g., storage >= 90%) or `TIME_OF_DAY` using structured
+ *    numeric `scheduleHour` / `scheduleDayOfWeek` columns (L-8, locale-independent).
  * 3. Executes safe, transparent actions:
- *    - `CLEAN_TRASH`: Purges Safe Trash Vault items older than 30 days (or already expired).
+ *    - `CLEAN_TRASH`: Delegates directly to [TrashVaultManager.purgeExpiredItemsWithBytes] so a
+ *      single user-configured retention policy applies everywhere (M-4).
  *    - `CLEAN_EMPTY_FOLDERS`: Deletes verified 0-file empty directories.
  *    - `CLEAN_THUMBNAILS`: Sweeps hidden `.thumbnails` / `.thumbdata` cache bloat.
  * 4. Records a fresh StorageSnapshotEntity so the Linear Regression Storage Forecast stays accurate.
@@ -63,7 +66,12 @@ class AutomationWorker(
         const val ACTION_CLEAN_EMPTY_FOLDERS = "CLEAN_EMPTY_FOLDERS"
         const val ACTION_CLEAN_THUMBNAILS = "CLEAN_THUMBNAILS"
 
-        private const val THIRTY_DAYS_MS = 30L * 24L * 60L * 60L * 1000L
+        /** Structured scheduleHour sentinel for the nightly window (22:00–06:59). */
+        const val SCHEDULE_HOUR_ANY = -1
+        const val SCHEDULE_HOUR_NIGHTLY = -2
+
+        /** Structured scheduleDayOfWeek sentinel for any day (1..7 match Calendar.SUNDAY..SATURDAY). */
+        const val SCHEDULE_DAY_ANY = 0
 
         /**
          * Enqueues the 12-hour unique periodic AutomationWorker via WorkManager.
@@ -90,6 +98,8 @@ class AutomationWorker(
 
         /**
          * Pure-JVM rule trigger evaluation helper for unit testing and runtime execution.
+         * Uses structured [AutomationRuleEntity.scheduleDayOfWeek] and [AutomationRuleEntity.scheduleHour]
+         * columns (locale-independent) with graceful fallback for legacy rules that predate v10.
          */
         fun shouldTriggerRule(
             rule: AutomationRuleEntity,
@@ -103,14 +113,29 @@ class AutomationWorker(
                 TRIGGER_STORAGE_THRESHOLD -> currentUsedPercent >= rule.thresholdPercent
                 TRIGGER_TIME_OF_DAY -> {
                     val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
-                    val label = rule.scheduleLabel.lowercase()
-                    when {
-                        label.contains("sunday") -> cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
-                        label.contains("night") || label.contains("2:00") -> {
-                            val hr = cal.get(Calendar.HOUR_OF_DAY)
-                            hr in 0..6 || hr >= 22
+                    val hasStructuredDay = rule.scheduleDayOfWeek in Calendar.SUNDAY..Calendar.SATURDAY
+                    val hasStructuredHour = rule.scheduleHour == SCHEDULE_HOUR_NIGHTLY || rule.scheduleHour in 0..23
+
+                    if (hasStructuredDay || hasStructuredHour) {
+                        val dayMatches = !hasStructuredDay || cal.get(Calendar.DAY_OF_WEEK) == rule.scheduleDayOfWeek
+                        val hr = cal.get(Calendar.HOUR_OF_DAY)
+                        val hourMatches = when {
+                            !hasStructuredHour -> true
+                            rule.scheduleHour == SCHEDULE_HOUR_NIGHTLY -> hr in 0..6 || hr >= 22
+                            else -> hr == rule.scheduleHour
                         }
-                        else -> (nowMs - rule.lastRunMs) >= 11L * 60L * 60L * 1000L
+                        dayMatches && hourMatches
+                    } else {
+                        // Legacy fallback when structured fields are unset
+                        val label = rule.scheduleLabel.lowercase()
+                        when {
+                            label.contains("sunday") -> cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+                            label.contains("night") || label.contains("2:00") -> {
+                                val hr = cal.get(Calendar.HOUR_OF_DAY)
+                                hr in 0..6 || hr >= 22
+                            }
+                            else -> (nowMs - rule.lastRunMs) >= 11L * 60L * 60L * 1000L
+                        }
                     }
                 }
                 else -> false
@@ -128,6 +153,7 @@ class AutomationWorker(
             val db = CleanerDatabase.getInstance(appCtx)
             val dao = db.cleanerDao()
             val historyRepo = CleanerHistoryRepository(dao)
+            val trashVaultManager = TrashVaultManager(appCtx, historyRepo)
             val storage = DeviceStorageProvider(appCtx).getDeviceStorageSummary()
             val now = System.currentTimeMillis()
 
@@ -152,7 +178,7 @@ class AutomationWorker(
                 triggeredCount++
 
                 val (cleaned, freed, note) = when (rule.actionType) {
-                    ACTION_CLEAN_TRASH -> purgeOldTrashVaultItems(dao, now)
+                    ACTION_CLEAN_TRASH -> purgeExpiredTrashViaManager(trashVaultManager, now)
                     ACTION_CLEAN_EMPTY_FOLDERS -> purgeEmptyFolders(whitelistRules)
                     ACTION_CLEAN_THUMBNAILS -> purgeThumbnailCacheBloat(whitelistRules)
                     else -> Triple(0, 0L, "No matching action")
@@ -193,29 +219,15 @@ class AutomationWorker(
             )
         }
 
-        private suspend fun purgeOldTrashVaultItems(
-            dao: com.example.data.database.CleanerDao,
+        private suspend fun purgeExpiredTrashViaManager(
+            trashVaultManager: TrashVaultManager,
             nowMs: Long
         ): Triple<Int, Long, String> {
-            val cutoffMs = nowMs - THIRTY_DAYS_MS
-            val items = dao.getTrashItemsOnce()
-            var removed = 0
-            var freed = 0L
-            for (item in items) {
-                if (item.deletedAtMs <= cutoffMs || item.expiresAtMs <= nowMs) {
-                    val file = File(item.trashPath)
-                    val deletedFromDisk = !file.exists() || file.delete()
-                    if (deletedFromDisk) {
-                        dao.deleteTrashItemById(item.id)
-                        removed++
-                        freed += item.sizeBytes
-                    }
-                }
-            }
+            val (removed, freed) = trashVaultManager.purgeExpiredItemsWithBytes(nowMs)
             val msg = if (removed > 0) {
-                "Purged $removed expired/30d+ trash item(s) (${FormatUtils.formatBytes(freed)})"
+                "Purged $removed expired Safe Trash item(s) (${FormatUtils.formatBytes(freed)})"
             } else {
-                "No trash items older than 30 days"
+                "No expired Safe Trash items to purge"
             }
             return Triple(removed, freed, msg)
         }

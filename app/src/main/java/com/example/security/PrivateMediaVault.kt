@@ -15,20 +15,30 @@ import com.example.domain.model.DecryptedVaultNote
 import com.example.scanner.SecureShredderEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.SecureRandom
 import java.util.UUID
 import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
+import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
  * AES-256-GCM Hardware-Keystore Encrypted Private Vault (Files, Secure Notes, Offline TOTP 2FA).
  *
- * P1-8 Clarity:
- * - Stored in app-private internal storage (`context.filesDir/private_vault`), which Android already
- *   isolates from MediaStore and other apps. Every file, note, and TOTP secret is encrypted at rest
- *   with AES-256-GCM and a unique 96-bit IV.
- * - NEW-13: Supports separate Keystore keys for Primary Vault (`isDecoy = false`) and Decoy Vault (`isDecoy = true`).
+ * Security & Memory Hardening (v2.1.5):
+ * - Stored in app-private internal storage (`context.filesDir/private_vault`), isolated from
+ *   MediaStore and other apps. Every file, note, and TOTP secret is encrypted at rest with
+ *   AES-256-GCM and a unique 96-bit IV.
+ * - L-2 Streaming Encryption/Decryption: streams files in 64 KB chunks via CipherOutputStream /
+ *   CipherInputStream, eliminating full-file heap doubling while preserving 100% compatibility
+ *   with existing encrypted vault files.
+ * - L-1 Path-Safe Restore: strictly sanitizes restored filenames and verifies canonical output
+ *   containment inside the Downloads restore folder.
  */
 class PrivateMediaVault(
     private val context: Context,
@@ -46,18 +56,17 @@ class PrivateMediaVault(
         isDecoy: Boolean = false
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         try {
-            val plainBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            val stream = context.contentResolver.openInputStream(uri)
                 ?: return@withContext false to "Could not read selected file."
-            if (plainBytes.size > 40 * 1024 * 1024) {
-                return@withContext false to "File exceeds 40 MB Private Vault encryption limit."
+            stream.use { input ->
+                encryptStreamAndSave(
+                    input = input,
+                    displayName = displayName,
+                    originalPath = uri.toString(),
+                    mimeType = mimeType,
+                    isDecoy = isDecoy
+                )
             }
-            encryptAndSave(
-                plainBytes = plainBytes,
-                displayName = displayName,
-                originalPath = uri.toString(),
-                mimeType = mimeType,
-                isDecoy = isDecoy
-            )
         } catch (e: Exception) {
             false to "Vault lock failed: ${e.localizedMessage ?: "Unknown error"}"
         }
@@ -73,17 +82,15 @@ class PrivateMediaVault(
         try {
             val src = File(filePath)
             if (!src.exists() || !src.isFile) return@withContext false to "File not found."
-            if (src.length() > 40 * 1024 * 1024) {
-                return@withContext false to "File exceeds 40 MB Private Vault limit."
+            val (ok, msg) = src.inputStream().use { input ->
+                encryptStreamAndSave(
+                    input = input,
+                    displayName = displayName,
+                    originalPath = filePath,
+                    mimeType = mimeType,
+                    isDecoy = isDecoy
+                )
             }
-            val plainBytes = src.readBytes()
-            val (ok, msg) = encryptAndSave(
-                plainBytes = plainBytes,
-                displayName = displayName,
-                originalPath = filePath,
-                mimeType = mimeType,
-                isDecoy = isDecoy
-            )
             if (ok && shredOriginal) {
                 SecureShredderEngine.shredFile(filePath)
             }
@@ -93,62 +100,93 @@ class PrivateMediaVault(
         }
     }
 
-    private suspend fun encryptAndSave(
-        plainBytes: ByteArray,
+    private suspend fun encryptStreamAndSave(
+        input: InputStream,
         displayName: String,
         originalPath: String,
         mimeType: String,
         isDecoy: Boolean
     ): Pair<Boolean, String> {
         val secretKey = KeystoreCryptoManager.ensureVaultKeystoreKey(isDecoy)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-        val iv = cipher.iv ?: ByteArray(12).also { SecureRandom().nextBytes(it) }
-        val cipherBytes = cipher.doFinal(plainBytes)
-
         val vaultFile = File(vaultDir, "vlt_${UUID.randomUUID()}.enc")
-        vaultFile.writeBytes(cipherBytes)
-
-        historyRepository.recordVaultItem(
-            VaultItemEntity(
-                displayName = displayName,
-                originalPath = originalPath,
-                encryptedFilePath = vaultFile.absolutePath,
-                ivBase64 = Base64.encodeToString(iv, Base64.NO_WRAP),
-                mimeType = mimeType,
-                originalSizeBytes = plainBytes.size.toLong(),
-                lockedAtMs = System.currentTimeMillis(),
-                isDecoy = isDecoy
+        return try {
+            val (iv, totalBytes) = vaultFile.outputStream().use { rawOut ->
+                encryptStream(input, rawOut, secretKey)
+            }
+            historyRepository.recordVaultItem(
+                VaultItemEntity(
+                    displayName = sanitizeRestoreFileName(displayName),
+                    originalPath = originalPath,
+                    encryptedFilePath = vaultFile.absolutePath,
+                    ivBase64 = Base64.encodeToString(iv, Base64.NO_WRAP),
+                    mimeType = mimeType,
+                    originalSizeBytes = totalBytes,
+                    lockedAtMs = System.currentTimeMillis(),
+                    isDecoy = isDecoy
+                )
             )
-        )
-        return true to "Encrypted at rest in Private Vault: '$displayName' (AES-256-GCM)."
+            true to "Encrypted at rest in Private Vault: '$displayName' (AES-256-GCM streaming)."
+        } catch (e: Exception) {
+            vaultFile.delete()
+            false to "Vault encryption failed: ${e.localizedMessage ?: "Unknown error"}"
+        }
     }
 
     suspend fun decryptBytes(item: VaultItemEntity): ByteArray? = withContext(Dispatchers.IO) {
         try {
             val file = File(item.encryptedFilePath)
             if (!file.exists()) return@withContext null
-            val cipherBytes = file.readBytes()
             val iv = Base64.decode(item.ivBase64, Base64.NO_WRAP)
-            // Try matching alias first, fallback to legacy alias for items locked before v3.0
-            decryptWithFallback(cipherBytes, iv, item.isDecoy)
+            val baos = ByteArrayOutputStream()
+            val ok = decryptFileToStreamWithFallback(file, iv, item.isDecoy, baos)
+            if (ok) baos.toByteArray() else null
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun decryptWithFallback(cipherBytes: ByteArray, iv: ByteArray, isDecoy: Boolean): ByteArray? {
+    private fun decryptFileToStreamWithFallback(
+        encryptedFile: File,
+        iv: ByteArray,
+        isDecoy: Boolean,
+        output: OutputStream
+    ): Boolean {
+        val primaryKey = KeystoreCryptoManager.ensureVaultKeystoreKey(isDecoy)
+        val primaryOk = try {
+            encryptedFile.inputStream().use { rawIn ->
+                decryptStream(rawIn, output, primaryKey, iv)
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+        if (primaryOk) return true
+        if (!isDecoy) {
+            val legacyKey = KeystoreCryptoManager.ensureDeviceKeystoreKey()
+            return try {
+                encryptedFile.inputStream().use { rawIn ->
+                    decryptStream(rawIn, output, legacyKey, iv)
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+        return false
+    }
+
+    private fun decryptBytesWithFallback(cipherBytes: ByteArray, iv: ByteArray, isDecoy: Boolean): ByteArray? {
         return try {
             val key = KeystoreCryptoManager.ensureVaultKeystoreKey(isDecoy)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            val cipher = Cipher.getInstance(AES_GCM)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
             cipher.doFinal(cipherBytes)
         } catch (_: Exception) {
             if (!isDecoy) {
                 try {
                     val legacyKey = KeystoreCryptoManager.ensureDeviceKeystoreKey()
-                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                    cipher.init(Cipher.DECRYPT_MODE, legacyKey, GCMParameterSpec(128, iv))
+                    val cipher = Cipher.getInstance(AES_GCM)
+                    cipher.init(Cipher.DECRYPT_MODE, legacyKey, GCMParameterSpec(GCM_TAG_BITS, iv))
                     cipher.doFinal(cipherBytes)
                 } catch (_: Exception) {
                     null
@@ -159,13 +197,20 @@ class PrivateMediaVault(
 
     suspend fun decryptPreviewBitmap(item: VaultItemEntity): Bitmap? = withContext(Dispatchers.IO) {
         if (!item.mimeType.startsWith("image/")) return@withContext null
+        if (item.originalSizeBytes > MAX_PREVIEW_BYTES) return@withContext null
         val plain = decryptBytes(item) ?: return@withContext null
         val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
         BitmapFactory.decodeByteArray(plain, 0, plain.size, opts)
     }
 
     suspend fun restoreToDownloads(item: VaultItemEntity): Pair<Boolean, String> = withContext(Dispatchers.IO) {
-        val plain = decryptBytes(item) ?: return@withContext false to "Unable to decrypt vault item."
+        val encFile = File(item.encryptedFilePath)
+        if (!encFile.exists()) return@withContext false to "Encrypted vault file not found."
+        val iv = try {
+            Base64.decode(item.ivBase64, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            return@withContext false to "Invalid vault encryption metadata."
+        }
         try {
             val outDir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
@@ -176,11 +221,56 @@ class PrivateMediaVault(
             } else {
                 File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Restored").apply { mkdirs() }
             }
-            val dest = File(safeDir, item.displayName)
-            dest.writeBytes(plain)
+            val dest = resolveSafeRestoreFile(safeDir, item.displayName)
+            val tempDest = File(safeDir, ".restore_${UUID.randomUUID()}.tmp")
+
+            val decrypted = try {
+                // Stream primary key decryption to temp file; retry with legacy key cleanly on failure
+                var ok = try {
+                    tempDest.outputStream().use { out ->
+                        encFile.inputStream().use { rawIn ->
+                            decryptStream(rawIn, out, KeystoreCryptoManager.ensureVaultKeystoreKey(item.isDecoy), iv)
+                        }
+                    }
+                    true
+                } catch (_: Exception) {
+                    tempDest.delete()
+                    false
+                }
+                if (!ok && !item.isDecoy) {
+                    ok = try {
+                        tempDest.outputStream().use { out ->
+                            encFile.inputStream().use { rawIn ->
+                                decryptStream(rawIn, out, KeystoreCryptoManager.ensureDeviceKeystoreKey(), iv)
+                            }
+                        }
+                        true
+                    } catch (_: Exception) {
+                        tempDest.delete()
+                        false
+                    }
+                }
+                ok
+            } catch (_: Exception) {
+                tempDest.delete()
+                false
+            }
+
+            if (!decrypted || !tempDest.exists()) {
+                tempDest.delete()
+                return@withContext false to "Unable to decrypt vault item."
+            }
+
+            if (!tempDest.renameTo(dest)) {
+                tempDest.inputStream().use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output, STREAM_BUFFER_BYTES) }
+                }
+                tempDest.delete()
+            }
+
             SecureShredderEngine.shredFile(item.encryptedFilePath)
             historyRepository.removeVaultItem(item.id)
-            true to "Restored '${item.displayName}' to ${safeDir.name}/"
+            true to "Restored '${dest.name}' to ${safeDir.name}/"
         } catch (e: Exception) {
             false to "Restore failed: ${e.localizedMessage ?: "Storage permission needed"}"
         }
@@ -299,7 +389,7 @@ class PrivateMediaVault(
 
     private fun encryptString(plain: String, isDecoy: Boolean): Pair<String, String> {
         val key = KeystoreCryptoManager.ensureVaultKeystoreKey(isDecoy)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val cipher = Cipher.getInstance(AES_GCM)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val iv = cipher.iv ?: ByteArray(12).also { SecureRandom().nextBytes(it) }
         val bytes = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
@@ -310,10 +400,116 @@ class PrivateMediaVault(
         return try {
             val bytes = Base64.decode(cipherB64, Base64.NO_WRAP)
             val iv = Base64.decode(ivB64, Base64.NO_WRAP)
-            val plain = decryptWithFallback(bytes, iv, isDecoy) ?: return null
+            val plain = decryptBytesWithFallback(bytes, iv, isDecoy) ?: return null
             String(plain, Charsets.UTF_8)
         } catch (_: Exception) {
             null
+        }
+    }
+
+    companion object {
+        private const val AES_GCM = "AES/GCM/NoPadding"
+        private const val GCM_TAG_BITS = 128
+        private const val STREAM_BUFFER_BYTES = 64 * 1024
+        private const val MAX_PREVIEW_BYTES = 40L * 1024L * 1024L
+
+        /**
+         * L-1 Path Sanitization: strips directory separators, traversal segments (`..`),
+         * and control characters so restored filenames can never escape the Downloads restore folder.
+         */
+        fun sanitizeRestoreFileName(displayName: String): String {
+            val leaf = displayName
+                .replace('\\', '/')
+                .substringAfterLast('/')
+                .replace(Regex("[\\x00-\\x1F\\x7F]"), "")
+                .replace(Regex("[:*?\"<>|]"), "_")
+                .trim()
+                .trimStart('.')
+            val cleaned = leaf.replace("..", "_").trim()
+            return if (cleaned.isBlank() || cleaned == "." || cleaned == "..") {
+                "restored_vault_item"
+            } else {
+                cleaned.take(180)
+            }
+        }
+
+        /**
+         * Resolves a collision-safe destination inside [targetDir] and enforces canonical path containment.
+         */
+        fun resolveSafeRestoreFile(targetDir: File, displayName: String): File {
+            val safeName = sanitizeRestoreFileName(displayName)
+            var candidate = File(targetDir, safeName)
+            val canonicalDir = targetDir.canonicalFile
+            val dirPrefix = canonicalDir.path.trimEnd(File.separatorChar) + File.separatorChar
+            require(candidate.canonicalFile.path.startsWith(dirPrefix)) {
+                "Resolved restore path escapes target directory."
+            }
+            if (candidate.exists()) {
+                val base = candidate.nameWithoutExtension.ifBlank { "restored_vault_item" }
+                val ext = candidate.extension
+                val suffix = System.currentTimeMillis().toString().takeLast(6)
+                val uniqueName = if (ext.isNotBlank()) "${base}_$suffix.$ext" else "${base}_$suffix"
+                candidate = File(targetDir, uniqueName)
+                require(candidate.canonicalFile.path.startsWith(dirPrefix)) {
+                    "Resolved unique restore path escapes target directory."
+                }
+            }
+            return candidate
+        }
+
+        /**
+         * L-2 Streaming AES-256-GCM encryption in 64 KB chunks (returns IV + plaintext byte count).
+         */
+        fun encryptStream(
+            input: InputStream,
+            output: OutputStream,
+            key: SecretKey,
+            explicitIv: ByteArray? = null
+        ): Pair<ByteArray, Long> {
+            val cipher = Cipher.getInstance(AES_GCM)
+            if (explicitIv != null) {
+                cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, explicitIv))
+            } else {
+                cipher.init(Cipher.ENCRYPT_MODE, key)
+            }
+            val iv = cipher.iv ?: explicitIv ?: ByteArray(12).also { SecureRandom().nextBytes(it) }
+            var totalRead = 0L
+            val buffer = ByteArray(STREAM_BUFFER_BYTES)
+            CipherOutputStream(output, cipher).use { cos ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    cos.write(buffer, 0, read)
+                    totalRead += read
+                }
+                cos.flush()
+            }
+            return iv to totalRead
+        }
+
+        /**
+         * L-2 Streaming AES-256-GCM decryption in 64 KB chunks (verifies GCM authentication tag on close).
+         */
+        fun decryptStream(
+            input: InputStream,
+            output: OutputStream,
+            key: SecretKey,
+            iv: ByteArray
+        ): Long {
+            val cipher = Cipher.getInstance(AES_GCM)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            var totalWritten = 0L
+            val buffer = ByteArray(STREAM_BUFFER_BYTES)
+            CipherInputStream(input, cipher).use { cis ->
+                while (true) {
+                    val read = cis.read(buffer)
+                    if (read <= 0) break
+                    output.write(buffer, 0, read)
+                    totalWritten += read
+                }
+            }
+            output.flush()
+            return totalWritten
         }
     }
 }

@@ -17,21 +17,22 @@ import android.provider.Settings
  */
 object PermissionHelper {
 
+    /**
+     * Android 11 (API 30+) introduces MANAGE_EXTERNAL_STORAGE ("All Files Access").
+     * On Android 7–10 (API 24–29), legacy READ/WRITE_EXTERNAL_STORAGE permissions are
+     * intentionally omitted for Google Play compliance; those devices use SAF & Photo Picker.
+     */
+    fun supportsAllFilesAccess(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
     fun hasFullStorageAccess(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        return if (supportsAllFilesAccess()) {
             try {
                 Environment.isExternalStorageManager()
             } catch (_: Exception) {
                 false
             }
         } else {
-            try {
-                @Suppress("DEPRECATION")
-                val root = Environment.getExternalStorageDirectory()
-                root != null && root.exists() && root.canRead()
-            } catch (_: Exception) {
-                false
-            }
+            false
         }
     }
 

@@ -35,16 +35,21 @@ enum class ScanMode(
 data class ScannerConfig(
     val mode: ScanMode = ScanMode.NORMAL,
     val maxDepth: Int = 5,
+    val maxExternalFiles: Int = 25_000,
     val includeHiddenFiles: Boolean = false,
     val minSizeForHashing: Long = 512L * 1024L,
     val checkMagicBytes: Boolean = false,
     val parseExif: Boolean = false
 ) {
     companion object {
+        const val QUICK_MAX_FILES = 25_000
+        const val DEEP_MAX_FILES = 60_000
+
         fun forMode(mode: ScanMode): ScannerConfig = when (mode) {
             ScanMode.NORMAL -> ScannerConfig(
                 mode = ScanMode.NORMAL,
                 maxDepth = 5,
+                maxExternalFiles = QUICK_MAX_FILES,
                 includeHiddenFiles = false,
                 minSizeForHashing = 512L * 1024L,
                 checkMagicBytes = false,
@@ -53,6 +58,7 @@ data class ScannerConfig(
             ScanMode.DEEP -> ScannerConfig(
                 mode = ScanMode.DEEP,
                 maxDepth = 16,
+                maxExternalFiles = DEEP_MAX_FILES,
                 includeHiddenFiles = true,
                 minSizeForHashing = 4L * 1024L,
                 checkMagicBytes = true,

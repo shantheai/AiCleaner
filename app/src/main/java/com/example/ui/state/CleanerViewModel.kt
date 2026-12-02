@@ -1471,28 +1471,32 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun setDuressVaultPin(pin: String) {
+    fun setDuressVaultPin(currentPrimaryPin: String, pin: String) {
         if (_vaultIsDecoy.value) {
             showBanner("Duress PIN cannot be modified from a Decoy session.")
             return
         }
         viewModelScope.launch {
             val (_, msg) = withContext(Dispatchers.Default) {
-                duressPinManager.setDuressPin(pin)
+                duressPinManager.setDuressPin(pin, currentPrimaryPin)
             }
             _hasDuressPin.value = duressPinManager.hasDuressPin()
             showBanner(msg)
         }
     }
 
-    fun clearDuressVaultPin() {
+    fun clearDuressVaultPin(currentPrimaryPin: String) {
         if (_vaultIsDecoy.value) {
             showBanner("Duress PIN cannot be removed from a Decoy session.")
             return
         }
-        duressPinManager.clearDuressPin()
-        _hasDuressPin.value = false
-        showBanner("Duress PIN removed.")
+        viewModelScope.launch {
+            val (_, msg) = withContext(Dispatchers.Default) {
+                duressPinManager.clearDuressPin(currentPrimaryPin)
+            }
+            _hasDuressPin.value = duressPinManager.hasDuressPin()
+            showBanner(msg)
+        }
     }
 
     fun refreshDecryptedVaultContent(isDecoy: Boolean = _vaultIsDecoy.value) {
@@ -2691,7 +2695,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 val bytes = appContext.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
                     ?: throw IllegalStateException("Could not read selected file.")
                 val payload = KeystoreCryptoManager.decryptBackup(bytes, passphrase)
-                prefsRepository.restorePreferences(payload.preferences)
+                prefsRepository.restorePreferences(payload.preferences, payload.presentPreferenceKeys)
                 historyRepository.restoreHistory(payload.scanHistory, payload.cleanHistory)
                 withContext(Dispatchers.Main) {
                     showBanner("Backup restored: ${payload.scanHistory.size} scans & settings loaded.")
@@ -2823,7 +2827,8 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         val list = mutableListOf<SmartRecommendation>()
 
         val safOnly = preferences.value.safOnlyMode
-        if (!hasFullStorageAccess && !safOnly) {
+        val supportsAllFiles = com.example.utils.PermissionHelper.supportsAllFilesAccess()
+        if (!hasFullStorageAccess && !safOnly && supportsAllFiles) {
             list.add(
                 SmartRecommendation(
                     id = "rec_grant_storage",
@@ -2834,12 +2839,16 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     actionTarget = "grant_folder"
                 )
             )
-        } else if (safOnly && folders.isEmpty()) {
+        } else if ((safOnly || !supportsAllFiles) && folders.isEmpty()) {
             list.add(
                 SmartRecommendation(
                     id = "rec_grant_folder",
-                    title = "Select a Folder to Scan (SAF Mode)",
-                    description = "SAF-Only Mode is active. Pick Downloads, Documents, or DCIM via Android's folder picker to scan duplicates, APKs, and large files.",
+                    title = if (supportsAllFiles) "Select a Folder to Scan (SAF Mode)" else "Select a Folder to Scan (Android 7–10 SAF)",
+                    description = if (supportsAllFiles) {
+                        "SAF-Only Mode is active. Pick Downloads, Documents, or DCIM via Android's folder picker to scan duplicates, APKs, and large files."
+                    } else {
+                        "All Files Access requires Android 11+. Pick Downloads, Documents, or DCIM via Android's SAF folder picker for safe offline scanning."
+                    },
                     sizeLabel = "SAF Ready",
                     riskLevel = RiskLevel.SAFE_TO_CLEAN,
                     actionTarget = "grant_folder"

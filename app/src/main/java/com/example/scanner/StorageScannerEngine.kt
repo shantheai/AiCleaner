@@ -93,8 +93,10 @@ class StorageScannerEngine(
                 force = true
             )
 
+            var wasExternalScanTruncated = false
             if (hasFullStorage) {
-                storageProvider.enumerateExternalStorage(
+                wasExternalScanTruncated = storageProvider.enumerateExternalStorage(
+                    maxFiles = config.maxExternalFiles,
                     maxDepth = config.maxDepth,
                     includeHiddenFiles = config.includeHiddenFiles
                 ) { raw ->
@@ -500,16 +502,23 @@ class StorageScannerEngine(
             val imageCapNote = if (totalImageCount > imageCap) {
                 " • Photo quality check capped at $imageCap of $totalImageCount images"
             } else ""
+            val fileCapNote = if (wasExternalScanTruncated) {
+                " • File scan reached ${config.maxExternalFiles}-file cap (first ${config.maxExternalFiles} files scanned)"
+            } else ""
             val coverageSummary = when {
-                hasFullStorage -> "Full Device Storage (All Files Access): internal storage, empty folders, residual leftovers & app cache$imageCapNote"
+                hasFullStorage -> "Full Device Storage (All Files Access): internal storage, empty folders, residual leftovers & app cache$fileCapNote$imageCapNote"
                 safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only Mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$imageCapNote"
                 grantedFolders.isNotEmpty() -> "SAF scoped mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$imageCapNote"
                 pickedMediaUris.isNotEmpty() -> "Photo Picker scoped mode (${pickedMediaUris.size} selected item(s) + app cache)$imageCapNote"
-                else -> "Limited scope (grant All Files Access or select a folder via SAF to scan device storage)"
+                else -> "Limited scope (grant All Files Access on Android 11+ or select a folder via SAF to scan device storage)"
             }
             val skippedCategoriesNote = when {
+                hasFullStorage && wasExternalScanTruncated ->
+                    "Stopped at ${config.maxExternalFiles} files for speed. Switch to Deep Scan (up to ${ScannerConfig.DEEP_MAX_FILES} files) for deeper coverage. System partitions and /data/data sandboxes are excluded by Android OS."
                 hasFullStorage -> "Android system partitions and private /data/data app sandboxes are excluded by Android OS security."
-                safOnlyMode -> "SAF-Only Fallback Mode is enabled in Privacy Center. Turn it off to scan full device storage with All Files Access."
+                safOnlyMode -> "SAF-Only Fallback Mode is enabled in Privacy Center. Turn it off to scan full device storage with All Files Access (Android 11+)."
+                android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ->
+                    "All Files Access requires Android 11 or newer. On Android 7–10, select folders via Storage Access Framework (SAF) for safe scoped scanning."
                 else -> "All Files Access is not granted yet. Grant All Files Access for full junk, empty folder & leftover scanning, or select folders via SAF."
             }
 
@@ -536,7 +545,9 @@ class StorageScannerEngine(
                 misnamedFilesCount = misnamedFilesCount,
                 elapsedDurationMs = elapsedDurationMs,
                 coverageSummary = coverageSummary,
-                skippedCategoriesNote = skippedCategoriesNote
+                skippedCategoriesNote = skippedCategoriesNote,
+                wasFileScanTruncated = wasExternalScanTruncated,
+                scannedFileCap = if (wasExternalScanTruncated) config.maxExternalFiles else null
             )
         } catch (cancel: CancellationException) {
             val safeBytes = classifiedFiles.filter { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }.sumOf { it.sizeBytes }
@@ -582,6 +593,35 @@ class StorageScannerEngine(
             }
         }
 
+        /**
+         * L-3 FILE whitelist matching semantics:
+         * - Supports glob wildcards `*` (any sequence) and `?` (single character) against filename/path.
+         * - Without wildcards, matches exact filename, full path suffix, or conservative substring
+         *   (erring on the side of protection so rules like "passport" protect "my_passport_scan.jpg").
+         */
+        private fun filePatternMatches(nameLower: String, pathLower: String, patternLower: String): Boolean {
+            if (patternLower.isBlank()) return false
+            if (patternLower.contains('*') || patternLower.contains('?')) {
+                val regexStr = buildString {
+                    append('^')
+                    for (ch in patternLower) {
+                        when (ch) {
+                            '*' -> append(".*")
+                            '?' -> append('.')
+                            else -> append(Regex.escape(ch.toString()))
+                        }
+                    }
+                    append('$')
+                }
+                val regex = Regex(regexStr)
+                return regex.matches(nameLower) || regex.matches(pathLower)
+            }
+            return nameLower == patternLower ||
+                nameLower.contains(patternLower) ||
+                pathLower.endsWith("/$patternLower") ||
+                pathLower == patternLower
+        }
+
         fun matchesWhitelist(file: ScannedFile, rules: List<WhitelistEntity>): Boolean {
             if (rules.isEmpty()) return false
             val pathLower = (file.absolutePath ?: "${file.folderLabel}/${file.name}").lowercase(Locale.US)
@@ -595,8 +635,8 @@ class StorageScannerEngine(
                 when (rule.ruleType.uppercase(Locale.US)) {
                     "FOLDER" -> folderPatternMatches(pathLower, p) || folderPatternMatches(folderLower, p)
                     "EXTENSION" -> extLower == p
-                    "FILE" -> nameLower.contains(p) || pathLower.endsWith(p)
-                    else -> folderPatternMatches(pathLower, p) || nameLower.contains(p)
+                    "FILE" -> filePatternMatches(nameLower, pathLower, p)
+                    else -> folderPatternMatches(pathLower, p) || filePatternMatches(nameLower, pathLower, p)
                 }
             }
         }
@@ -613,8 +653,8 @@ class StorageScannerEngine(
                 when (rule.ruleType.uppercase(Locale.US)) {
                     "FOLDER" -> folderPatternMatches(pathLower, p)
                     "EXTENSION" -> extLower == p
-                    "FILE" -> nameLower.contains(p) || pathLower.endsWith(p)
-                    else -> folderPatternMatches(pathLower, p) || nameLower.contains(p)
+                    "FILE" -> filePatternMatches(nameLower, pathLower, p)
+                    else -> folderPatternMatches(pathLower, p) || filePatternMatches(nameLower, pathLower, p)
                 }
             }
         }

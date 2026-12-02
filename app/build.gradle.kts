@@ -1,4 +1,6 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.io.File
+import java.util.Base64
 
 plugins {
   alias(libs.plugins.android.application)
@@ -16,8 +18,8 @@ android {
     applicationId = "com.aicleaner.shan"
     minSdk = 24
     targetSdk = 36
-    versionCode = 25
-    versionName = "2.1.4"
+    versionCode = 26
+    versionName = "2.1.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -85,6 +87,62 @@ secrets {
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// Fresh-clone debug keystore bootstrap (non-invasive: never modifies existing debug.keystore or signingConfigs)
+val ensureDebugKeystore = tasks.register("ensureDebugKeystore") {
+  description = "Bootstraps root debug.keystore on fresh local clones if absent."
+  val keystoreFile = rootDir.resolve("debug.keystore")
+  val base64File = rootDir.resolve("debug.keystore.base64")
+  val userHomeDir = System.getProperty("user.home")
+  val javaHomeDir = System.getProperty("java.home")
+
+  doLast {
+    if (keystoreFile.exists() && keystoreFile.length() > 0L) return@doLast
+
+    if (base64File.exists() && base64File.length() > 0L) {
+      val cleaned = base64File.readText().replace(Regex("\\s+"), "")
+      keystoreFile.writeBytes(Base64.getDecoder().decode(cleaned))
+      return@doLast
+    }
+
+    val homeKeystore = File(userHomeDir, ".android/debug.keystore")
+    if (homeKeystore.exists() && homeKeystore.length() > 0L) {
+      homeKeystore.copyTo(keystoreFile, overwrite = false)
+      return@doLast
+    }
+
+    val keytoolName = if (System.getProperty("os.name").lowercase().contains("win")) "keytool.exe" else "keytool"
+    val keytoolBin = File(javaHomeDir, "bin/$keytoolName").let {
+      if (it.exists()) it.absolutePath else keytoolName
+    }
+    val proc = ProcessBuilder(
+      keytoolBin, "-genkeypair", "-noprompt",
+      "-keystore", keystoreFile.absolutePath,
+      "-storepass", "android",
+      "-alias", "androiddebugkey",
+      "-keypass", "android",
+      "-dname", "CN=Android Debug,O=Android,C=US",
+      "-keyalg", "RSA",
+      "-keysize", "2048",
+      "-validity", "10000"
+    ).redirectErrorStream(true).start()
+    val exitCode = proc.waitFor()
+    if (exitCode != 0) {
+      val output = proc.inputStream.bufferedReader().readText()
+      throw GradleException("Failed to auto-generate local debug.keystore (exit $exitCode): $output")
+    }
+  }
+}
+
+tasks.matching {
+  it.name in setOf("preDebugBuild", "preDebugUnitTestBuild", "validateSigningDebug")
+}.configureEach {
+  dependsOn(ensureDebugKeystore)
+}
 
 // Block accidental network/cloud SDKs from entering the transitive dependency graph
 // (okhttp3 is retained solely for Coil's local-URI ImageLoader class graph; INTERNET permission is stripped in manifest)

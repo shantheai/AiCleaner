@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Ai Cleaner</title>
+  <meta name="description" content="Official Privacy Policy for Ai Cleaner (com.aicleaner.shan): 100% offline Android storage manager with zero network permissions and zero data collection." />
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #070b16;
+      --surface: #0f172a;
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #34d399;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+        --success: #059669;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 24px 16px 64px;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.9rem; letter-spacing: -0.02em; }
+    h2 { margin: 28px 0 10px; font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    p, li { color: var(--text); }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
+    .badge {
+      display: inline-block;
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--success);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 0.93rem;
+    }
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+    }
+    th { background: rgba(148, 163, 184, 0.08); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    footer { margin-top: 28px; font-size: 0.88rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">100% Offline • Zero Network Permissions • Zero Data Collection</span>
+    <h1>Privacy Policy — Ai Cleaner</h1>
+    <p class="meta">
+      <strong>Effective Date:</strong> December 2026 &nbsp;|&nbsp;
+      <strong>Package ID:</strong> <code>com.aicleaner.shan</code> &nbsp;|&nbsp;
+      <strong>Developer:</strong> Shan
+    </p>
+
+    <h2>1. Zero Data Collection &amp; Offline-Only Guarantee</h2>
+    <p>
+      <strong>Ai Cleaner does not collect, transmit, sell, or share any personal or device data.</strong>
+    </p>
+    <ul>
+      <li><strong>Zero Network Permissions:</strong> Both <code>android.permission.INTERNET</code> and <code>android.permission.ACCESS_NETWORK_STATE</code> are explicitly stripped from the merged <code>AndroidManifest.xml</code> via <code>tools:node="remove"</code>. The app cannot open network connections or upload files.</li>
+      <li><strong>No Accounts, Ads, or Analytics:</strong> There is no sign-in, no advertising SDK, no crash telemetry, and no third-party tracking.</li>
+      <li><strong>On-Device Processing Only:</strong> Storage scans, SHA-256 duplicate matching, bundled on-device TensorFlow Lite photo classification, EXIF scrubbing, URL tracker stripping, hardware diagnostics, and AES-256-GCM Private Media Vault encryption run strictly locally on your device.</li>
+    </ul>
+
+    <h2>2. Android Permissions Explained</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Permission</th>
+          <th>Purpose</th>
+          <th>Optional / Fallback</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>All Files Access</strong><br /><code>MANAGE_EXTERNAL_STORAGE</code><br />(Android 11+)</td>
+          <td>Scans shared device storage locally for temporary junk, hidden <code>.thumbnails</code> cache bloat, exact duplicates, obsolete APKs, empty folders, and uninstalled app leftovers. Requested only after a prominent in-app disclosure.</td>
+          <td>Yes. Decline and use Android's <strong>Storage Access Framework (SAF)</strong>, <strong>Photo Picker</strong>, or <strong>SAF-Only Mode</strong> in Privacy Center. Android 7–10 devices do not request legacy storage permissions and use SAF &amp; Photo Picker directly.</td>
+        </tr>
+        <tr>
+          <td><strong>Usage Access</strong><br /><code>PACKAGE_USAGE_STATS</code></td>
+          <td>Reads Android <code>StorageStatsManager</code> estimates for app APK, user data, and cache sizes plus dormant-app age.</td>
+          <td>Yes. App Manager still lists apps and opens Android App Info without Usage Access.</td>
+        </tr>
+        <tr>
+          <td><strong>Notifications</strong><br /><code>POST_NOTIFICATIONS</code><br />(Android 13+)</td>
+          <td>Delivers optional local storage threshold alerts and weekly summaries.</td>
+          <td>Yes. All core features work with notifications denied.</td>
+        </tr>
+        <tr>
+          <td><strong>Biometrics</strong><br /><code>USE_BIOMETRIC</code></td>
+          <td>Protects optional App Lock and local Private Media Vault with device biometrics.</td>
+          <td>Yes. PIN fallback supported.</td>
+        </tr>
+        <tr>
+          <td><strong>Background Process Trimming</strong><br /><code>KILL_BACKGROUND_PROCESSES</code></td>
+          <td>Supports the manual, user-initiated <em>Trim background apps</em> action in Memory Inspector, reporting measured before-and-after available RAM deltas. Never runs automatically in the background.</td>
+          <td>Yes. Runs only when explicitly tapped by the user.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Local Storage, Backups &amp; Deletion</h2>
+    <ul>
+      <li><strong>App-Private Storage Only:</strong> Databases, preferences, Safe Trash items (<code>files/ai_cleaner_trash</code>), and AES-256-GCM Private Media Vault files remain strictly on your device with <code>android:allowBackup="false"</code> and explicit cloud-backup exclusions.</li>
+      <li><strong>Encrypted Settings Export:</strong> Manual backups exported via Settings are encrypted locally using PBKDF2-HMAC-SHA256 + AES-256-GCM with your chosen passphrase and saved only where you pick via Android's document picker.</li>
+      <li><strong>Complete Removal:</strong> Uninstalling Ai Cleaner permanently removes all app-private databases, preferences, Safe Trash items, and Private Media Vault contents.</li>
+    </ul>
+
+    <h2>4. Third-Party Services &amp; Children's Privacy</h2>
+    <p>
+      Ai Cleaner shares zero data with third parties and integrates zero third-party analytics or ad networks. Because no personal information is collected from any user, no children's personal data is collected.
+    </p>
+
+    <h2>5. Open-Source Verification &amp; Contact</h2>
+    <p>
+      Ai Cleaner is licensed under the Apache License 2.0. You can audit the source code and merged manifest or raise privacy questions at:
+      <a href="https://github.com/shantheai/AiCleaner">github.com/shantheai/AiCleaner</a> and
+      <a href="https://github.com/shantheai/AiCleaner/issues">github.com/shantheai/AiCleaner/issues</a>.
+    </p>
+
+    <footer>
+      Ai Cleaner (<code>com.aicleaner.shan</code>) • Offline-First Android Storage Manager
+    </footer>
+  </main>
+</body>
+</html>

@@ -55,8 +55,9 @@ class ResidualLeftoverHunter(private val context: Context) {
             }
         }
 
-        // 2. Check known third-party root app directories if corresponding package isn't installed
-        val knownRootAppFolders = mapOf(
+        // 2. Secondary legacy root-folder hints (durable Android/media/<package> above is primary).
+        //    Each hint is verified against installed packages, whitelist rules, and isSafeResidualTargetPath.
+        val legacyRootAppHints = mapOf(
             "SHAREit" to "com.lenovo.anyshare.gps",
             "Xender" to "cn.xender",
             "VidMate" to "com.nemo.vidmate",
@@ -69,19 +70,19 @@ class ResidualLeftoverHunter(private val context: Context) {
             "PicsArt" to "com.picsart.studio"
         )
 
-        for ((folderName, expectedPkg) in knownRootAppFolders) {
+        for ((folderName, expectedPkg) in legacyRootAppHints) {
             if (expectedPkg in installedPkgs) continue
             val folder = File(root, folderName)
             if (folder.exists() &&
                 folder.isDirectory &&
-                !StorageScannerEngine.matchesWhitelistPath(folder.absolutePath, whitelistRules)
+                isSafeResidualTargetPath(folder.absolutePath, storageRoot = root, whitelistRules = whitelistRules)
             ) {
                 val (count, bytes) = measureFolder(folder)
                 if (count > 0 && bytes > 0L) {
                     findings.add(
                         ResidualFolderInfo(
                             folderPath = folder.absolutePath,
-                            displayName = folderName,
+                            displayName = "$folderName (legacy folder)",
                             suspectedPackage = expectedPkg,
                             fileCount = count,
                             totalBytes = bytes

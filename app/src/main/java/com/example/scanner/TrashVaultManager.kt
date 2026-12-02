@@ -12,22 +12,41 @@ import java.util.UUID
 /**
  * Local Safe Trash Vault allowing users to undo accidental deletions within a configurable
  * retention window (7 / 15 / 30 days) before permanent removal.
+ *
+ * M-4 Hardening:
+ * - Stores newly trashed items inside app-private internal storage (`context.filesDir/ai_cleaner_trash`)
+ *   for privacy parity with the Private Vault (isolated from MediaStore and other apps).
+ * - Continues to support restoring, deleting, and sweeping any legacy items previously stored
+ *   under `getExternalFilesDir(null)/ai_cleaner_trash`.
+ * - Single source of truth for retention-based expiration purges (used by both UI and AutomationWorker).
  */
 class TrashVaultManager(
     private val context: Context,
     private val historyRepository: CleanerHistoryRepository
 ) {
     private val trashRootDir: File
-        get() = File(context.getExternalFilesDir(null) ?: context.filesDir, "ai_cleaner_trash").apply {
+        get() = File(context.filesDir, "ai_cleaner_trash").apply {
             if (!exists()) mkdirs()
+            val noMedia = File(this, ".nomedia")
+            if (!noMedia.exists()) {
+                try {
+                    noMedia.createNewFile()
+                } catch (_: Exception) {
+                    // Best effort
+                }
+            }
         }
+
+    private val legacyExternalTrashDir: File?
+        get() = context.getExternalFilesDir(null)?.let { File(it, "ai_cleaner_trash") }
 
     suspend fun moveToTrash(file: ScannedFile, retentionDays: Int): Boolean = withContext(Dispatchers.IO) {
         val originalPath = file.absolutePath ?: return@withContext false
         val src = File(originalPath)
         if (!src.exists() || !src.isFile) return@withContext false
 
-        val safeName = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}_${src.name}"
+        val cleanLeafName = src.name.replace(Regex("[/\\\\\\x00]"), "_").ifBlank { "trashed_file" }
+        val safeName = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}_$cleanLeafName"
         val dest = File(trashRootDir, safeName)
 
         val moved = try {
@@ -137,54 +156,81 @@ class TrashVaultManager(
         var freed = 0L
         for (item in items) {
             trackedPaths.add(item.trashPath)
+            val f = File(item.trashPath)
+            val existed = f.exists()
             val removed = try {
-                val f = File(item.trashPath)
-                !f.exists() || f.delete()
+                !existed || f.delete()
             } catch (_: Exception) {
                 false
             }
             if (removed) {
                 historyRepository.deleteTrashItemById(item.id)
-                count++
-                freed += item.sizeBytes
+                if (existed) {
+                    count++
+                    freed += item.sizeBytes
+                }
             }
         }
-        // Sweep any orphaned files left in trashRootDir without a matching Room record
+        // Sweep any orphaned files in internal and legacy external trash directories
         val (orphanCount, orphanBytes) = sweepOrphanedTrashFiles(trackedPaths)
         (count + orphanCount) to (freed + orphanBytes)
     }
 
-    suspend fun purgeExpiredItems(): Int = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
+    suspend fun purgeExpiredItems(nowMs: Long = System.currentTimeMillis()): Int {
+        return purgeExpiredItemsWithBytes(nowMs).first
+    }
+
+    /**
+     * Single retention-aware purge implementation shared by foreground startup and AutomationWorker.
+     * Respects each item's configured `expiresAtMs` (based on user retention setting) rather than
+     * hardcoding a separate cutoff, and sweeps orphaned files from both internal and legacy trash dirs.
+     */
+    suspend fun purgeExpiredItemsWithBytes(
+        nowMs: Long = System.currentTimeMillis()
+    ): Pair<Int, Long> = withContext(Dispatchers.IO) {
         val items = historyRepository.getTrashItemsOnce()
         val trackedPaths = items.mapTo(HashSet()) { it.trashPath }
         var purged = 0
+        var freedBytes = 0L
         for (item in items) {
-            if (item.expiresAtMs <= now) {
+            if (item.expiresAtMs <= nowMs) {
+                val existed = File(item.trashPath).exists()
                 if (permanentlyDeleteItem(item)) {
-                    purged++
+                    if (existed) {
+                        purged++
+                        freedBytes += item.sizeBytes
+                    }
                 }
             }
         }
-        val (orphanCount, _) = sweepOrphanedTrashFiles(trackedPaths)
-        purged + orphanCount
+        val (orphanCount, orphanBytes) = sweepOrphanedTrashFiles(trackedPaths)
+        (purged + orphanCount) to (freedBytes + orphanBytes)
     }
 
     private fun sweepOrphanedTrashFiles(trackedPaths: Set<String>): Pair<Int, Long> {
         var count = 0
         var bytes = 0L
-        try {
-            trashRootDir.listFiles()?.forEach { file ->
-                if (file.isFile && file.absolutePath !in trackedPaths) {
-                    val sz = file.length().coerceAtLeast(0L)
-                    if (file.delete()) {
-                        count++
-                        bytes += sz
+        val dirsToSweep = listOfNotNull(
+            trashRootDir,
+            legacyExternalTrashDir?.takeIf { it.absolutePath != trashRootDir.absolutePath && it.exists() }
+        )
+        for (dir in dirsToSweep) {
+            try {
+                dir.listFiles()?.forEach { file ->
+                    if (file.isFile &&
+                        file.name != ".nomedia" &&
+                        file.absolutePath !in trackedPaths
+                    ) {
+                        val sz = file.length().coerceAtLeast(0L)
+                        if (file.delete()) {
+                            count++
+                            bytes += sz
+                        }
                     }
                 }
+            } catch (_: Exception) {
+                // Ignore unreadable directory
             }
-        } catch (_: Exception) {
-            // Ignore unreadable directory
         }
         return count to bytes
     }
