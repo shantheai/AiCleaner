@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AppThemeMode
+import com.example.domain.model.DuplicateWatchBaseline
 import com.example.domain.model.RetentionStats
 import com.example.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +65,10 @@ class UserPreferencesRepository(private val context: Context) {
         val LONGEST_WEEKLY_STREAK = intPreferencesKey("longest_weekly_streak")
         val LAST_CLEAN_EPOCH_DAY = longPreferencesKey("last_clean_epoch_day")
         val TOTAL_CLEAN_SESSIONS = intPreferencesKey("total_clean_sessions")
+        val DUPLICATE_WATCH_ENABLED = booleanPreferencesKey("duplicate_watch_enabled")
+        val DUPLICATE_WATCH_BASELINE_HASHES = stringSetPreferencesKey("duplicate_watch_baseline_hashes")
+        val DUPLICATE_WATCH_BASELINE_AT_MS = longPreferencesKey("duplicate_watch_baseline_at_ms")
+        val DUPLICATE_WATCH_LAST_NOTIFIED_MS = longPreferencesKey("duplicate_watch_last_notified_ms")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.cleanerDataStore.data.map { prefs ->
@@ -94,7 +100,8 @@ class UserPreferencesRepository(private val context: Context) {
             scheduledMonitorEnabled = prefs[Keys.SCHEDULED_MONITOR] ?: true,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             safOnlyMode = prefs[Keys.SAF_ONLY_MODE] ?: false,
-            flagSecureEnabled = prefs[Keys.FLAG_SECURE] ?: true,
+            flagSecureEnabled = prefs[Keys.FLAG_SECURE] ?: false,
+            duplicateWatchEnabled = prefs[Keys.DUPLICATE_WATCH_ENABLED] ?: true,
             clipboardAutoClearSec = prefs[Keys.CLIPBOARD_AUTO_CLEAR_SEC] ?: 20,
             autoLockTimeoutSec = prefs[Keys.AUTO_LOCK_TIMEOUT_SEC] ?: 60,
             deadManSwitchDays = prefs[Keys.DEAD_MAN_SWITCH_DAYS] ?: 0,
@@ -121,6 +128,33 @@ class UserPreferencesRepository(private val context: Context) {
             totalSessionsCompleted = (prefs[Keys.TOTAL_CLEAN_SESSIONS] ?: 0).coerceAtLeast(0),
             lastCleanEpochDay = prefs[Keys.LAST_CLEAN_EPOCH_DAY] ?: 0L
         )
+    }
+
+    val duplicateWatchBaselineFlow: Flow<DuplicateWatchBaseline> = context.cleanerDataStore.data.map { prefs ->
+        DuplicateWatchBaseline(
+            baselineHashes = prefs[Keys.DUPLICATE_WATCH_BASELINE_HASHES] ?: emptySet(),
+            baselineCapturedAtMs = prefs[Keys.DUPLICATE_WATCH_BASELINE_AT_MS] ?: 0L,
+            lastNotifiedAtMs = prefs[Keys.DUPLICATE_WATCH_LAST_NOTIFIED_MS] ?: 0L
+        )
+    }
+
+    suspend fun getDuplicateWatchBaselineOnce(): DuplicateWatchBaseline = duplicateWatchBaselineFlow.first()
+
+    suspend fun setDuplicateWatchEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.DUPLICATE_WATCH_ENABLED] = enabled }
+    }
+
+    suspend fun saveDuplicateWatchBaseline(cappedHashes: Set<String>, capturedAtMs: Long) {
+        context.cleanerDataStore.edit { store ->
+            store[Keys.DUPLICATE_WATCH_BASELINE_HASHES] = cappedHashes
+            store[Keys.DUPLICATE_WATCH_BASELINE_AT_MS] = capturedAtMs
+        }
+    }
+
+    suspend fun recordDuplicateWatchNotified(notifiedAtMs: Long) {
+        context.cleanerDataStore.edit { store ->
+            store[Keys.DUPLICATE_WATCH_LAST_NOTIFIED_MS] = notifiedAtMs
+        }
     }
 
     suspend fun getRetentionSnapshotOnce(): RetentionStats = retentionStatsFlow.first()
@@ -343,6 +377,7 @@ class UserPreferencesRepository(private val context: Context) {
             if (shouldWrite("onboardingCompleted")) store[Keys.ONBOARDING_COMPLETED] = prefs.onboardingCompleted
             if (shouldWrite("safOnlyMode")) store[Keys.SAF_ONLY_MODE] = prefs.safOnlyMode
             if (shouldWrite("flagSecureEnabled")) store[Keys.FLAG_SECURE] = prefs.flagSecureEnabled
+            if (shouldWrite("duplicateWatchEnabled")) store[Keys.DUPLICATE_WATCH_ENABLED] = prefs.duplicateWatchEnabled
             if (shouldWrite("clipboardAutoClearSec")) store[Keys.CLIPBOARD_AUTO_CLEAR_SEC] = prefs.clipboardAutoClearSec
             if (shouldWrite("autoLockTimeoutSec")) store[Keys.AUTO_LOCK_TIMEOUT_SEC] = prefs.autoLockTimeoutSec
             if (shouldWrite("deadManSwitchDays")) store[Keys.DEAD_MAN_SWITCH_DAYS] = prefs.deadManSwitchDays

@@ -189,6 +189,7 @@ object KeystoreCryptoManager {
                 put("onboardingCompleted", p.onboardingCompleted)
                 put("safOnlyMode", p.safOnlyMode)
                 put("flagSecureEnabled", p.flagSecureEnabled)
+                put("duplicateWatchEnabled", p.duplicateWatchEnabled)
                 put("clipboardAutoClearSec", p.clipboardAutoClearSec)
                 put("autoLockTimeoutSec", p.autoLockTimeoutSec)
                 put("deadManSwitchDays", p.deadManSwitchDays)
@@ -286,6 +287,7 @@ object KeystoreCryptoManager {
             onboardingCompleted = pObj.optBoolean("onboardingCompleted", true),
             safOnlyMode = pObj.optBoolean("safOnlyMode", defaults.safOnlyMode),
             flagSecureEnabled = pObj.optBoolean("flagSecureEnabled", defaults.flagSecureEnabled),
+            duplicateWatchEnabled = pObj.optBoolean("duplicateWatchEnabled", defaults.duplicateWatchEnabled),
             clipboardAutoClearSec = pObj.optInt("clipboardAutoClearSec", defaults.clipboardAutoClearSec).coerceIn(0, 300),
             autoLockTimeoutSec = pObj.optInt("autoLockTimeoutSec", defaults.autoLockTimeoutSec).coerceIn(0, 600),
             deadManSwitchDays = pObj.optInt("deadManSwitchDays", defaults.deadManSwitchDays).coerceIn(0, 365),

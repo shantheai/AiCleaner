@@ -22,6 +22,7 @@ class StorageNotificationHelper(private val context: Context) {
         const val CHANNEL_WEEKLY = "storage_weekly_summary"
         private const val NOTIF_ID_THRESHOLD = 1001
         private const val NOTIF_ID_SUMMARY = 1002
+        private const val NOTIF_ID_DUPLICATE_WATCH = 1003
     }
 
     fun ensureChannelsCreated() {
@@ -111,6 +112,51 @@ class StorageNotificationHelper(private val context: Context) {
                 "Storage health check notification posted."
             }
             else -> "Storage is at $percent% — below alert threshold."
+        }
+    }
+
+    fun postDuplicateWatchNotification(
+        alert: com.example.domain.model.DuplicateWatchAlert,
+        hindi: Boolean = false
+    ): Boolean {
+        if (!alert.hasNewDuplicates || !hasNotificationPermission()) return false
+        ensureChannelsCreated()
+        val formattedBytes = FormatUtils.formatBytes(alert.newDuplicateBytes)
+        val title = if (hindi) {
+            "डुप्लीकेट वॉच अलर्ट"
+        } else {
+            "Duplicate Watch"
+        }
+        val body = com.example.scanner.DuplicateWatchEvaluator.formatAlertMessage(
+            alert = alert,
+            formattedBytes = formattedBytes,
+            hindi = hindi
+        )
+        val launchIntent = android.content.Intent(context, com.example.MainActivity::class.java).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(com.example.MainActivity.EXTRA_SHORTCUT_ROUTE, com.example.navigation.CleanerRoutes.DUPLICATES)
+        }
+        val pendingFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) android.app.PendingIntent.FLAG_IMMUTABLE else 0
+        val pendingIntent = android.app.PendingIntent.getActivity(
+            context,
+            NOTIF_ID_DUPLICATE_WATCH,
+            launchIntent,
+            pendingFlags
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_WEEKLY)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        return try {
+            NotificationManagerCompat.from(context).notify(NOTIF_ID_DUPLICATE_WATCH, notification)
+            true
+        } catch (_: SecurityException) {
+            false
         }
     }
 

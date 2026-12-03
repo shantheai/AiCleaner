@@ -460,7 +460,7 @@ fun PrivacyCenterScreen(
                     )
                     PrivacySwitchRow(
                         title = "Screenshot & Recorder Protection (FLAG_SECURE)",
-                        subtitle = "Blocks screenshots, screen recording, and Recents previews on Vault & Privacy Lab",
+                        subtitle = "Off by default so screenshots work normally. Turn on to block screenshots, screen recording, and Recents previews across the app.",
                         checked = preferences.flagSecureEnabled,
                         onCheckedChange = onToggleFlagSecure,
                         tag = "privacy_toggle_flag_secure"

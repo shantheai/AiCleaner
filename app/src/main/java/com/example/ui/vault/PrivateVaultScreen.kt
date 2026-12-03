@@ -140,18 +140,7 @@ fun PrivateVaultScreen(
     val scope = rememberCoroutineScope()
     val deviceSecurityAvailable = remember { BiometricLockHelper.isDeviceSecurityAvailable(context) }
 
-    // NEW-17: Enforce FLAG_SECURE while Private Vault is visible
-    DisposableEffect(flagSecureEnabled) {
-        val window = (context as? Activity)?.window
-        if (flagSecureEnabled && window != null) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        onDispose {
-            if (flagSecureEnabled && window != null) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
-        }
-    }
+    // FLAG_SECURE is managed centrally by MainActivity based on user's Privacy Center preference.
 
     var pinInput by remember { mutableStateOf("") }
     var authError by remember { mutableStateOf<String?>(null) }

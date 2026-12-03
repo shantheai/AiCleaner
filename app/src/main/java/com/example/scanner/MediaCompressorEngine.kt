@@ -3,8 +3,11 @@ package com.example.scanner
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -35,6 +38,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.example.domain.model.BatchCompressionSummary
 import com.example.domain.model.CompressionResult
+import com.example.domain.model.PhotoCompressionFormat
 import com.example.domain.model.ScannedFile
 import com.example.domain.model.VideoCompressionPreset
 import kotlinx.coroutines.Dispatchers
@@ -64,15 +68,34 @@ class MediaCompressorEngine(private val context: Context) {
         val sizeBytes: Long
     )
 
+    /**
+     * Runtime probe for native AV1 encoding support (Android 14+ with a MediaCodec "video/av01" encoder).
+     */
+    fun hasAv1Encoder(): Boolean {
+        if (Build.VERSION.SDK_INT < AvifIsoBmffBuilder.MIN_AVIF_SDK_INT) return false
+        return try {
+            val codecList = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+            codecList.codecInfos.any { info ->
+                info.isEncoder && info.supportedTypes.any { mime ->
+                    mime.equals(MediaFormat.MIMETYPE_VIDEO_AV1, ignoreCase = true) ||
+                        mime.equals("video/av01", ignoreCase = true)
+                }
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun compressPhoto(
         sourceUri: Uri,
         sourcePath: String?,
         displayName: String,
         quality: Int = 78,
         scaleFactor: Float = 0.85f,
-        useWebP: Boolean = false
+        format: PhotoCompressionFormat = PhotoCompressionFormat.WEBP
     ): CompressionResult? = withContext(Dispatchers.IO) {
         var outFile: File? = null
+        var fallbackWebpFile: File? = null
         try {
             val originalBytes = resolveSizeBytes(sourceUri, sourcePath)
             val orientation = readExifOrientation(sourceUri, sourcePath)
@@ -101,51 +124,216 @@ class MediaCompressorEngine(private val context: Context) {
 
             val outDir = resolvePhotoOutputDir()
             val baseName = displayName.substringBeforeLast('.').ifBlank { "photo_${System.currentTimeMillis()}" }
-            val ext = if (useWebP) "webp" else "jpg"
+            val clampedQuality = quality.coerceIn(35, 95)
             val stamp = System.currentTimeMillis() % 10_000L
-            outFile = File(outDir, "${baseName}_q${quality}_$stamp.$ext")
 
-            val format = if (useWebP) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
+            val resolution = AvifIsoBmffBuilder.resolveEffectiveFormat(
+                requested = format,
+                sdkInt = Build.VERSION.SDK_INT,
+                hasAv1Encoder = hasAv1Encoder()
+            )
+            var actualFormat = resolution.effectiveFormat
+            var usedAvifFallback = resolution.didFallbackToWebP
+
+            if (actualFormat == PhotoCompressionFormat.AVIF) {
+                val avifCandidate = File(outDir, "${baseName}_q${clampedQuality}_$stamp.avif")
+                val avifOk = encodeBitmapToAvifWithDecodeCheck(scaled, clampedQuality, avifCandidate)
+                if (avifOk && avifCandidate.exists() && avifCandidate.length() > 0L) {
+                    outFile = avifCandidate
                 } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
+                    if (avifCandidate.exists()) avifCandidate.delete()
+                    actualFormat = PhotoCompressionFormat.WEBP
+                    usedAvifFallback = true
                 }
-            } else {
-                Bitmap.CompressFormat.JPEG
             }
 
-            val savedOk = FileOutputStream(outFile).use { fos ->
-                scaled.compress(format, quality.coerceIn(35, 95), fos)
+            if (actualFormat != PhotoCompressionFormat.AVIF) {
+                val targetFile = File(outDir, "${baseName}_q${clampedQuality}_$stamp.${actualFormat.extension}")
+                fallbackWebpFile = targetFile
+                val compressFmt = when (actualFormat) {
+                    PhotoCompressionFormat.WEBP -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            Bitmap.CompressFormat.WEBP_LOSSY
+                        } else {
+                            @Suppress("DEPRECATION")
+                            Bitmap.CompressFormat.WEBP
+                        }
+                    }
+                    else -> Bitmap.CompressFormat.JPEG
+                }
+                val savedOk = FileOutputStream(targetFile).use { fos ->
+                    scaled.compress(compressFmt, clampedQuality, fos)
+                }
+                if (!savedOk || !targetFile.exists() || targetFile.length() == 0L) {
+                    targetFile.delete()
+                    if (scaled !== decoded) scaled.recycle()
+                    decoded.recycle()
+                    return@withContext null
+                }
+                outFile = targetFile
             }
 
             if (scaled !== decoded) scaled.recycle()
             decoded.recycle()
 
-            if (!savedOk || !outFile.exists() || outFile.length() == 0L) {
-                outFile.delete()
-                return@withContext null
-            }
+            val finalFile = outFile ?: return@withContext null
+            notifyMediaScanner(finalFile, actualFormat.mimeType)
 
-            notifyMediaScanner(outFile, if (useWebP) "image/webp" else "image/jpeg")
-
-            val compressedBytes = outFile.length()
+            val compressedBytes = finalFile.length()
             val baseline = originalBytes.coerceAtLeast(compressedBytes)
             val saved = (baseline - compressedBytes).coerceAtLeast(0L)
             val percent = if (baseline > 0L) ((saved * 100.0) / baseline).roundToInt() else 0
+            val opLabel = when {
+                actualFormat == PhotoCompressionFormat.AVIF -> "Compressed to AVIF"
+                usedAvifFallback -> "Compressed to WebP (AVIF fallback)"
+                actualFormat == PhotoCompressionFormat.WEBP -> "Compressed to WebP"
+                else -> "Compressed to JPEG"
+            }
 
             CompressionResult(
                 originalBytes = baseline,
                 compressedBytes = compressedBytes,
-                outputPath = outFile.absolutePath,
+                outputPath = finalFile.absolutePath,
                 savedBytes = saved,
                 savedPercent = percent,
-                operationLabel = if (useWebP) "Compressed to WebP" else "Compressed to JPEG"
+                operationLabel = opLabel
             )
         } catch (_: Exception) {
             outFile?.let { if (it.exists()) it.delete() }
+            fallbackWebpFile?.let { if (it.exists()) it.delete() }
             null
+        }
+    }
+
+    /**
+     * Opportunistic native AVIF still-image encoder using Android 14+ MediaCodec ("video/av01")
+     * with Surface input, ISO-BMFF container packaging, and an immediate ImageDecoder decode
+     * round-trip check so corrupt or unreadable outputs are never returned to the user.
+     */
+    private fun encodeBitmapToAvifWithDecodeCheck(
+        bitmap: Bitmap,
+        quality: Int,
+        outFile: File
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < AvifIsoBmffBuilder.MIN_AVIF_SDK_INT) return false
+        val evenW = (bitmap.width and 0xFFFFFFFE.toInt()).coerceAtLeast(16)
+        val evenH = (bitmap.height and 0xFFFFFFFE.toInt()).coerceAtLeast(16)
+        val workBitmap = if (evenW != bitmap.width || evenH != bitmap.height) {
+            bitmap.scale(evenW, evenH)
+        } else {
+            bitmap
+        }
+
+        var codec: MediaCodec? = null
+        var inputSurface: android.view.Surface? = null
+        return try {
+            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AV1)
+            val pixelCount = evenW.toLong() * evenH.toLong()
+            val qualityRatio = quality.coerceIn(35, 95) / 100.0
+            val targetBitrate = (pixelCount * 0.45 * qualityRatio)
+                .toLong()
+                .coerceIn(250_000L, 12_000_000L)
+                .toInt()
+
+            val mediaFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AV1, evenW, evenH).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate)
+                setInteger(MediaFormat.KEY_FRAME_RATE, 1)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 0)
+            }
+            codec.configure(mediaFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            inputSurface = codec.createInputSurface()
+            codec.start()
+
+            val canvas = inputSurface.lockCanvas(null)
+            try {
+                canvas.drawBitmap(workBitmap, 0f, 0f, null)
+            } finally {
+                inputSurface.unlockCanvasAndPost(canvas)
+            }
+            codec.signalEndOfInputStream()
+
+            val frameOut = java.io.ByteArrayOutputStream()
+            var configRecord: ByteArray? = null
+            val bufferInfo = MediaCodec.BufferInfo()
+            val deadlineNs = System.nanoTime() + 5_000_000_000L // 5s bounded encode timeout
+            var sawEos = false
+
+            while (!sawEos && System.nanoTime() < deadlineNs) {
+                val outIndex = codec.dequeueOutputBuffer(bufferInfo, 25_000L)
+                when {
+                    outIndex >= 0 -> {
+                        val outBuf = codec.getOutputBuffer(outIndex)
+                        if (outBuf != null && bufferInfo.size > 0) {
+                            val chunk = ByteArray(bufferInfo.size)
+                            outBuf.position(bufferInfo.offset)
+                            outBuf.limit(bufferInfo.offset + bufferInfo.size)
+                            outBuf.get(chunk)
+                            if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                                if (chunk.size >= 4) configRecord = chunk
+                            } else {
+                                frameOut.write(chunk)
+                            }
+                        }
+                        codec.releaseOutputBuffer(outIndex, false)
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            sawEos = true
+                        }
+                    }
+                    outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        val csd0 = codec.outputFormat.getByteBuffer("csd-0")
+                        if (csd0 != null && csd0.remaining() >= 4) {
+                            val dup = csd0.duplicate()
+                            val bytes = ByteArray(dup.remaining())
+                            dup.get(bytes)
+                            configRecord = bytes
+                        }
+                    }
+                }
+            }
+
+            val encodedFrame = frameOut.toByteArray()
+            if (encodedFrame.isEmpty()) return false
+
+            val avifBytes = AvifIsoBmffBuilder.buildAvifContainer(
+                width = evenW,
+                height = evenH,
+                av1FrameBytes = encodedFrame,
+                av1ConfigRecord = configRecord
+            )
+            FileOutputStream(outFile).use { it.write(avifBytes) }
+
+            // Mandatory on-device decode round-trip verification before reporting success
+            val source = ImageDecoder.createSource(outFile)
+            val decodedCheck = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                decoder.setTargetSampleSize(4)
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+            val valid = decodedCheck.width > 0 && decodedCheck.height > 0
+            decodedCheck.recycle()
+            if (!valid && outFile.exists()) {
+                outFile.delete()
+            }
+            valid
+        } catch (_: Exception) {
+            if (outFile.exists()) outFile.delete()
+            false
+        } finally {
+            try {
+                codec?.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                codec?.release()
+            } catch (_: Exception) {
+            }
+            try {
+                inputSurface?.release()
+            } catch (_: Exception) {
+            }
+            if (workBitmap !== bitmap) {
+                workBitmap.recycle()
+            }
         }
     }
 
@@ -156,7 +344,7 @@ class MediaCompressorEngine(private val context: Context) {
         photos: List<ScannedFile>,
         quality: Int = 78,
         scaleFactor: Float = 0.85f,
-        useWebP: Boolean = true,
+        format: PhotoCompressionFormat = PhotoCompressionFormat.WEBP,
         onProgress: (index: Int, total: Int, fileName: String) -> Unit = { _, _, _ -> }
     ): BatchCompressionSummary = withContext(Dispatchers.IO) {
         var succeeded = 0
@@ -174,7 +362,7 @@ class MediaCompressorEngine(private val context: Context) {
                 displayName = file.name,
                 quality = quality,
                 scaleFactor = scaleFactor,
-                useWebP = useWebP
+                format = format
             )
             if (res != null) {
                 succeeded++

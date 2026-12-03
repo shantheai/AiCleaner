@@ -111,17 +111,7 @@ fun PrivacyToolkitScreen(
 ) {
     val context = LocalContext.current
     val palette = LocalGlassPalette.current
-    DisposableEffect(flagSecureEnabled) {
-        val window = (context as? Activity)?.window
-        if (flagSecureEnabled && window != null) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        onDispose {
-            if (flagSecureEnabled && window != null) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
-        }
-    }
+    // FLAG_SECURE is managed centrally by MainActivity based on user's Privacy Center preference.
     var activeTab by remember { mutableStateOf(PrivacyToolkitTab.SMART_DOCS) }
     var shredSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showShredConfirm by remember { mutableStateOf(false) }

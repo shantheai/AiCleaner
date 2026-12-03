@@ -715,7 +715,8 @@ data class UserPreferences(
     val scheduledMonitorEnabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
     val safOnlyMode: Boolean = false,
-    val flagSecureEnabled: Boolean = true,
+    val flagSecureEnabled: Boolean = false,
+    val duplicateWatchEnabled: Boolean = true,
     val clipboardAutoClearSec: Int = 20,
     val autoLockTimeoutSec: Int = 60,
     val deadManSwitchDays: Int = 0,
@@ -876,5 +877,105 @@ data class AppsUsageOverviewSnapshot(
     val hasUsagePermission: Boolean = false,
     val hasDataStats: Boolean = false
 )
+
+enum class PhotoCompressionFormat(
+    val id: String,
+    val label: String,
+    val extension: String,
+    val mimeType: String,
+    val subtitle: String
+) {
+    JPEG(
+        id = "jpeg",
+        label = "JPEG",
+        extension = "jpg",
+        mimeType = "image/jpeg",
+        subtitle = "Universal compatibility across every device"
+    ),
+    WEBP(
+        id = "webp",
+        label = "WebP",
+        extension = "webp",
+        mimeType = "image/webp",
+        subtitle = "Smaller than JPEG with crisp detail on all Android versions"
+    ),
+    AVIF(
+        id = "avif",
+        label = "AVIF",
+        extension = "avif",
+        mimeType = "image/avif",
+        subtitle = "Up to 30–50% smaller on supported devices • auto-falls back to WebP"
+    )
+}
+
+enum class OtherFileSafetyHint(val labelEn: String, val labelHi: String) {
+    SAFE_TO_REVIEW("Usually safe to review", "जांचकर हटाना सुरक्षित"),
+    APP_DATA_CAUTION("App data — check before deleting", "ऐप डेटा — हटाने से पहले जांचें"),
+    PROTECTED_EXCLUDED("Protected system/critical file", "सुरक्षित सिस्टम फ़ाइल")
+}
+
+@Immutable
+data class OtherFileExplanation(
+    val file: ScannedFile,
+    val detectedMagicType: String?,
+    val formatBadge: String,
+    val whyExistsEn: String,
+    val whyExistsHi: String,
+    val safetyHint: OtherFileSafetyHint,
+    val isAutoExcluded: Boolean = false
+)
+
+enum class PreEditMatchKind(val labelEn: String, val labelHi: String) {
+    STRICT_PAIR("Paired with edited photo", "एडिट फ़ोटो की मूल प्रति"),
+    EDITOR_BACKUP_FOLDER("Editor backup folder", "एडिटर बैकअप फ़ोल्डर")
+}
+
+@Immutable
+data class PreEditBackupCandidate(
+    val file: ScannedFile,
+    val matchKind: PreEditMatchKind,
+    val pairedEditedFileName: String? = null,
+    val editorLabel: String = "Photo Editor",
+    val detailText: String = ""
+)
+
+@Stable
+data class DuplicateWatchBaseline(
+    val baselineHashes: Set<String> = emptySet(),
+    val baselineCapturedAtMs: Long = 0L,
+    val lastNotifiedAtMs: Long = 0L
+)
+
+@Immutable
+data class DuplicateWatchAlert(
+    val newDuplicateFilesCount: Int = 0,
+    val newDuplicateGroupsCount: Int = 0,
+    val newDuplicateBytes: Long = 0L,
+    val photoCount: Int = 0,
+    val baselineCapturedAtMs: Long = 0L
+) {
+    val hasNewDuplicates: Boolean get() = newDuplicateFilesCount > 0 && newDuplicateBytes > 0L
+}
+
+@Immutable
+data class HeavyForgottenApp(
+    val app: InstalledAppInfo,
+    val daysUnused: Int
+)
+
+@Immutable
+data class HonestMotivationSummary(
+    val totalBytesFreed: Long = 0L,
+    val currentWeeklyStreak: Int = 0,
+    val longestWeeklyStreak: Int = 0,
+    val totalSessionsCompleted: Int = 0,
+    val headlineEn: String = "",
+    val headlineHi: String = "",
+    val equivalentEn: String = "",
+    val equivalentHi: String = "",
+    val taglineEn: String = "See every file before it's gone",
+    val taglineHi: String = "हटाने से पहले हर फ़ाइल स्पष्ट देखें"
+)
+
 
 
