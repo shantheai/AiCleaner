@@ -48,9 +48,9 @@ for tag in $(git ls-remote --tags origin | awk '{print $2}' | sed 's|refs/tags/|
   git push origin --delete "$tag"
 done
 
-# 4. Publish the clean v2.1.5 signed release via version tag
-git tag -a v2.1.5 -m "Ai Cleaner v2.1.5 — Engineering Audit Remediation & Play Store Readiness"
-git push origin v2.1.5
+# 4. Publish the clean v2.1.6 signed release via version tag
+git tag -a v2.1.6 -m "Ai Cleaner v2.1.6 — Intent Hardening, Preference Clarity & CI Polish"
+git push origin v2.1.6
 ```
 
 ### 4. Update GitHub Repository Description & Topics
@@ -108,3 +108,39 @@ https://shantheai.github.io/AiCleaner/privacy-policy.html
 ### 7. Content Rating (IARC)
 - Category: **Utility, Productivity, Communication, or Other**
 - User-generated content / social / ads / in-app purchases / location sharing: **All No** (expected rating: **Everyone / PEGI 3**).
+
+---
+
+## Part 3 — AI Studio Workspace Notes & Optional Standalone Local Refactoring Guide
+
+Two repository-level items remain in place specifically because this project is actively developed inside Google AI Studio:
+
+1. **Compile-time `namespace = "com.example"` (and `com/example/` source tree):**
+   - Required by the AI Studio Android build/preview workspace.
+   - **Zero impact on Google Play or end users:** Google Play and Android identify the app strictly by `applicationId = "com.aicleaner.shan"` (already set in `app/build.gradle.kts`).
+2. **Root `metadata.json` (`MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`):**
+   - Used exclusively by the AI Studio platform sidebar/runtime metadata.
+   - **Zero impact on APK/AAB or Play Store Data Safety:** Android Gradle Plugin completely ignores `metadata.json` — it is never bundled into the APK or AAB, and the app declares zero network permissions (`INTERNET` and `ACCESS_NETWORK_STATE` stripped via `tools:node="remove"`).
+
+### Optional Post-Export Standalone Refactoring Checklist (Outside AI Studio Only)
+If you permanently export the repository and continue development purely in local Android Studio (no longer syncing back to AI Studio), you can remove both workspace items in a single standalone commit:
+
+```bash
+# 1. Remove AI Studio root metadata file (never used by Gradle/Android)
+git rm metadata.json
+
+# 2. Relocate source, test, and Room schema directories from com/example -> com/aicleaner/shan
+mkdir -p app/src/main/java/com/aicleaner/shan app/src/test/java/com/aicleaner/shan
+git mv app/src/main/java/com/example/* app/src/main/java/com/aicleaner/shan/
+git mv app/src/test/java/com/example/* app/src/test/java/com/aicleaner/shan/
+git mv app/schemas/com.example.data.database.CleanerDatabase \
+       app/schemas/com.aicleaner.shan.data.database.CleanerDatabase
+```
+
+Then update package/namespace references across the local clone:
+1. **`app/build.gradle.kts`:** Change `namespace = "com.example"` → `namespace = "com.aicleaner.shan"`.
+2. **Kotlin sources & tests:** Replace `package com.example` → `package com.aicleaner.shan` and `import com.example.` → `import com.aicleaner.shan.` (plus any fully qualified `com.example.` references).
+3. **`app/src/main/res/xml/shortcuts.xml`:** Update `android:targetClass="com.example.MainActivity"` → `android:targetClass="com.aicleaner.shan.MainActivity"`.
+4. **`app/proguard-rules.pro`:** Update `com.example.` keep rules → `com.aicleaner.shan.`.
+5. **Verify locally:** Run `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease`.
+

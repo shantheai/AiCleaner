@@ -228,7 +228,7 @@ object BatteryHubAnalytics {
                 detail = "Observed ${formatPowerEstimate(report)} via ${report.batteryPlugTypeLabel} below 85%. Try a different USB cable or wall adapter if charging feels unusually slow.",
                 isWarning = true
             )
-            isCharging && prefs.batteryLimit80AlertEnabled && report.batteryLevelPercent >= prefs.batteryChargeTargetPercent -> BatteryAdvisorGuidance(
+            isCharging && prefs.batteryChargeTargetReminderEnabled && report.batteryLevelPercent >= prefs.batteryChargeTargetPercent -> BatteryAdvisorGuidance(
                 title = "Charge target reached (${prefs.batteryChargeTargetPercent}%)",
                 detail = "Unplugging near ${prefs.batteryChargeTargetPercent}% reduces high-voltage stress on lithium-ion cells. Reminder only — Android apps cannot cut power hardware.",
                 isWarning = false

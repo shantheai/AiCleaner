@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -176,6 +177,24 @@ object CleanerRoutes {
 
     fun categoryRoute(category: FileCategory): String = "category/${category.name}"
     fun appsFilteredRoute(filterName: String): String = "apps_filtered/$filterName"
+
+    /**
+     * Strict allowlist of public launcher-shortcut and home-screen widget destinations
+     * permitted via external launch intent extras. Private/sensitive screens and arbitrary
+     * strings are rejected at both Activity ingress and NavHost.
+     */
+    val ALLOWED_EXTERNAL_SHORTCUT_ROUTES: Set<String> = setOf(
+        CLEAN,
+        CHARGING_STUDIO,
+        HARDWARE_LAB,
+        THREAT_LAB,
+        SWIPE_REVIEW
+    )
+
+    fun resolveAllowedExternalRoute(rawRoute: String?): String? {
+        val candidate = rawRoute?.trim()?.takeIf { it.isNotEmpty() && it.length <= 64 } ?: return null
+        return candidate.takeIf { it in ALLOWED_EXTERNAL_SHORTCUT_ROUTES }
+    }
 }
 
 private val MainNavDestinations = listOf(
@@ -325,6 +344,7 @@ fun CleanerAppRoot(
     var pendingBiometricEnable by remember { mutableStateOf(false) }
     var showStoragePermissionDialog by remember { mutableStateOf(false) }
     var handledWidgetLaunch by remember { mutableStateOf(false) }
+    var lastHandledLaunchEventId by remember { mutableIntStateOf(0) }
 
     val legacyAppCredentialLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -600,25 +620,6 @@ fun CleanerAppRoot(
         }
     }
 
-    LaunchedEffect(launchScanImmediately, preferences.onboardingCompleted) {
-        if (launchScanImmediately && preferences.onboardingCompleted && !handledWidgetLaunch) {
-            handledWidgetLaunch = true
-            navController.navigate(CleanerRoutes.CLEAN) { launchSingleTop = true }
-            triggerSmartScanWithPermissionCheck()
-        }
-    }
-
-    LaunchedEffect(launchEventId, initialRoute, sharedLinkText, preferences.onboardingCompleted) {
-        if (!preferences.onboardingCompleted) return@LaunchedEffect
-        val incomingLink = sharedLinkText?.takeIf { it.isNotBlank() }
-        if (incomingLink != null) {
-            viewModel.setPendingSharedLink(incomingLink)
-            navController.navigate(CleanerRoutes.THREAT_LAB) { launchSingleTop = true }
-        } else if (!initialRoute.isNullOrBlank()) {
-            navController.navigate(initialRoute) { launchSingleTop = true }
-        }
-    }
-
     if (preferences.biometricLockEnabled && !isBiometricUnlocked && BiometricLockHelper.isDeviceSecurityAvailable(context)) {
         BiometricLockGate(
             onUnlockClick = {
@@ -666,6 +667,36 @@ fun CleanerAppRoot(
     val currentRoute = navBackStackEntry?.destination?.route ?: CleanerRoutes.HOME
     val mainRoutes = remember { MainNavDestinations.map { it.route }.toSet() }
     val showMainNav = currentRoute in mainRoutes
+
+    // Intent-driven navigation & widget scans run strictly AFTER App Lock and Onboarding gates,
+    // once NavHost is composed, with defense-in-depth allowlist validation.
+    LaunchedEffect(launchScanImmediately) {
+        if (launchScanImmediately && !handledWidgetLaunch) {
+            handledWidgetLaunch = true
+            runCatching {
+                navController.navigate(CleanerRoutes.CLEAN) { launchSingleTop = true }
+            }
+            triggerSmartScanWithPermissionCheck()
+        }
+    }
+
+    LaunchedEffect(launchEventId, initialRoute, sharedLinkText) {
+        if (launchEventId <= lastHandledLaunchEventId) return@LaunchedEffect
+        val incomingLink = sharedLinkText?.takeIf { it.isNotBlank() }
+        val allowedRoute = CleanerRoutes.resolveAllowedExternalRoute(initialRoute)
+        if (incomingLink != null) {
+            lastHandledLaunchEventId = launchEventId
+            viewModel.setPendingSharedLink(incomingLink)
+            runCatching {
+                navController.navigate(CleanerRoutes.THREAT_LAB) { launchSingleTop = true }
+            }
+        } else if (allowedRoute != null) {
+            lastHandledLaunchEventId = launchEventId
+            runCatching {
+                navController.navigate(allowedRoute) { launchSingleTop = true }
+            }
+        }
+    }
 
     fun navigateTopLevel(route: String) {
         navController.navigate(route) {
@@ -1808,7 +1839,7 @@ fun CleanerAppRoot(
                                 onBack = { navController.popBackStack() },
                                 onRefreshLive = { viewModel.refreshDeviceHealth(forceLogSample = false) },
                                 onSelectAnimStyle = { viewModel.setChargingAnimStyle(it) },
-                                onToggleBattery80LimitAlert = { viewModel.setBatteryLimit80AlertEnabled(it) },
+                                onToggleBattery80LimitAlert = { viewModel.setBatteryChargeTargetReminderEnabled(it) },
                                 onSelectChargeTargetPercent = { viewModel.setBatteryChargeTargetPercent(it) },
                                 onToggleLowAlert = { viewModel.setBatteryLowAlertEnabled(it) },
                                 onSelectLowThresholdPercent = { viewModel.setBatteryLowThresholdPercent(it) },

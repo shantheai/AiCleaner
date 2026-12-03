@@ -193,7 +193,7 @@ object KeystoreCryptoManager {
                 put("autoLockTimeoutSec", p.autoLockTimeoutSec)
                 put("deadManSwitchDays", p.deadManSwitchDays)
                 put("intruderLogEnabled", p.intruderLogEnabled)
-                put("batteryLimit80AlertEnabled", p.batteryLimit80AlertEnabled)
+                put("batteryChargeTargetReminderEnabled", p.batteryChargeTargetReminderEnabled)
                 put("batteryChargeTargetPercent", p.batteryChargeTargetPercent)
                 put("batteryLowAlertEnabled", p.batteryLowAlertEnabled)
                 put("batteryLowThresholdPercent", p.batteryLowThresholdPercent)
@@ -251,6 +251,9 @@ object KeystoreCryptoManager {
         while (keyIter.hasNext()) {
             presentKeys.add(keyIter.next())
         }
+        if ("batteryLimit80AlertEnabled" in presentKeys) {
+            presentKeys.add("batteryChargeTargetReminderEnabled")
+        }
 
         val defaults = UserPreferences()
         val themeId = pObj.optString("themeMode", defaults.themeMode.id)
@@ -287,7 +290,13 @@ object KeystoreCryptoManager {
             autoLockTimeoutSec = pObj.optInt("autoLockTimeoutSec", defaults.autoLockTimeoutSec).coerceIn(0, 600),
             deadManSwitchDays = pObj.optInt("deadManSwitchDays", defaults.deadManSwitchDays).coerceIn(0, 365),
             intruderLogEnabled = pObj.optBoolean("intruderLogEnabled", defaults.intruderLogEnabled),
-            batteryLimit80AlertEnabled = pObj.optBoolean("batteryLimit80AlertEnabled", defaults.batteryLimit80AlertEnabled),
+            batteryChargeTargetReminderEnabled = when {
+                pObj.has("batteryChargeTargetReminderEnabled") ->
+                    pObj.optBoolean("batteryChargeTargetReminderEnabled", defaults.batteryChargeTargetReminderEnabled)
+                pObj.has("batteryLimit80AlertEnabled") ->
+                    pObj.optBoolean("batteryLimit80AlertEnabled", defaults.batteryChargeTargetReminderEnabled)
+                else -> defaults.batteryChargeTargetReminderEnabled
+            },
             batteryChargeTargetPercent = pObj.optInt("batteryChargeTargetPercent", defaults.batteryChargeTargetPercent).coerceIn(80, 100),
             batteryLowAlertEnabled = pObj.optBoolean("batteryLowAlertEnabled", defaults.batteryLowAlertEnabled),
             batteryLowThresholdPercent = pObj.optInt("batteryLowThresholdPercent", defaults.batteryLowThresholdPercent).coerceIn(10, 25),

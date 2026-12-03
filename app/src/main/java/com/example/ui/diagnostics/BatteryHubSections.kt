@@ -189,7 +189,7 @@ internal fun ChargingLabSection(
         // Charge Target Reminder Control
         ChargeTargetReminderCard(
             targetPercent = prefs.batteryChargeTargetPercent,
-            reminderEnabled = prefs.batteryLimit80AlertEnabled,
+            reminderEnabled = prefs.batteryChargeTargetReminderEnabled,
             hindi = hindi,
             onSelectTarget = onSelectChargeTarget,
             onToggleReminder = onToggleChargeReminder
@@ -741,7 +741,7 @@ internal fun ThermalMonitorSection(
             AlertToggleRow(
                 title = "Charge target reminder (${prefs.batteryChargeTargetPercent}%)",
                 subtitle = "Notification-only reminder to unplug on target",
-                checked = prefs.batteryLimit80AlertEnabled,
+                checked = prefs.batteryChargeTargetReminderEnabled,
                 onCheckedChange = onToggleChargeReminder,
                 testTag = "battery_alert_charge_target_switch"
             )
@@ -816,7 +816,7 @@ internal fun BatterySettingsSection(
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ChargeTargetReminderCard(
             targetPercent = prefs.batteryChargeTargetPercent,
-            reminderEnabled = prefs.batteryLimit80AlertEnabled,
+            reminderEnabled = prefs.batteryChargeTargetReminderEnabled,
             hindi = prefs.hindiEnabled,
             onSelectTarget = onSelectChargeTarget,
             onToggleReminder = onToggleChargeReminder

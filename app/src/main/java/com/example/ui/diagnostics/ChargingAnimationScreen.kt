@@ -240,7 +240,7 @@ fun ChargingAnimationScreen(
                             item(key = "battery_overview_charge_target") {
                                 ChargeTargetReminderCard(
                                     targetPercent = preferences.batteryChargeTargetPercent,
-                                    reminderEnabled = preferences.batteryLimit80AlertEnabled,
+                                    reminderEnabled = preferences.batteryChargeTargetReminderEnabled,
                                     hindi = hindi,
                                     onSelectTarget = onSelectChargeTargetPercent,
                                     onToggleReminder = onToggleBattery80LimitAlert

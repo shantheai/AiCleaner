@@ -4,6 +4,23 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.1.6] — Intent Route Hardening, Preference Clarity & CI Polish
+
+**Release Tag:** `v2.1.6` • **Version Code:** `27`
+
+### Security & Navigation Hardening
+- **Allowlisted External Shortcut & Widget Routes (P1-1)**: Hardened exported `MainActivity` and `CleanerNavHost` so `EXTRA_SHORTCUT_ROUTE` (and legacy shortcut extra) strictly accept only the 5 public launcher-shortcut and home-screen widget destinations (`clean`, `charging_studio`, `hardware_lab`, `threat_lab`, `swipe_review`). Unknown, malformed, or private destinations (such as `private_vault`, `trash_vault`, or `settings`) are rejected at both Activity ingress and NavHost with a safe exception guard, and `ACTION_SEND` shared text is bounded cleanly.
+- **App Lock Enforcement on External Launches**: Deferred intent-driven route navigation, widget Quick Scan launches, and shared-link routing until after the Biometric/PIN App Lock and onboarding gates clear so locked sessions cannot be bypassed or crashed by external intents.
+
+### Preference & Backup Clarity
+- **Renamed Active Charge Target Reminder Preference (P2-6)**: Renamed `batteryLimit80AlertEnabled` to `batteryChargeTargetReminderEnabled` across domain state, Battery Hub, Charging Studio, ViewModel, and encrypted V2 backups while keeping the underlying DataStore key unchanged and importing both new and legacy keys on backup restore so existing users retain their saved toggle seamlessly.
+
+### Documentation & CI Hygiene
+- **Transparent Workspace Constraints & Post-Export Guide (P2-1 / P2-2)**: Clarified that `namespace = "com.example"` and root `metadata.json` (`MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`) are preserved strictly for AI Studio workspace compatibility and do not enter or affect the compiled Play Store AAB (`applicationId = "com.aicleaner.shan"`), and added a standalone post-export local refactoring checklist in `PLAY_STORE_SUBMISSION.md`.
+- **Warning-Free GitHub Actions Pipeline**: Marked `gradlew` executable (`chmod +x`) and upgraded GitHub Actions steps (`checkout`, `setup-java`, `upload-artifact`, `setup-gradle`) to Node 24-native `v6` releases.
+
+---
+
 ## [2.1.5] — Engineering Audit Remediation & Play Store Readiness
 
 **Release Tag:** `v2.1.5` • **Version Code:** `26`
@@ -26,7 +43,7 @@ All notable changes to **Ai Cleaner** are documented in this file.
 - **Privacy Policy & Play Console Submission Kit**: Added `PRIVACY_POLICY.md`, GitHub Pages-ready `docs/privacy-policy.html` + `docs/index.html`, and `PLAY_STORE_SUBMISSION.md` with copy-ready declarations (All Files Access, Usage Access, Data Safety, `KILL_BACKGROUND_PROCESSES` manual-only reviewer note) and maintainer GitHub settings/release-cleanup checklists.
 - **Fresh-Clone Gradle Wrapper & Keystore Bootstrap**: Added the Gradle 9.3.1 wrapper (`gradlew`, `gradlew.bat`, `gradle/wrapper/*`) and a non-invasive `ensureDebugKeystore` pre-build task so fresh local clones run `./gradlew :app:assembleDebug` out of the box.
 - **CI Lint Gate & Tag-Gated Releases**: Added `:app:lintDebug` to the GitHub Actions `verify` job and gated public GitHub Release publishing to `v*` version tags or manual `workflow_dispatch` (regular `main` pushes build and upload signed APK/AAB artifacts without auto-publishing).
-- **Template Cleanup & Canonical Apache 2.0 License**: Replaced `LICENSE` with the verbatim official Apache 2.0 text for GitHub license detection, stripped template residue from `.env.example`, renamed `Theme.MyApplication` → `Theme.AiCleaner`, updated shortcut extras to `com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE` (with legacy fallback), tightened backup/data-extraction XML exclusions, and removed unused example placeholder tests.
+- **Template Cleanup & Canonical Apache 2.0 License**: Replaced `LICENSE` with the verbatim official Apache 2.0 text for GitHub license detection, stripped template residue from `.env.example`, renamed `Theme.MyApplication` → `Theme.AiCleaner`, updated shortcut extras to `com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE` (with legacy fallback), tightened backup/data-extraction XML exclusions, and removed unused example placeholder tests. *(Note: compile-time `namespace = "com.example"` and root `metadata.json` are intentionally preserved for AI Studio workspace compatibility; see `PLAY_STORE_SUBMISSION.md` Part 3 for details and optional standalone local refactoring steps.)*
 
 ---
 

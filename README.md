@@ -68,5 +68,6 @@ Configure the following repository secrets in **Settings → Secrets and variabl
 - **Language & UI**: Kotlin, Jetpack Compose, Material 3, Adaptive Navigation (Bottom Bar / Navigation Rail)
 - **Architecture**: MVVM with `StateFlow`, Coroutines, Room Database (schema v10 with exported schemas & non-destructive migrations v1→v10), and Jetpack DataStore
 - **On-Device ML & Media**: TensorFlow Lite (bundled quantized MobileNet V1), AndroidX Media3 Transformer, ExifInterface
-- **Security**: Android Hardware Keystore (`AES-256-GCM` streaming vault), PBKDF2-HMAC-SHA256 backups, BiometricPrompt, `FLAG_SECURE` screen protection
+- **Security**: Android Hardware Keystore (`AES-256-GCM` streaming vault), PBKDF2-HMAC-SHA256 backups, BiometricPrompt, `FLAG_SECURE` screen protection, allowlisted external intent routing
 - **License**: [Apache License 2.0](LICENSE)
+- **Workspace Note**: Google Play and Android identify the app by `applicationId = "com.aicleaner.shan"`. Compile-time `namespace = "com.example"` and root `metadata.json` are preserved strictly for Google AI Studio workspace compatibility and never enter or affect the compiled APK/AAB (see Part 3 of [PLAY_STORE_SUBMISSION.md](PLAY_STORE_SUBMISSION.md) for optional standalone post-export refactoring steps).

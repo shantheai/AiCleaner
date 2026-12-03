@@ -44,7 +44,8 @@ class UserPreferencesRepository(private val context: Context) {
         val AUTO_LOCK_TIMEOUT_SEC = intPreferencesKey("auto_lock_timeout_sec")
         val DEAD_MAN_SWITCH_DAYS = intPreferencesKey("dead_man_switch_days")
         val INTRUDER_LOG_ENABLED = booleanPreferencesKey("intruder_log_enabled")
-        val BATTERY_LIMIT_80_ALERT = booleanPreferencesKey("battery_limit_80_alert")
+        // Kept under original DataStore key string ("battery_limit_80_alert") so upgrading users retain their saved reminder toggle
+        val BATTERY_CHARGE_TARGET_REMINDER = booleanPreferencesKey("battery_limit_80_alert")
         val BATTERY_CHARGE_TARGET_PCT = intPreferencesKey("battery_charge_target_pct")
         val BATTERY_LOW_ALERT = booleanPreferencesKey("battery_low_alert")
         val BATTERY_LOW_THRESHOLD_PCT = intPreferencesKey("battery_low_threshold_pct")
@@ -98,7 +99,7 @@ class UserPreferencesRepository(private val context: Context) {
             autoLockTimeoutSec = prefs[Keys.AUTO_LOCK_TIMEOUT_SEC] ?: 60,
             deadManSwitchDays = prefs[Keys.DEAD_MAN_SWITCH_DAYS] ?: 0,
             intruderLogEnabled = prefs[Keys.INTRUDER_LOG_ENABLED] ?: true,
-            batteryLimit80AlertEnabled = prefs[Keys.BATTERY_LIMIT_80_ALERT] ?: false,
+            batteryChargeTargetReminderEnabled = prefs[Keys.BATTERY_CHARGE_TARGET_REMINDER] ?: false,
             batteryChargeTargetPercent = (prefs[Keys.BATTERY_CHARGE_TARGET_PCT] ?: 80).coerceIn(80, 100),
             batteryLowAlertEnabled = prefs[Keys.BATTERY_LOW_ALERT] ?: false,
             batteryLowThresholdPercent = (prefs[Keys.BATTERY_LOW_THRESHOLD_PCT] ?: 20).coerceIn(10, 25),
@@ -269,8 +270,8 @@ class UserPreferencesRepository(private val context: Context) {
         context.cleanerDataStore.edit { it[Keys.INTRUDER_LOG_ENABLED] = enabled }
     }
 
-    suspend fun setBatteryLimit80AlertEnabled(enabled: Boolean) {
-        context.cleanerDataStore.edit { it[Keys.BATTERY_LIMIT_80_ALERT] = enabled }
+    suspend fun setBatteryChargeTargetReminderEnabled(enabled: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.BATTERY_CHARGE_TARGET_REMINDER] = enabled }
     }
 
     suspend fun setBatteryChargeTargetPercent(percent: Int) {
@@ -346,7 +347,9 @@ class UserPreferencesRepository(private val context: Context) {
             if (shouldWrite("autoLockTimeoutSec")) store[Keys.AUTO_LOCK_TIMEOUT_SEC] = prefs.autoLockTimeoutSec
             if (shouldWrite("deadManSwitchDays")) store[Keys.DEAD_MAN_SWITCH_DAYS] = prefs.deadManSwitchDays
             if (shouldWrite("intruderLogEnabled")) store[Keys.INTRUDER_LOG_ENABLED] = prefs.intruderLogEnabled
-            if (shouldWrite("batteryLimit80AlertEnabled")) store[Keys.BATTERY_LIMIT_80_ALERT] = prefs.batteryLimit80AlertEnabled
+            if (shouldWrite("batteryChargeTargetReminderEnabled") || shouldWrite("batteryLimit80AlertEnabled")) {
+                store[Keys.BATTERY_CHARGE_TARGET_REMINDER] = prefs.batteryChargeTargetReminderEnabled
+            }
             if (shouldWrite("batteryChargeTargetPercent")) store[Keys.BATTERY_CHARGE_TARGET_PCT] = prefs.batteryChargeTargetPercent.coerceIn(80, 100)
             if (shouldWrite("batteryLowAlertEnabled")) store[Keys.BATTERY_LOW_ALERT] = prefs.batteryLowAlertEnabled
             if (shouldWrite("batteryLowThresholdPercent")) store[Keys.BATTERY_LOW_THRESHOLD_PCT] = prefs.batteryLowThresholdPercent.coerceIn(10, 25)

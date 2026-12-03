@@ -5,6 +5,7 @@ import com.example.data.database.WhitelistEntity
 import com.example.data.storage.DeviceStorageProvider
 import com.example.domain.model.ScanMode
 import com.example.domain.model.ScannerConfig
+import com.example.navigation.CleanerRoutes
 import com.example.scanner.CleaningEngine
 import com.example.scanner.SingleDeleteOutcome
 import com.example.scanner.StorageScannerEngine
@@ -14,6 +15,7 @@ import com.example.service.AutomationWorker
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -202,5 +204,33 @@ class V215AuditRemediationUnitTest {
         assertEquals("application/x-xz", DeviceStorageProvider.guessMimeFromName("pkg.xz"))
         assertEquals("application/x-iso9660-image", DeviceStorageProvider.guessMimeFromName("disk.iso"))
         assertEquals("application/zip", DeviceStorageProvider.guessMimeFromName("bundle.zip"))
+    }
+
+    @Test
+    fun p1_externalShortcutRoutes_acceptOnlyAllowlistedDestinationsAndRejectPrivateOrMalformed() {
+        // Exactly the 5 public launcher shortcut & home widget routes must be accepted
+        assertEquals(CleanerRoutes.CLEAN, CleanerRoutes.resolveAllowedExternalRoute("clean"))
+        assertEquals(CleanerRoutes.CHARGING_STUDIO, CleanerRoutes.resolveAllowedExternalRoute("  charging_studio  "))
+        assertEquals(CleanerRoutes.HARDWARE_LAB, CleanerRoutes.resolveAllowedExternalRoute("hardware_lab"))
+        assertEquals(CleanerRoutes.THREAT_LAB, CleanerRoutes.resolveAllowedExternalRoute("threat_lab"))
+        assertEquals(CleanerRoutes.SWIPE_REVIEW, CleanerRoutes.resolveAllowedExternalRoute("swipe_review"))
+        assertEquals(5, CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES.size)
+
+        // Private / sensitive internal screens must be rejected
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.PRIVATE_VAULT))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.TRASH_VAULT))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.SETTINGS))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.PRIVACY_CENTER))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.WHITELIST))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute("category/JUNK"))
+
+        // Malformed, unknown, null, blank, or oversized inputs must be rejected (zero crash vector)
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(null))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(""))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute("   "))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute("nonexistent_route"))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute("../private_vault"))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute("clean?bypass=true"))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute("a".repeat(200)))
     }
 }

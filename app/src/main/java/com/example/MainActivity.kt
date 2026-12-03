@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.navigation.CleanerAppRoot
+import com.example.navigation.CleanerRoutes
 import com.example.service.QuickCleanTileService
 import com.example.ui.state.CleanerViewModel
 import com.example.ui.theme.AiCleanerTheme
@@ -92,7 +93,9 @@ class MainActivity : ComponentActivity() {
         }
 
         if (incoming.action == Intent.ACTION_SEND && incoming.type?.startsWith("text/") == true) {
-            val sharedText = incoming.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            val sharedText = incoming.getStringExtra(Intent.EXTRA_TEXT)
+                ?.trim()
+                ?.take(MAX_SHARED_TEXT_CHARS)
             if (!sharedText.isNullOrBlank()) {
                 sharedLinkTextState = sharedText
                 initialRouteState = null
@@ -101,10 +104,11 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val shortcutRoute = incoming.getStringExtra(EXTRA_SHORTCUT_ROUTE)?.trim()
-            ?: incoming.getStringExtra(LEGACY_EXTRA_SHORTCUT_ROUTE)?.trim()
-        if (!shortcutRoute.isNullOrBlank()) {
-            initialRouteState = shortcutRoute
+        val rawRoute = incoming.getStringExtra(EXTRA_SHORTCUT_ROUTE)
+            ?: incoming.getStringExtra(LEGACY_EXTRA_SHORTCUT_ROUTE)
+        val allowedRoute = CleanerRoutes.resolveAllowedExternalRoute(rawRoute)
+        if (allowedRoute != null) {
+            initialRouteState = allowedRoute
             sharedLinkTextState = null
             launchEventIdState += 1
         }
@@ -113,5 +117,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SHORTCUT_ROUTE = "com.aicleaner.shan.EXTRA_SHORTCUT_ROUTE"
         private const val LEGACY_EXTRA_SHORTCUT_ROUTE = "com.aistudio.aicleaner.EXTRA_SHORTCUT_ROUTE"
+        private const val MAX_SHARED_TEXT_CHARS = 4096
     }
 }

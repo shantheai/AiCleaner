@@ -649,7 +649,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             val targetPct = prefs.batteryChargeTargetPercent.coerceIn(80, 100)
-            if (prefs.batteryLimit80AlertEnabled &&
+            if (prefs.batteryChargeTargetReminderEnabled &&
                 updated.batteryLevelPercent >= targetPct &&
                 updated.batteryStatusLabel.equals("Charging", ignoreCase = true) &&
                 !battery80AlertShownThisSession
@@ -2756,8 +2756,8 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             else "Scheduled background storage monitoring paused."
         )
     }
-    fun setBatteryLimit80AlertEnabled(enabled: Boolean) = viewModelScope.launch {
-        prefsRepository.setBatteryLimit80AlertEnabled(enabled)
+    fun setBatteryChargeTargetReminderEnabled(enabled: Boolean) = viewModelScope.launch {
+        prefsRepository.setBatteryChargeTargetReminderEnabled(enabled)
         if (!enabled) battery80AlertShownThisSession = false
         val target = preferences.value.batteryChargeTargetPercent
         showBanner(

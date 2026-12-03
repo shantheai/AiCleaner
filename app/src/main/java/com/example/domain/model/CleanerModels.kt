@@ -720,7 +720,7 @@ data class UserPreferences(
     val autoLockTimeoutSec: Int = 60,
     val deadManSwitchDays: Int = 0,
     val intruderLogEnabled: Boolean = true,
-    val batteryLimit80AlertEnabled: Boolean = false,
+    val batteryChargeTargetReminderEnabled: Boolean = false,
     val batteryChargeTargetPercent: Int = 80,
     val batteryLowAlertEnabled: Boolean = false,
     val batteryLowThresholdPercent: Int = 20,

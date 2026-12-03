@@ -168,7 +168,7 @@ class VaultSecurityRobolectricTest {
             autoLockTimeoutSec = 120,
             deadManSwitchDays = 45,
             intruderLogEnabled = false,
-            batteryLimit80AlertEnabled = true,
+            batteryChargeTargetReminderEnabled = true,
             batteryChargeTargetPercent = 85,
             batteryLowAlertEnabled = false,
             batteryLowThresholdPercent = 15,
@@ -194,12 +194,16 @@ class VaultSecurityRobolectricTest {
         assertEquals(customPrefs, restored.preferences)
         assertTrue("safOnlyMode" in restored.presentPreferenceKeys)
         assertTrue("flagSecureEnabled" in restored.presentPreferenceKeys)
+        assertTrue("batteryChargeTargetReminderEnabled" in restored.presentPreferenceKeys)
         assertTrue("batteryChargeTargetPercent" in restored.presentPreferenceKeys)
 
-        // Legacy partial JSON must only list keys actually present so restorePreferences preserves untouched settings
-        val legacyPartialJson = """{"version":1,"preferences":{"themeMode":"amoled_black","trashRetentionDays":15},"scans":[],"cleans":[]}"""
+        // Legacy partial JSON with old key name must still restore cleanly and map to canonical key
+        val legacyPartialJson = """{"version":1,"preferences":{"themeMode":"amoled_black","trashRetentionDays":15,"batteryLimit80AlertEnabled":true},"scans":[],"cleans":[]}"""
         val partial = KeystoreCryptoManager.deserializePayload(legacyPartialJson)
-        assertEquals(setOf("themeMode", "trashRetentionDays"), partial.presentPreferenceKeys)
+        assertTrue(partial.preferences.batteryChargeTargetReminderEnabled)
+        assertTrue("batteryChargeTargetReminderEnabled" in partial.presentPreferenceKeys)
+        assertTrue("themeMode" in partial.presentPreferenceKeys)
+        assertTrue("trashRetentionDays" in partial.presentPreferenceKeys)
         assertFalse("safOnlyMode" in partial.presentPreferenceKeys)
     }
 }
