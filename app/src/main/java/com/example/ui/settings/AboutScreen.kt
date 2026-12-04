@@ -179,6 +179,14 @@ fun AboutScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = palette.primary
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = com.example.utils.HonestMotivationFormatter.TAGLINE_EN,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = palette.textPrimary.copy(alpha = 0.85f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("about_transparent_tagline")
+                        )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",

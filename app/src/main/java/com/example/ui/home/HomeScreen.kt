@@ -21,7 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -29,13 +34,17 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -58,13 +67,17 @@ import com.example.data.database.ScanHistoryEntity
 import com.example.domain.model.AiCoreState
 import com.example.domain.model.DeviceHealthReport
 import com.example.domain.model.DeviceStorageSummary
+import com.example.domain.model.DuplicateWatchAlert
 import com.example.domain.model.FileCategory
 import com.example.domain.model.FolderSizeInfo
+import com.example.domain.model.HeavyForgottenApp
+import com.example.domain.model.HonestMotivationSummary
 import com.example.domain.model.InstalledAppInfo
 import com.example.domain.model.RetentionStats
 import com.example.domain.model.ScanProgressState
 import com.example.domain.model.ScanResultSummary
 import com.example.domain.model.SmartRecommendation
+import com.example.scanner.DuplicateWatchEvaluator
 import com.example.ui.components.CircularGaugeMeter
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
@@ -141,6 +154,15 @@ fun HomeScreen(
     onOpenDeviceHealth: () -> Unit,
     onOpenCleaningHistory: () -> Unit = {},
     onRecommendationClick: (SmartRecommendation) -> Unit,
+    honestMotivation: HonestMotivationSummary = HonestMotivationSummary(),
+    duplicateWatchAlert: DuplicateWatchAlert = DuplicateWatchAlert(),
+    heavyForgottenApps: List<HeavyForgottenApp> = emptyList(),
+    hasUsageAccess: Boolean = false,
+    onDismissDuplicateWatch: () -> Unit = {},
+    onUninstallApp: (String) -> Unit = {},
+    onOpenAppInfo: (String) -> Unit = {},
+    onRequestUsageAccess: () -> Unit = {},
+    onOpenDemystifyOther: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
@@ -299,6 +321,155 @@ fun HomeScreen(
                                 onStartScan = onScanForCleanupsClick,
                                 onStopScan = onStopScanClick
                             )
+
+                            // Honest-Motivation Layer + Transparent Tagline
+                            Spacer(modifier = Modifier.height(14.dp))
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = if (palette.isDark) Color.White.copy(alpha = 0.08f) else palette.glassBorder
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_honest_motivation_strip")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = if (hindi) {
+                                            honestMotivation.headlineHi.ifBlank { "अपनी पहली पारदर्शी सफाई के लिए तैयार" }
+                                        } else {
+                                            honestMotivation.headlineEn.ifBlank { "Ready for your first transparent clean" }
+                                        },
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (honestMotivation.currentWeeklyStreak > 0) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(100.dp))
+                                                .background(palette.success.copy(alpha = 0.14f))
+                                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                                .testTag("home_weekly_streak_pill")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                                contentDescription = null,
+                                                tint = palette.success,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = "${honestMotivation.currentWeeklyStreak}w",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = palette.success
+                                            )
+                                        }
+                                    }
+                                }
+                                val equivalentText = if (hindi) honestMotivation.equivalentHi else honestMotivation.equivalentEn
+                                if (equivalentText.isNotBlank()) {
+                                    Text(
+                                        text = equivalentText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.primary
+                                    )
+                                }
+                                Text(
+                                    text = if (hindi) honestMotivation.taglineHi else honestMotivation.taglineEn,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textMuted,
+                                    modifier = Modifier.testTag("home_transparent_tagline")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 1b. Duplicate Watch Post-Clean Alert Banner (when new duplicates appear after baseline)
+                if (duplicateWatchAlert.hasNewDuplicates) {
+                    item(key = "home_duplicate_watch_banner") {
+                        NativeGroupedSection(
+                            modifier = Modifier.testTag("home_duplicate_watch_banner")
+                        ) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.FileCopy,
+                                        contentDescription = null,
+                                        tint = palette.warning,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = FormatUtils.bilingual("Duplicate Watch", "डुप्लीकेट वॉच", hindi),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.textPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = onDismissDuplicateWatch,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("home_duplicate_watch_dismiss")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = FormatUtils.bilingual("Dismiss duplicate alert", "अलर्ट बंद करें", hindi),
+                                            tint = palette.textMuted,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = DuplicateWatchEvaluator.formatAlertMessage(
+                                        alert = duplicateWatchAlert,
+                                        formattedBytes = FormatUtils.formatBytes(duplicateWatchAlert.newDuplicateBytes),
+                                        hindi = hindi
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textMuted
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    TextButton(
+                                        onClick = onOpenDuplicates,
+                                        modifier = Modifier.testTag("home_duplicate_watch_review_btn")
+                                    ) {
+                                        Text(
+                                            text = FormatUtils.bilingual("Review duplicates", "डुप्लीकेट देखें", hindi),
+                                            color = palette.primary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -326,11 +497,170 @@ fun HomeScreen(
                     )
                 }
 
-                // 3. REVIEW Section — Single Grouped Frosted Sheet (Sensitive files + Messaging media)
+                // 2b. "Heavy + Forgotten" 90+ Day Unused Apps Card
+                if (heavyForgottenApps.isNotEmpty() || !hasUsageAccess) {
+                    item(key = "home_heavy_forgotten_apps") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                NativeSectionHeader(
+                                    FormatUtils.bilingual("Heavy + Forgotten (90+ days)", "भारी और भुलाए गए ऐप्स (90+ दिन)", hindi)
+                                )
+                                if (heavyForgottenApps.isNotEmpty()) {
+                                    TextButton(
+                                        onClick = onOpenAppsOverview,
+                                        modifier = Modifier.testTag("home_heavy_forgotten_see_all")
+                                    ) {
+                                        Text(
+                                            text = FormatUtils.bilingual("See all", "सभी देखें", hindi),
+                                            color = palette.primary,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
+                            }
+                            NativeGroupedSection(modifier = Modifier.testTag("home_heavy_forgotten_card")) {
+                                if (!hasUsageAccess && heavyForgottenApps.isEmpty()) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.HourglassEmpty,
+                                                contentDescription = null,
+                                                tint = palette.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = FormatUtils.bilingual(
+                                                    "Spot large apps untouched for 90+ days",
+                                                    "90+ दिनों से उपयोग न किए गए बड़े ऐप्स पहचानें",
+                                                    hindi
+                                                ),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = palette.textPrimary
+                                            )
+                                        }
+                                        Text(
+                                            text = FormatUtils.bilingual(
+                                                "Grant optional Usage Access to rank forgotten apps by size and uninstall directly.",
+                                                "साइज के अनुसार भुलाए गए ऐप्स देखने के लिए वैकल्पिक यूसेज एक्सेस दें।",
+                                                hindi
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.textMuted
+                                        )
+                                        OutlinedButton(
+                                            onClick = onRequestUsageAccess,
+                                            modifier = Modifier.testTag("home_heavy_forgotten_grant_usage")
+                                        ) {
+                                            Text(
+                                                text = FormatUtils.bilingual("Enable Usage Access", "यूसेज एक्सेस चालू करें", hindi),
+                                                color = palette.primary
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    heavyForgottenApps.take(3).forEachIndexed { idx, item ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                                .testTag("home_heavy_forgotten_row_${item.app.packageName}")
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = item.app.appName,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = palette.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${item.daysUnused}d ${FormatUtils.bilingual("unused", "अप्रयुक्त", hindi)} · ${FormatUtils.formatBytes(item.app.totalReportedBytes)}",
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                                    color = palette.textMuted
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { onOpenAppInfo(item.app.packageName) },
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("home_forgotten_info_${item.app.packageName}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Info,
+                                                    contentDescription = "App Info for ${item.app.appName}",
+                                                    tint = palette.textMuted,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { onUninstallApp(item.app.packageName) },
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("home_forgotten_uninstall_${item.app.packageName}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.DeleteOutline,
+                                                    contentDescription = "Uninstall ${item.app.appName}",
+                                                    tint = palette.danger,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                        if (idx < heavyForgottenApps.take(3).lastIndex) {
+                                            NativeInsetDivider(startIndent = 14.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. REVIEW Section — Single Grouped Frosted Sheet (Demystify Other + Sensitive files + Messaging media)
                 item(key = "home_review_section") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeSectionHeader(FormatUtils.bilingual("Review", "समीक्षा", hindi))
                         NativeGroupedSection(modifier = Modifier.testTag("home_review_sheet")) {
+                            val otherFilesCount = scanResult.files.count { it.category == FileCategory.OTHER }
+                            val otherBytes = scanResult.files
+                                .filter { it.category == FileCategory.OTHER }
+                                .sumOf { it.sizeBytes }
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Demystify \"Other\"", "\"अन्य\" स्टोरेज समझें", hindi),
+                                subtitle = if (scanResult.hasCompletedScan && otherFilesCount > 0) {
+                                    FormatUtils.bilingual(
+                                        "$otherFilesCount items • See true formats & why they exist",
+                                        "$otherFilesCount फ़ाइलें • वास्तविक फ़ॉर्मेट और कारण देखें",
+                                        hindi
+                                    )
+                                } else {
+                                    FormatUtils.bilingual(
+                                        "Inspect unknown files with binary header checks",
+                                        "बाइनरी हेडर जांच से अज्ञात फ़ाइलें पहचानें",
+                                        hindi
+                                    )
+                                },
+                                icon = Icons.Outlined.FolderOpen,
+                                iconTint = palette.textPrimary,
+                                trailingText = if (scanResult.hasCompletedScan && otherBytes > 0L) {
+                                    FormatUtils.formatBytes(otherBytes)
+                                } else null,
+                                trailingTextColor = palette.textMuted,
+                                onClick = onOpenDemystifyOther,
+                                testTagName = "home_review_demystify_other"
+                            )
+                            NativeInsetDivider()
                             NativeListRow(
                                 title = FormatUtils.bilingual("Sensitive files", "संवेदनशील फ़ाइलें", hindi),
                                 subtitle = if (scanResult.hasCompletedScan) {

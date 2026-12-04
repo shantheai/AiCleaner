@@ -290,6 +290,62 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
 
+    val hasAv1Encoder: Boolean by lazy { mediaCompressor.hasAv1Encoder() }
+
+    private val _duplicateWatchAlert = MutableStateFlow(com.example.domain.model.DuplicateWatchAlert())
+    val duplicateWatchAlert: StateFlow<com.example.domain.model.DuplicateWatchAlert> = _duplicateWatchAlert.asStateFlow()
+
+    private val _demystifyOtherSummary = MutableStateFlow(
+        com.example.scanner.OtherFileExplainer.InspectionSummary(
+            removableItems = emptyList(),
+            autoExcludedCount = 0,
+            totalRemovableBytes = 0L
+        )
+    )
+    val demystifyOtherSummary: StateFlow<com.example.scanner.OtherFileExplainer.InspectionSummary> =
+        _demystifyOtherSummary.asStateFlow()
+
+    private val _demystifyOtherLoading = MutableStateFlow(false)
+    val demystifyOtherLoading: StateFlow<Boolean> = _demystifyOtherLoading.asStateFlow()
+
+    val preEditBackups: StateFlow<List<com.example.domain.model.PreEditBackupCandidate>> = combine(
+        _scanResult,
+        whitelistRules
+    ) { scan, rules ->
+        val wlPaths = rules.mapNotNull { it.pattern.takeIf { p -> p.isNotBlank() }?.lowercase() }.toSet()
+        val wlIds = scan.files.filter { f ->
+            val p = (f.absolutePath ?: f.folderLabel).lowercase()
+            wlPaths.any { pat -> p.contains(pat) }
+        }.map { it.id }.toSet()
+        com.example.scanner.PreEditBackupAnalyzer.analyze(scan.files, wlIds)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    val heavyForgottenApps: StateFlow<List<com.example.domain.model.HeavyForgottenApp>> = _installedApps
+        .map { apps -> com.example.scanner.HeavyForgottenAppEvaluator.findHeavyForgottenApps(apps) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val honestMotivation: StateFlow<com.example.domain.model.HonestMotivationSummary> = combine(
+        retentionStats,
+        totalBytesFreed
+    ) { stats, histBytes ->
+        com.example.utils.HonestMotivationFormatter.build(
+            retentionStats = stats,
+            totalHistoryBytesFreed = histBytes
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = com.example.utils.HonestMotivationFormatter.build(RetentionStats(), 0L)
+    )
+
     private val _appsLoading = MutableStateFlow(false)
     val appsLoading: StateFlow<Boolean> = _appsLoading.asStateFlow()
 
@@ -2012,6 +2068,8 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 if (result.misnamedFilesCount > 0) {
                     showBanner("Deep Scan Magic Bytes flagged ${result.misnamedFilesCount} corrupted/misnamed file(s) as Safe to Clean.")
                 }
+                evaluateDuplicateWatchPostScan(result)
+                refreshDemystifyOther()
             }
         }
     }
@@ -2053,6 +2111,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     _lastCompletedScanMode.value = result.scanMode
                     lastBackgroundRefreshMs = System.currentTimeMillis()
                     persistFileDistributionSnapshot(result)
+                    evaluateDuplicateWatchPostScan(result)
                     refreshStorageStats()
                 }
             } catch (_: Exception) {
@@ -2349,6 +2408,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             viewModelScope.launch(Dispatchers.IO) {
                 persistFileDistributionSnapshot(updated)
             }
+            refreshDemystifyOther()
         }
     }
 
@@ -2412,18 +2472,18 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // Media Optimizer Actions (Single Photo, Batch Photo & Honest Fast Video Remux)
+    // Media Optimizer Actions (Single Photo, Batch Photo with JPEG/WebP/AVIF & Honest Video Transcoder)
     fun compressPhotoFile(
         file: ScannedFile,
         quality: Int,
         scaleFactor: Float,
-        useWebP: Boolean,
+        format: com.example.domain.model.PhotoCompressionFormat,
         moveOriginalToTrash: Boolean
     ) {
         if (_compressionRunning.value) return
         viewModelScope.launch {
             _compressionRunning.value = true
-            _batchCompressionLabel.value = "Compressing ${file.name}..."
+            _batchCompressionLabel.value = "Compressing ${file.name} (${format.label})..."
             _lastBatchCompressionResult.value = null
             val result = mediaCompressor.compressPhoto(
                 sourceUri = file.uri,
@@ -2431,7 +2491,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 displayName = file.name,
                 quality = quality,
                 scaleFactor = scaleFactor,
-                useWebP = useWebP
+                format = format
             )
             _compressionRunning.value = false
             _batchCompressionLabel.value = ""
@@ -2441,7 +2501,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     trashVaultManager.moveToTrash(file, preferences.value.trashRetentionDays)
                     pruneDeletedIdsFromState(setOf(file.id))
                 }
-                showBanner("Compressed ${file.name}: saved ${FormatUtils.formatBytes(result.savedBytes)} (${result.savedPercent}%)!")
+                showBanner("${result.operationLabel} — saved ${FormatUtils.formatBytes(result.savedBytes)} (${result.savedPercent}%)!")
                 if (result.savedBytes > 0L) recordCleanupWin(result.savedBytes)
                 refreshStorageStats()
             } else {
@@ -2454,7 +2514,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         files: List<ScannedFile>,
         quality: Int,
         scaleFactor: Float,
-        useWebP: Boolean,
+        format: com.example.domain.model.PhotoCompressionFormat,
         moveOriginalsToTrash: Boolean
     ) {
         if (_compressionRunning.value || files.isEmpty()) return
@@ -2466,9 +2526,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 photos = files,
                 quality = quality,
                 scaleFactor = scaleFactor,
-                useWebP = useWebP,
+                format = format,
                 onProgress = { idx, total, name ->
-                    _batchCompressionLabel.value = "Optimizing $idx/$total: $name"
+                    _batchCompressionLabel.value = "Optimizing $idx/$total (${format.label}): $name"
                 }
             )
             if (moveOriginalsToTrash && summary.processedFileIds.isNotEmpty()) {
@@ -2600,7 +2660,77 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun recordCleanupWin(bytesFreed: Long) {
         val updated = prefsRepository.recordCleanupActivity(bytesFreed)
         cloudSyncBridge.syncRetentionStats(updated)
+        recaptureDuplicateWatchBaseline()
         StorageAppWidgetProvider.updateAllWidgets(appContext)
+    }
+
+    fun refreshDemystifyOther() {
+        val currentFiles = _scanResult.value.files
+        if (currentFiles.isEmpty()) {
+            _demystifyOtherSummary.value = com.example.scanner.OtherFileExplainer.InspectionSummary(
+                removableItems = emptyList(),
+                autoExcludedCount = 0,
+                totalRemovableBytes = 0L
+            )
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _demystifyOtherLoading.value = true
+            try {
+                val rules = historyRepository.getWhitelistOnce()
+                val wlPatterns = rules.mapNotNull { it.pattern.takeIf { p -> p.isNotBlank() }?.lowercase() }
+                val wlIds = currentFiles.filter { f ->
+                    val path = (f.absolutePath ?: f.folderLabel).lowercase()
+                    wlPatterns.any { pat -> path.contains(pat) }
+                }.map { it.id }.toSet()
+                val summary = com.example.scanner.OtherFileExplainer.inspect(
+                    files = currentFiles,
+                    whitelistedIds = wlIds
+                )
+                _demystifyOtherSummary.value = summary
+            } finally {
+                _demystifyOtherLoading.value = false
+            }
+        }
+    }
+
+    private suspend fun evaluateDuplicateWatchPostScan(result: ScanResultSummary) {
+        val prefs = prefsRepository.getPreferencesOnce()
+        val baseline = prefsRepository.getDuplicateWatchBaselineOnce()
+        val nowMs = System.currentTimeMillis()
+        if (baseline.baselineCapturedAtMs <= 0L) {
+            val initialHashes = com.example.scanner.DuplicateWatchEvaluator.captureBaselineHashes(result.duplicateGroups)
+            prefsRepository.saveDuplicateWatchBaseline(initialHashes, nowMs)
+            _duplicateWatchAlert.value = com.example.domain.model.DuplicateWatchAlert()
+            return
+        }
+        val alert = com.example.scanner.DuplicateWatchEvaluator.evaluate(result.duplicateGroups, baseline)
+        _duplicateWatchAlert.value = if (prefs.duplicateWatchEnabled) alert else com.example.domain.model.DuplicateWatchAlert()
+        if (com.example.scanner.DuplicateWatchEvaluator.shouldNotify(
+                alert = alert,
+                enabled = prefs.duplicateWatchEnabled,
+                lastNotifiedAtMs = baseline.lastNotifiedAtMs,
+                nowMs = nowMs
+            )
+        ) {
+            val posted = notificationHelper.postDuplicateWatchNotification(alert, hindi = prefs.hindiEnabled)
+            if (posted) {
+                prefsRepository.recordDuplicateWatchNotified(nowMs)
+            }
+        }
+    }
+
+    private suspend fun recaptureDuplicateWatchBaseline() {
+        val nowMs = System.currentTimeMillis()
+        val hashes = com.example.scanner.DuplicateWatchEvaluator.captureBaselineHashes(_scanResult.value.duplicateGroups)
+        prefsRepository.saveDuplicateWatchBaseline(hashes, nowMs)
+        _duplicateWatchAlert.value = com.example.domain.model.DuplicateWatchAlert()
+    }
+
+    fun dismissDuplicateWatchAlert() {
+        viewModelScope.launch {
+            recaptureDuplicateWatchBaseline()
+        }
     }
 
     private fun computePlayComplianceAudit(useSafeTrash: Boolean): PlayComplianceAudit {
@@ -2737,6 +2867,14 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         )
     }
     fun setFlagSecureEnabled(v: Boolean) = viewModelScope.launch { prefsRepository.setFlagSecureEnabled(v) }
+    fun setDuplicateWatchEnabled(v: Boolean) = viewModelScope.launch {
+        prefsRepository.setDuplicateWatchEnabled(v)
+        if (!v) {
+            _duplicateWatchAlert.value = com.example.domain.model.DuplicateWatchAlert()
+        } else if (_scanResult.value.hasCompletedScan) {
+            evaluateDuplicateWatchPostScan(_scanResult.value)
+        }
+    }
     fun setClipboardAutoClearSec(sec: Int) = viewModelScope.launch { prefsRepository.setClipboardAutoClearSec(sec) }
     fun setAutoLockTimeoutSec(sec: Int) = viewModelScope.launch { prefsRepository.setAutoLockTimeoutSec(sec) }
     fun setDeadManSwitchDays(days: Int) = viewModelScope.launch {

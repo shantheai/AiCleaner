@@ -1,6 +1,6 @@
 # Ai Cleaner
 
-**Smart Clean. More Space.**  
+**Smart Clean. More Space. See every file before it's gone.**  
 A privacy-first, 100% offline Android storage manager and device cleaner built with Kotlin and Jetpack Compose.
 
 - **Privacy Policy:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) • Hosted page: `https://shantheai.github.io/AiCleaner/privacy-policy.html`
@@ -12,13 +12,14 @@ A privacy-first, 100% offline Android storage manager and device cleaner built w
 ## Core Highlights
 
 - **100% Offline & Zero Network Permissions**: `INTERNET` and `ACCESS_NETWORK_STATE` are explicitly stripped from the merged `AndroidManifest.xml`. Every scan, duplicate hash, photo analysis, and vault operation stays strictly on your device.
-- **Deep Storage Cleaning (Android 11+ All Files Access + Android 7–10 SAF Mode)**:
-  - Finds temporary junk, hidden `.thumbnails` cache bloat, 0-byte stubs, obsolete APKs, empty folders, and uninstalled app leftovers via Android 11+ **All Files Access** (gated behind a prominent in-app disclosure).
-  - Includes an optional **SAF-Only Fallback Mode** in Privacy Center and native **Android Photo Picker** support. On Android 7–10 (API 24–29), legacy storage permissions are intentionally omitted and users scan cleanly via SAF folders and Photo Picker.
-- **Honest Accounting & Reversible Safe Trash**: Moves local deleted files into app-private internal Safe Trash (`files/ai_cleaner_trash`) with configurable 7d / 15d / 30d retention, skips externally vanished files instead of inflating reclaimed bytes, and reports real before-and-after `StatFs` free-space deltas.
-- **Exact & Visual Duplicate Detection**: SHA-256 exact duplicate finder, burst/blurry photo review, similar video detection, and swipe-to-triage photo cleanup, plus custom Protected Whitelist rules supporting folder paths, extensions, exact names, and `*` / `?` glob wildcards.
-- **Apps Overview & Honest Memory Inspector**: Inspect installed app sizes, dormant apps, and growth trends; open native Android App Info, Notification History, and per-app mute settings. Memory Inspector provides live `ActivityManager.MemoryInfo` telemetry and manual background process trimming reporting real before-and-after available RAM deltas — zero "RAM Booster" claims.
-- **Offline Privacy & Hardware Tools**: Streaming AES-256-GCM Hardware Keystore Private Media Vault, EXIF GPS metadata scrubber, URL tracker stripper, passphrase-encrypted settings backup (`AI_CLEANER_ENC_V2` with 100,000 PBKDF2 iterations), offline battery & charging hub, and hardware diagnostics.
+- **Deep Storage Cleaning & "Demystify Other"**:
+  - Finds temporary junk, hidden `.thumbnails` cache bloat, 0-byte stubs, obsolete APKs, empty folders, and uninstalled app leftovers via Android 11+ **All Files Access** (gated behind a prominent in-app disclosure), with **SAF-Only Fallback Mode** and **Android Photo Picker** support (Android 7–10 uses SAF directly with zero legacy storage permissions).
+  - **"Demystify Other"** inspects mystery `.dat`/`.bin`/extensionless files using binary Magic Bytes headers with plain-language explanations while automatically excluding OS, hidden, keystore, and active database sidecar files.
+- **Honest Accounting, Reversible Safe Trash & Honest Motivation**: Moves local deleted files into app-private internal Safe Trash (`files/ai_cleaner_trash`) with configurable 7d / 15d / 30d retention, reports real before-and-after `StatFs` free-space deltas, and shows verified lifetime savings with calm weekly streaks and real-world storage equivalents (songs, photos, or 1080p video hours).
+- **Duplicates, Duplicate Watch & Pre-Edit Backup Review**: SHA-256 exact duplicate finder with **Duplicate Watch** (hash-set post-clean monitoring + strict 7-day notification cap), **Pre-Edit Backup Cleaner** (strict original↔edited pair matching & editor backup folders, always `REVIEW_FIRST`), burst/blurry photo triage, and custom Protected Whitelist rules with `*` / `?` glob wildcards.
+- **Opportunistic AVIF, WebP & JPEG Photo Compression**: On-device photo and video compression featuring a 3-tier **JPEG / WebP / AVIF** selector with opportunistic native AVIF encoding on supported Android 14+ devices (pure-Kotlin ISO-BMFF packaging + live decode verification) and automatic WebP fallback.
+- **Heavy + Forgotten Apps (90+ Days) & Honest Memory Inspector**: Surfaces large user-installed apps untouched for 90+ days with direct Uninstall and App Info shortcuts, alongside growth tracking and honest live `ActivityManager.MemoryInfo` telemetry — zero "RAM Booster" claims.
+- **Offline Privacy & Hardware Tools**: Streaming AES-256-GCM Hardware Keystore Private Media Vault, optional `FLAG_SECURE` screen protection (off by default so screenshots work normally), EXIF GPS metadata scrubber, URL tracker stripper, passphrase-encrypted settings backup (`AI_CLEANER_ENC_V2` with 100,000 PBKDF2 iterations), offline battery & charging hub, and hardware diagnostics.
 - **Frosted Liquid Glass UI & 6-Theme Appearance Gallery**: Translucent Frosted Liquid Glass interface defaulting to **Pure AMOLED Glass** (`#000000`) alongside *Ocean Glass*, *Midnight Glass*, *Soft Slate*, *Emerald Glass*, and flat **Crisp Emerald Light** — plus bilingual English/Hindi support, Quick Settings Tile, and Home Screen Widget.
 
 ---

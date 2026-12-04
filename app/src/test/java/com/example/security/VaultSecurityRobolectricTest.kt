@@ -164,6 +164,7 @@ class VaultSecurityRobolectricTest {
             onboardingCompleted = true,
             safOnlyMode = true,
             flagSecureEnabled = false,
+            duplicateWatchEnabled = false,
             clipboardAutoClearSec = 90,
             autoLockTimeoutSec = 120,
             deadManSwitchDays = 45,
@@ -194,6 +195,7 @@ class VaultSecurityRobolectricTest {
         assertEquals(customPrefs, restored.preferences)
         assertTrue("safOnlyMode" in restored.presentPreferenceKeys)
         assertTrue("flagSecureEnabled" in restored.presentPreferenceKeys)
+        assertTrue("duplicateWatchEnabled" in restored.presentPreferenceKeys)
         assertTrue("batteryChargeTargetReminderEnabled" in restored.presentPreferenceKeys)
         assertTrue("batteryChargeTargetPercent" in restored.presentPreferenceKeys)
 
@@ -205,5 +207,7 @@ class VaultSecurityRobolectricTest {
         assertTrue("themeMode" in partial.presentPreferenceKeys)
         assertTrue("trashRetentionDays" in partial.presentPreferenceKeys)
         assertFalse("safOnlyMode" in partial.presentPreferenceKeys)
+        assertFalse("duplicateWatchEnabled" in partial.presentPreferenceKeys)
+        assertTrue(partial.preferences.duplicateWatchEnabled)
     }
 }

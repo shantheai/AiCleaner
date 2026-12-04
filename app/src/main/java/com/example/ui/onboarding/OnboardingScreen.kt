@@ -82,9 +82,9 @@ fun OnboardingScreen(
 
     val slides = listOf(
         OnboardingSlide(
-            eyebrow = "STEP 1 OF 3 • CLARITY FIRST",
+            eyebrow = "STEP 1 OF 3 • SEE EVERY FILE BEFORE IT'S GONE",
             title = "Understand Your Storage",
-            subtitle = "See what actually uses space on your phone — backed by real Android APIs, with zero ads or subscriptions.",
+            subtitle = "See every file before it's gone — backed by real Android APIs, with zero ads or subscriptions.",
             icon = Icons.Rounded.Storage,
             coreState = AiCoreState.IDLE,
             bullets = listOf(
@@ -96,7 +96,7 @@ fun OnboardingScreen(
         OnboardingSlide(
             eyebrow = "STEP 2 OF 3 • CONSENT BEFORE DELETION",
             title = "Review Before Deleting",
-            subtitle = "Every finding explains why it was flagged. Personal photos, videos, and documents are never auto-deleted.",
+            subtitle = "See every file before it's gone. Every finding explains why it was flagged — personal media is never auto-deleted.",
             icon = Icons.Rounded.VerifiedUser,
             coreState = AiCoreState.FOUND,
             bullets = listOf(

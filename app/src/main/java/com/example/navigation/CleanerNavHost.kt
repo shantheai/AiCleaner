@@ -121,6 +121,7 @@ import com.example.ui.settings.WhitelistScreen
 import com.example.ui.state.CleanerViewModel
 import com.example.ui.storage.CategoryDetailScreen
 import com.example.ui.storage.CleaningHistoryScreen
+import com.example.ui.storage.DemystifyOtherScreen
 import com.example.ui.storage.FilesHubScreen
 import com.example.ui.storage.FolderExplorerScreen
 import com.example.ui.storage.StorageAgingScreen
@@ -172,6 +173,7 @@ object CleanerRoutes {
     const val SLEEP_MODE = "sleep_mode"
     const val SMART_TIPS = "smart_tips"
     const val MEDIA_OVERVIEW = "media_overview"
+    const val DEMYSTIFY_OTHER = "demystify_other"
     const val APPS_FILTERED = "apps_filtered/{filterName}"
     const val CATEGORY_DETAIL = "category/{catName}"
 
@@ -329,6 +331,12 @@ fun CleanerAppRoot(
     val offlineMapState by viewModel.offlineMapState.collectAsStateWithLifecycle()
 
     val deadManSwitchPendingDays by viewModel.deadManSwitchPendingDays.collectAsStateWithLifecycle()
+    val duplicateWatchAlert by viewModel.duplicateWatchAlert.collectAsStateWithLifecycle()
+    val demystifyOtherSummary by viewModel.demystifyOtherSummary.collectAsStateWithLifecycle()
+    val demystifyOtherLoading by viewModel.demystifyOtherLoading.collectAsStateWithLifecycle()
+    val preEditBackups by viewModel.preEditBackups.collectAsStateWithLifecycle()
+    val heavyForgottenApps by viewModel.heavyForgottenApps.collectAsStateWithLifecycle()
+    val honestMotivation by viewModel.honestMotivation.collectAsStateWithLifecycle()
     val navCoroutineScope = rememberCoroutineScope()
 
     val totalAppCacheBytes = remember(installedApps) { installedApps.sumOf { it.cacheBytes ?: 0L } }
@@ -863,7 +871,28 @@ fun CleanerAppRoot(
                                         rec.actionTarget == "duplicates" -> navController.navigate(CleanerRoutes.DUPLICATES)
                                         rec.actionTarget.startsWith("category:") -> navController.navigate(CleanerRoutes.LARGE_FILES)
                                     }
-                                }
+                                },
+                                honestMotivation = honestMotivation,
+                                duplicateWatchAlert = duplicateWatchAlert,
+                                heavyForgottenApps = heavyForgottenApps,
+                                hasUsageAccess = hasUsageAccess,
+                                onDismissDuplicateWatch = { viewModel.dismissDuplicateWatchAlert() },
+                                onUninstallApp = { pkg ->
+                                    try {
+                                        context.startActivity(viewModel.appManager.createUninstallIntent(pkg))
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Could not launch uninstall prompt.")
+                                    }
+                                },
+                                onOpenAppInfo = { pkg ->
+                                    try {
+                                        context.startActivity(viewModel.appManager.createAppInfoIntent(pkg))
+                                    } catch (_: Exception) {
+                                        viewModel.showBanner("Could not open Android App Info.")
+                                    }
+                                },
+                                onRequestUsageAccess = { requestUsageAccessNow() },
+                                onOpenDemystifyOther = { navController.navigate(CleanerRoutes.DEMYSTIFY_OTHER) }
                             )
                         }
 
@@ -912,6 +941,7 @@ fun CleanerAppRoot(
                                 onOpenApps = { navController.navigate(CleanerRoutes.APPS) },
                                 onOpenFolderExplorer = { navController.navigate(CleanerRoutes.FOLDER_EXPLORER) },
                                 onOpenCategory = { cat -> navController.navigate(CleanerRoutes.categoryRoute(cat)) },
+                                onOpenDemystifyOther = { navController.navigate(CleanerRoutes.DEMYSTIFY_OTHER) },
                                 forecastReport = storageForecast,
                                 storageSnapshots = storageSnapshots
                             )
@@ -1002,6 +1032,8 @@ fun CleanerAppRoot(
                                     exportPdfReportLauncher.launch("AI_Cleaner_Report_${System.currentTimeMillis()}.pdf")
                                 },
                                 onOpenVideoCleaner = { navController.navigate(CleanerRoutes.VIDEO_CLEANER) },
+                                preEditBackups = preEditBackups,
+                                onOpenDemystifyOther = { navController.navigate(CleanerRoutes.DEMYSTIFY_OTHER) },
                                 aiModelReady = aiModelReady
                             )
                         }
@@ -1227,6 +1259,7 @@ fun CleanerAppRoot(
                                 onToggleAlert95 = { viewModel.setAlert95Enabled(it) },
                                 onToggleWeeklySummary = { viewModel.setWeeklySummaryEnabled(it) },
                                 onToggleScheduledMonitor = { viewModel.setScheduledMonitorEnabled(it) },
+                                onToggleDuplicateWatch = { viewModel.setDuplicateWatchEnabled(it) },
                                 onRequestFullStorageAccess = { requestFullStorageAccessNow() },
                                 onRequestUsageAccess = { requestUsageAccessNow() },
                                 onRequestNotificationPermission = {
@@ -1314,6 +1347,34 @@ fun CleanerAppRoot(
                                     navController.navigate(CleanerRoutes.PRIVACY_CENTER)
                                 },
                                 onOpenCleaningHistory = { navController.navigate(CleanerRoutes.CLEANING_HISTORY) }
+                            )
+                        }
+
+                        composable(CleanerRoutes.DEMYSTIFY_OTHER) {
+                            LaunchedEffect(scanResult.files) {
+                                viewModel.refreshDemystifyOther()
+                            }
+                            DemystifyOtherScreen(
+                                summary = demystifyOtherSummary,
+                                isLoading = demystifyOtherLoading,
+                                useSafeTrashVault = preferences.useSafeTrashVault,
+                                hindi = preferences.hindiEnabled,
+                                onBack = { navController.popBackStack() },
+                                onRefresh = { viewModel.refreshDemystifyOther() },
+                                onRunSmartScan = {
+                                    navController.popBackStack()
+                                    navigateTopLevel(CleanerRoutes.CLEAN)
+                                    triggerSmartScanWithPermissionCheck()
+                                },
+                                onProtectFile = { file ->
+                                    viewModel.addWhitelistRule("FILE", file.name, "Protected Other File")
+                                    viewModel.refreshDemystifyOther()
+                                },
+                                onCleanSelectedIds = { ids ->
+                                    viewModel.cleanSelectedFiles(specificIds = ids)
+                                    navController.popBackStack()
+                                    navigateTopLevel(CleanerRoutes.CLEAN)
+                                }
                             )
                         }
 
@@ -1683,14 +1744,15 @@ fun CleanerAppRoot(
                                 videoTranscodeProgress = videoTranscodeProgress,
                                 lastResult = lastCompressionResult,
                                 lastBatchResult = lastBatchCompressionResult,
+                                hasAv1Encoder = viewModel.hasAv1Encoder,
                                 hindi = preferences.hindiEnabled,
                                 onBack = { navController.popBackStack() },
                                 onPickMedia = { launchPhotoPicker() },
-                                onCompressPhoto = { file, quality, scale, webp, replaceTrash ->
-                                    viewModel.compressPhotoFile(file, quality, scale, webp, replaceTrash)
+                                onCompressPhoto = { file, quality, scale, format, replaceTrash ->
+                                    viewModel.compressPhotoFile(file, quality, scale, format, replaceTrash)
                                 },
-                                onCompressPhotoBatch = { files, quality, scale, webp, replaceTrash ->
-                                    viewModel.compressPhotoBatch(files, quality, scale, webp, replaceTrash)
+                                onCompressPhotoBatch = { files, quality, scale, format, replaceTrash ->
+                                    viewModel.compressPhotoBatch(files, quality, scale, format, replaceTrash)
                                 },
                                 onTranscodeVideo = { file, preset, stripAudio, replaceTrash ->
                                     viewModel.transcodeVideoFile(file, preset, stripAudio, replaceTrash)

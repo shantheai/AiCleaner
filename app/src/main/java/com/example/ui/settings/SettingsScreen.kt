@@ -122,6 +122,7 @@ fun SettingsScreen(
     onToggleAlert95: (Boolean) -> Unit,
     onToggleWeeklySummary: (Boolean) -> Unit,
     onToggleScheduledMonitor: (Boolean) -> Unit,
+    onToggleDuplicateWatch: (Boolean) -> Unit = {},
     onRequestFullStorageAccess: () -> Unit,
     onRequestUsageAccess: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
@@ -520,6 +521,18 @@ fun SettingsScreen(
                                 checked = preferences.scheduledMonitorEnabled,
                                 onCheckedChange = onToggleScheduledMonitor,
                                 testTagName = "toggle_scheduled_monitor"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeSwitchRow(
+                                title = FormatUtils.bilingual("Duplicate Watch", "डुप्लीकेट वॉच", hindi),
+                                subtitle = FormatUtils.bilingual(
+                                    "Notifies at most once per week when new duplicates appear after cleanup",
+                                    "सफाई के बाद नए डुप्लीकेट मिलने पर सप्ताह में अधिकतम एक बार अलर्ट",
+                                    hindi
+                                ),
+                                checked = preferences.duplicateWatchEnabled,
+                                onCheckedChange = onToggleDuplicateWatch,
+                                testTagName = "toggle_duplicate_watch"
                             )
                             NativeInsetDivider(startIndent = 16.dp)
                             NativeListRow(

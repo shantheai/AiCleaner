@@ -60,6 +60,7 @@ import coil.compose.AsyncImage
 import com.example.domain.model.BatchCompressionSummary
 import com.example.domain.model.CompressionResult
 import com.example.domain.model.FileCategory
+import com.example.domain.model.PhotoCompressionFormat
 import com.example.domain.model.ScannedFile
 import com.example.domain.model.VideoCompressionPreset
 import com.example.domain.model.VideoTranscodeProgress
@@ -86,11 +87,12 @@ fun MediaCompressorScreen(
     videoTranscodeProgress: VideoTranscodeProgress = VideoTranscodeProgress(),
     lastResult: CompressionResult?,
     lastBatchResult: BatchCompressionSummary? = null,
+    hasAv1Encoder: Boolean = false,
     hindi: Boolean,
     onBack: () -> Unit,
     onPickMedia: () -> Unit,
-    onCompressPhoto: (ScannedFile, Int, Float, Boolean, Boolean) -> Unit,
-    onCompressPhotoBatch: (List<ScannedFile>, Int, Float, Boolean, Boolean) -> Unit,
+    onCompressPhoto: (ScannedFile, Int, Float, PhotoCompressionFormat, Boolean) -> Unit,
+    onCompressPhotoBatch: (List<ScannedFile>, Int, Float, PhotoCompressionFormat, Boolean) -> Unit,
     onTranscodeVideo: (ScannedFile, VideoCompressionPreset, Boolean, Boolean) -> Unit = { _, _, _, _ -> },
     onCancelVideoTranscode: () -> Unit = {},
     onRemuxCleanVideo: (ScannedFile, Boolean, Boolean) -> Unit,
@@ -100,7 +102,7 @@ fun MediaCompressorScreen(
     var modeTab by remember { mutableIntStateOf(0) } // 0 = Photos, 1 = Hardware Video Compressor
     var quality by remember { mutableFloatStateOf(78f) }
     var scaleFactor by remember { mutableFloatStateOf(0.85f) }
-    var useWebP by remember { mutableStateOf(true) }
+    var selectedFormat by remember { mutableStateOf(PhotoCompressionFormat.WEBP) }
     var selectedVideoPreset by remember { mutableStateOf(VideoCompressionPreset.BALANCED_1080P) }
     var stripVideoAudio by remember { mutableStateOf(false) }
     var replaceOriginalViaTrash by remember { mutableStateOf(false) }
@@ -197,16 +199,65 @@ fun MediaCompressorScreen(
                             onValueChange = { scaleFactor = it },
                             valueRange = 0.4f..1.0f
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Export as modern WebP", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
-                                Text("Smaller file size than JPEG with crisp visual detail", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = FormatUtils.bilingual("Output Format", "आउटपुट फ़ॉर्मेट", hindi),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.textPrimary
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                PhotoCompressionFormat.entries.forEach { fmt ->
+                                    FilterChip(
+                                        selected = selectedFormat == fmt,
+                                        onClick = { selectedFormat = fmt },
+                                        label = {
+                                            Text(
+                                                text = if (fmt == PhotoCompressionFormat.AVIF && !hasAv1Encoder) {
+                                                    "AVIF (Auto)"
+                                                } else {
+                                                    fmt.label
+                                                },
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("format_tier_${fmt.name.lowercase()}")
+                                    )
+                                }
                             }
-                            Switch(checked = useWebP, onCheckedChange = { useWebP = it })
+                            Text(
+                                text = when (selectedFormat) {
+                                    PhotoCompressionFormat.JPEG -> FormatUtils.bilingual(
+                                        "Universal JPEG compatibility across all devices and galleries",
+                                        "सभी डिवाइस और गैलरी में सार्वभौमिक JPEG संगतता",
+                                        hindi
+                                    )
+                                    PhotoCompressionFormat.WEBP -> FormatUtils.bilingual(
+                                        "Modern WebP — smaller than JPEG with crisp detail",
+                                        "आधुनिक WebP — स्पष्ट विवरण के साथ JPEG से छोटा",
+                                        hindi
+                                    )
+                                    PhotoCompressionFormat.AVIF -> if (hasAv1Encoder) {
+                                        FormatUtils.bilingual(
+                                            "AVIF (Supported device) • Up to 30–50% smaller with automatic decode verification",
+                                            "AVIF (समर्थित डिवाइस) • स्वचालित डिकोड सत्यापन के साथ 30–50% तक छोटा",
+                                            hindi
+                                        )
+                                    } else {
+                                        FormatUtils.bilingual(
+                                            "AVIF requires Android 14+ with AV1 encoder — automatically falls back to WebP on this device",
+                                            "AVIF के लिए Android 14+ और AV1 एन्कोडर आवश्यक है — इस डिवाइस पर स्वचालित रूप से WebP उपयोग होगा",
+                                            hindi
+                                        )
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (selectedFormat == PhotoCompressionFormat.AVIF && hasAv1Encoder) palette.primary else palette.textMuted
+                            )
                         }
                         if (photoCandidates.size >= 2) {
                             Spacer(modifier = Modifier.height(10.dp))
@@ -220,7 +271,7 @@ fun MediaCompressorScreen(
                                         batchTargets,
                                         quality.toInt(),
                                         scaleFactor,
-                                        useWebP,
+                                        selectedFormat,
                                         replaceOriginalViaTrash
                                     )
                                 },
@@ -547,7 +598,7 @@ fun MediaCompressorScreen(
                                 enabled = !isRunning,
                                 onClick = {
                                     if (modeTab == 0) {
-                                        onCompressPhoto(file, quality.toInt(), scaleFactor, useWebP, replaceOriginalViaTrash)
+                                        onCompressPhoto(file, quality.toInt(), scaleFactor, selectedFormat, replaceOriginalViaTrash)
                                     } else if (selectedVideoPreset.isLosslessRemux) {
                                         onRemuxCleanVideo(file, stripVideoAudio, replaceOriginalViaTrash)
                                     } else {

@@ -134,7 +134,7 @@ class StorageNotificationHelper(private val context: Context) {
         )
         val launchIntent = android.content.Intent(context, com.example.MainActivity::class.java).apply {
             flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(com.example.MainActivity.EXTRA_SHORTCUT_ROUTE, com.example.navigation.CleanerRoutes.DUPLICATES)
+            putExtra(com.example.MainActivity.EXTRA_SHORTCUT_ROUTE, com.example.navigation.CleanerRoutes.CLEAN)
         }
         val pendingFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) android.app.PendingIntent.FLAG_IMMUTABLE else 0

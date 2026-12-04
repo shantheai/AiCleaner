@@ -28,6 +28,8 @@ import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.PhotoFilter
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -69,6 +71,7 @@ import com.example.domain.model.CleaningProfile
 import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.FileCategory
 import com.example.domain.model.InstalledAppInfo
+import com.example.domain.model.PreEditBackupCandidate
 import com.example.domain.model.RiskLevel
 import com.example.domain.model.ScanMode
 import com.example.domain.model.ScanProgressState
@@ -86,6 +89,7 @@ import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
+import com.example.utils.HonestMotivationFormatter
 
 private data class CleanChecklistGroup(
     val id: String,
@@ -153,6 +157,8 @@ fun CleanScreen(
     onOpenAutomationCenter: () -> Unit = {},
     onExportCleanupReportPdf: () -> Unit = {},
     onOpenVideoCleaner: () -> Unit = {},
+    preEditBackups: List<PreEditBackupCandidate> = emptyList(),
+    onOpenDemystifyOther: () -> Unit = {},
     aiModelReady: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -726,6 +732,193 @@ fun CleanScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+
+                        // Pre-Edit Backups (always REVIEW_FIRST — never auto-selected)
+                        if (preEditBackups.isNotEmpty()) {
+                            NativeInsetDivider(startIndent = 56.dp)
+                            val backupIds = remember(preEditBackups) { preEditBackups.map { it.file.id }.toSet() }
+                            val selectedBackups = remember(backupIds, selectedFileIds) { backupIds.count { it in selectedFileIds } }
+                            val totalBackupBytes = remember(preEditBackups) { preEditBackups.sumOf { it.file.sizeBytes } }
+                            val backupsExpanded = expandedGroups["pre_edit_backups"] == true
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { expandedGroups["pre_edit_backups"] = !backupsExpanded }
+                                    .padding(start = 6.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+                                    .testTag("clean_checklist_pre_edit_backups")
+                            ) {
+                                Checkbox(
+                                    checked = backupIds.isNotEmpty() && selectedBackups == backupIds.size,
+                                    onCheckedChange = { checked -> onToggleCategoryFiles(backupIds, checked) },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = palette.primary,
+                                        checkmarkColor = palette.onPrimaryButton,
+                                        uncheckedColor = palette.textMuted.copy(alpha = 0.70f)
+                                    ),
+                                    modifier = Modifier.testTag("clean_checkbox_pre_edit_backups")
+                                )
+                                CleanChecklistIconBadge(
+                                    icon = Icons.Outlined.PhotoFilter,
+                                    useGlass = useGlass,
+                                    tint = palette.warning
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = FormatUtils.bilingual("Pre-edit photo backups", "एडिट से पहले के बैकअप", hindi),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = FormatUtils.bilingual(
+                                            "Review first • $selectedBackups of ${preEditBackups.size} selected",
+                                            "पहले जांचें • ${preEditBackups.size} में से $selectedBackups चुनी गईं",
+                                            hindi
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = palette.warning,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = FormatUtils.formatBytes(totalBackupBytes),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = if (selectedBackups > 0) palette.primary else palette.textMuted,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (backupsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    contentDescription = if (backupsExpanded) "Collapse Pre-edit backups" else "Expand Pre-edit backups",
+                                    tint = palette.textMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            AnimatedVisibility(visible = backupsExpanded) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (palette.isDark) Color.White.copy(alpha = 0.03f) else palette.glassElevated.copy(alpha = 0.6f))
+                                ) {
+                                    preEditBackups.take(12).forEach { candidate ->
+                                        val isChecked = candidate.file.id in selectedFileIds
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .minimumInteractiveComponentSize()
+                                                .clickable { onToggleFile(candidate.file.id) }
+                                                .padding(start = 24.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
+                                        ) {
+                                            Checkbox(
+                                                checked = isChecked,
+                                                onCheckedChange = { onToggleFile(candidate.file.id) },
+                                                colors = CheckboxDefaults.colors(
+                                                    checkedColor = palette.primary,
+                                                    checkmarkColor = palette.onPrimaryButton
+                                                )
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = candidate.file.name,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = palette.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = candidate.detailText.ifBlank {
+                                                        "${candidate.editorLabel} · ${if (hindi) candidate.matchKind.labelHi else candidate.matchKind.labelEn}"
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = palette.warning,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = FormatUtils.formatBytes(candidate.file.sizeBytes),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                color = palette.textMuted,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        NativeInsetDivider(startIndent = 56.dp)
+
+                        // Demystify "Other" quick-entry row
+                        val otherBytes = remember(scanResult.files) {
+                            scanResult.files.filter { it.category == FileCategory.OTHER }.sumOf { it.sizeBytes }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clickable(onClick = onOpenDemystifyOther)
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("clean_checklist_demystify_other")
+                        ) {
+                            CleanChecklistIconBadge(
+                                icon = Icons.Outlined.FolderOpen,
+                                useGlass = useGlass,
+                                tint = palette.textPrimary
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = FormatUtils.bilingual("Demystify \"Other\"", "\"अन्य\" स्टोरेज समझें", hindi),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = FormatUtils.bilingual("Inspect true formats & why they exist", "वास्तविक फ़ॉर्मेट और कारण जांचें", hindi),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (scanResult.hasCompletedScan && otherBytes > 0L) FormatUtils.formatBytes(otherBytes) else "Inspect",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = palette.textMuted.copy(alpha = 0.75f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -793,6 +986,12 @@ fun CleanScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (hindi) HonestMotivationFormatter.TAGLINE_HI else HonestMotivationFormatter.TAGLINE_EN,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.primary,
+                        modifier = Modifier.testTag("clean_confirm_tagline")
+                    )
                     Text(
                         text = "${selectedFiles.size} item(s) selected · ${FormatUtils.formatBytes(selectedTotalBytes)}",
                         style = MaterialTheme.typography.titleSmall.copy(

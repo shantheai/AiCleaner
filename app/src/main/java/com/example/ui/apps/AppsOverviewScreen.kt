@@ -21,14 +21,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -38,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +69,7 @@ import com.example.domain.model.AppsUsageOverviewSnapshot
 import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.InstalledAppInfo
 import com.example.domain.model.UsageTimeframe
+import com.example.scanner.HeavyForgottenAppEvaluator
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.NativeTopBar
 import com.example.ui.theme.BentoAmberOnSurface
@@ -138,6 +142,9 @@ fun AppsOverviewScreen(
         installedApps
             .filter { it.isDormant(daysThreshold = 30) }
             .sortedByDescending { it.totalReportedBytes }
+    }
+    val heavyForgottenApps = remember(installedApps) {
+        HeavyForgottenAppEvaluator.findHeavyForgottenApps(installedApps)
     }
     val appByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
 
@@ -529,7 +536,7 @@ fun AppsOverviewScreen(
                                 label = FormatUtils.bilingual("Times opened", "खोले जाने की संख्या", hindi),
                                 badgeText = null,
                                 packageNames = usageOverview.topByOpens.map { it.packageName },
-                                fallbackIcon = Icons.Outlined.OpenInNew,
+                                fallbackIcon = Icons.AutoMirrored.Outlined.OpenInNew,
                                 loadAppIcon = loadAppIcon,
                                 testTag = "apps_overview_usage_opens",
                                 onClick = { activeSheet = OverviewSheetKind.TIMES_OPENED },
@@ -555,6 +562,106 @@ fun AppsOverviewScreen(
                                 onClick = { activeSheet = OverviewSheetKind.UNUSED_APPS },
                                 modifier = Modifier.weight(1f)
                             )
+                        }
+                    }
+                }
+
+                // 3b. Heavy + Forgotten (90+ days unused, ranked largest-first with direct Uninstall & App Info)
+                if (heavyForgottenApps.isNotEmpty()) {
+                    item(key = "apps_overview_heavy_forgotten") {
+                        val totalForgottenBytes = remember(heavyForgottenApps) {
+                            heavyForgottenApps.sumOf { it.app.totalReportedBytes }
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("apps_overview_heavy_forgotten_section")
+                        ) {
+                            OverviewSectionHeader(
+                                title = FormatUtils.bilingual("Heavy + Forgotten (90+ days)", "भारी और भुलाए गए (90+ दिन)", hindi),
+                                infoTestTag = "apps_overview_heavy_forgotten_info",
+                                onInfoClick = {
+                                    infoDialogState = FormatUtils.bilingual("Heavy + Forgotten", "भारी और भुलाए गए", hindi) to
+                                        FormatUtils.bilingual(
+                                            "Non-system apps you haven't opened in 90+ days, ranked largest-first so you can reclaim gigabytes with Android's uninstall prompt.",
+                                            "90+ दिनों से न खोले गए गैर-सिस्टम ऐप्स, सबसे बड़े से क्रमबद्ध ताकि आप आसानी से स्टोरेज खाली कर सकें।",
+                                            hindi
+                                        )
+                                }
+                            )
+                            Text(
+                                text = FormatUtils.bilingual(
+                                    "${heavyForgottenApps.size} forgotten apps holding ${FormatUtils.formatBytes(totalForgottenBytes)}",
+                                    "${heavyForgottenApps.size} भुलाए गए ऐप्स (${FormatUtils.formatBytes(totalForgottenBytes)})",
+                                    hindi
+                                ),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = palette.textMuted
+                            )
+                            heavyForgottenApps.take(5).forEach { item ->
+                                val bmp = remember(item.app.packageName) { loadAppIcon(item.app.packageName) }
+                                LiquidGlassCard(
+                                    cornerRadius = 16.dp,
+                                    contentPadding = 12.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("apps_overview_forgotten_row_${item.app.packageName}")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        AppIconBadgeTile(
+                                            bitmap = bmp,
+                                            sizeDp = 40,
+                                            cornerDp = 10,
+                                            borderDp = 1.5f
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.app.appName,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = palette.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${item.daysUnused}d ${FormatUtils.bilingual("unused", "अप्रयुक्त", hindi)} · ${FormatUtils.formatBytes(item.app.totalReportedBytes)}",
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                                color = palette.textMuted
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onOpenAppInfo(item.app.packageName) },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("apps_overview_forgotten_info_${item.app.packageName}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Info,
+                                                contentDescription = "App Info for ${item.app.appName}",
+                                                tint = palette.textMuted,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onUninstallApp(item.app.packageName) },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("apps_overview_forgotten_uninstall_${item.app.packageName}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = "Uninstall ${item.app.appName}",
+                                                tint = palette.danger,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

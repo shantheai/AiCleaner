@@ -4,6 +4,25 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.2.0] — Transparent Storage Intelligence, Duplicate Watch & AVIF Compression
+
+**Release Tag:** `v2.2.0` • **Version Code:** `28`
+
+### Screenshot Protection Fix
+- **Optional `FLAG_SECURE` Defaulting to Off**: Changed `flagSecureEnabled` default from `true` to `false` across `UserPreferences` and `UserPreferencesRepository` so normal screenshots and screen recordings work out of the box. Consolidated `WindowManager.LayoutParams.FLAG_SECURE` ownership exclusively in `MainActivity` (removing per-screen flag overrides in Private Vault, Privacy Toolkit, and Privacy Center) so toggling Screen Protection off immediately restores screenshots everywhere.
+
+### Transparent Storage & Clutter Intelligence
+- **"Demystify Other" Inspector (`DemystifyOtherScreen`)**: Tap the **Other** storage category or the Clean review row to inspect unknown, `.dat`, `.bin`, and extensionless files ranked largest-first. Combines `MagicBytesDetector` binary-header identification with plain-language "Why this exists" guidance, safety-hint badges, quick Whitelist protection, Safe Trash cleanup, and an explicit auto-exclusion policy that automatically skips `/Android/data`, `/Android/obb`, `/Android/media`, `/LOST.DIR`, system roots, hidden dotfiles, keystores, and active SQLite sidecars. Kept strictly as an internal navigation route outside the 5-route external shortcut allowlist.
+- **Duplicate Watch (Post-Clean Monitoring)**: Captures a compact, deterministically bounded post-clean baseline of 32-char SHA-256 duplicate fingerprints (up to 20,000 entries) and compares subsequent scans strictly by content hash-set membership so file moves and renames never trigger false alarms. Surfaces a calm Home alert banner, a default-ON toggle in Settings (with encrypted V2 backup parity), and a strict 7-day notification cap routed through the allowlisted `clean` shortcut destination.
+- **Pre-Edit Backup Cleaner**: Identifies silent pre-edit originals via strict original↔edited pair matching (`IMG_1234.jpg` + `IMG_1234_edited.jpg`, `~2`, `-01`, Snapseed/Lightroom/VSCO/PicsArt siblings) and dedicated editor backup folders. Always classifies candidates as `REVIEW_FIRST` (never auto-selected) and strictly skips Protected and Whitelisted items.
+- **"Heavy + Forgotten" Apps Card (90+ Days)**: Surfaces large user-installed apps untouched for 90+ days on Home and Apps Overview (ranked by storage footprint) with direct Uninstall, Android App Info, and Usage Access guidance.
+
+### Media Compression & Honest Motivation
+- **Opportunistic AVIF Compression Tier (on Supported Devices)**: Added a 3-tier **JPEG / WebP / AVIF** selector in Media Compressor backed by a runtime `MediaCodecList` AV1 encoder probe, a zero-dependency pure-Kotlin ISO-BMFF `.avif` container builder (`AvifIsoBmffBuilder`), and a live `ImageDecoder` decode-verification guard on Android 14+ (API 34+). Automatically and seamlessly falls back to WebP on unsupported devices or if hardware AV1 encoding/verification fails.
+- **Honest-Motivation Layer & Transparent Tagline**: Replaced hype with verified lifetime reclaimed storage, calm weekly streak tracking, conservative real-world equivalents (songs, photos, or 1080p video hours), and the signature tagline **"See every file before it's gone"** across Home, Clean & Demystify Other confirmation dialogs, Onboarding, and About.
+
+---
+
 ## [2.1.6] — Intent Route Hardening, Preference Clarity & CI Polish
 
 **Release Tag:** `v2.1.6` • **Version Code:** `27`

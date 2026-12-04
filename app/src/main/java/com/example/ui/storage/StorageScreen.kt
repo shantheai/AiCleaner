@@ -103,6 +103,7 @@ fun StorageScreen(
     onOpenApps: () -> Unit,
     onOpenFolderExplorer: () -> Unit,
     onOpenCategory: (FileCategory) -> Unit,
+    onOpenDemystifyOther: () -> Unit = {},
     forecastReport: StorageForecastReport = StorageForecastReport(),
     storageSnapshots: List<StorageSnapshotEntity> = emptyList(),
     modifier: Modifier = Modifier
@@ -137,7 +138,7 @@ fun StorageScreen(
         StorageCategoryItem(FileCategory.DOWNLOADS, if (hindi) FileCategory.DOWNLOADS.labelHi else FileCategory.DOWNLOADS.labelEn, downloadBytes, "${downloads.size} downloads", Icons.Rounded.Download, palette.warning),
         StorageCategoryItem(FileCategory.ARCHIVES, if (hindi) FileCategory.ARCHIVES.labelHi else FileCategory.ARCHIVES.labelEn, archiveBytes, "${archives.size} APKs & archives", Icons.Rounded.FolderZip, Color(0xFFF97316)),
         StorageCategoryItem(FileCategory.JUNK, if (hindi) FileCategory.JUNK.labelHi else FileCategory.JUNK.labelEn, junkBytes, "${junk.size} temporary items", Icons.Rounded.DeleteSweep, palette.success),
-        StorageCategoryItem(FileCategory.OTHER, if (hindi) FileCategory.OTHER.labelHi else FileCategory.OTHER.labelEn, otherBytes, "${other.size} other scanned files", Icons.Rounded.Folder, palette.textMuted)
+        StorageCategoryItem(FileCategory.OTHER, if (hindi) FileCategory.OTHER.labelHi else FileCategory.OTHER.labelEn, otherBytes, "${other.size} files • Tap to demystify", Icons.Rounded.Folder, palette.textMuted)
     )
 
     val ringSegments = categories.map { RingSegment(it.title, it.bytes, it.color) }
@@ -303,8 +304,11 @@ fun StorageScreen(
                     icon = cat.icon,
                     accentColor = cat.color,
                     onClick = {
-                        if (cat.category == FileCategory.APPS) onOpenApps()
-                        else onOpenCategory(cat.category)
+                        when (cat.category) {
+                            FileCategory.APPS -> onOpenApps()
+                            FileCategory.OTHER -> onOpenDemystifyOther()
+                            else -> onOpenCategory(cat.category)
+                        }
                     },
                     modifier = Modifier.testTag("storage_cat_${cat.category.name.lowercase()}")
                 )

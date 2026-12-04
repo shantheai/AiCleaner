@@ -18,8 +18,8 @@ android {
     applicationId = "com.aicleaner.shan"
     minSdk = 24
     targetSdk = 36
-    versionCode = 27
-    versionName = "2.1.6"
+    versionCode = 28
+    versionName = "2.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
