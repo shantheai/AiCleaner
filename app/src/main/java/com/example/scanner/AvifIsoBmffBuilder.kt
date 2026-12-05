@@ -57,35 +57,43 @@ object AvifIsoBmffBuilder {
         }
     }
 
+    private const val OBU_TYPE_SEQUENCE_HEADER = 1
+    private const val AV1C_MARKER_VERSION_BYTE = 0x81
+
     /**
      * Packages an AV1 single-frame OBU bitstream into a valid ISO-BMFF `.avif` byte array.
+     *
+     * Automatically ensures an AV1 `OBU_SEQUENCE_HEADER` is present in-band in `mdat` (prepending
+     * one extracted from [av1ConfigRecord] or [codecConfigObus] when an encoder omits it from the
+     * frame payload) and guarantees a spec-valid `av1C` box record starting with marker/version `0x81`.
      *
      * @param width Pixel width of the encoded still image (must be > 0).
      * @param height Pixel height of the encoded still image (must be > 0).
      * @param av1FrameBytes Raw AV1 OBU frame data from MediaCodec (must be non-empty).
-     * @param av1ConfigRecord Optional 4+ byte AV1CodecConfigurationRecord (`av1C` payload);
-     *        defaults to Main Profile 8-bit 4:2:0 level 4.0 when null/short.
+     * @param av1ConfigRecord Optional AV1CodecConfigurationRecord (`av1C` payload) or raw codec-config OBUs.
+     * @param codecConfigObus Optional additional raw codec-config OBU bytes emitted via BUFFER_FLAG_CODEC_CONFIG.
      */
     fun buildAvifContainer(
         width: Int,
         height: Int,
         av1FrameBytes: ByteArray,
-        av1ConfigRecord: ByteArray? = null
+        av1ConfigRecord: ByteArray? = null,
+        codecConfigObus: ByteArray? = null
     ): ByteArray {
         require(width > 0 && height > 0) { "AVIF dimensions must be positive." }
         require(av1FrameBytes.isNotEmpty()) { "AVIF bitstream payload must not be empty." }
 
+        val effectiveFrameBytes = ensureInBandSequenceHeader(
+            av1FrameBytes = av1FrameBytes,
+            av1ConfigRecord = av1ConfigRecord,
+            codecConfigObus = codecConfigObus
+        )
+        val av1cPayload = normalizeAv1ConfigRecord(
+            av1ConfigRecord = av1ConfigRecord,
+            codecConfigObus = codecConfigObus
+        )
+
         val ftypBox = buildFtypBox()
-        val av1cPayload = if (av1ConfigRecord != null && av1ConfigRecord.size >= 4) {
-            av1ConfigRecord
-        } else {
-            // marker=1, version=1 (0x81)
-            // seq_profile=0 (Main), seq_level_idx_0=8 (4.0) -> 0x08
-            // seq_tier_0=0, high_bitdepth=0, twelve_bit=0, monochrome=0,
-            // chroma_subsampling_x=1, chroma_subsampling_y=1, chroma_sample_position=0 -> 0x0C
-            // initial_presentation_delay_present=0 -> 0x00
-            byteArrayOf(0x81.toByte(), 0x08, 0x0C, 0x00)
-        }
 
         // Two-pass meta construction so iloc base_offset points to exact first byte of mdat payload
         val placeholderMeta = buildMetaBox(
@@ -93,7 +101,7 @@ object AvifIsoBmffBuilder {
             height = height,
             av1cPayload = av1cPayload,
             mdatPayloadOffset = 0,
-            mdatPayloadLength = av1FrameBytes.size
+            mdatPayloadLength = effectiveFrameBytes.size
         )
         val exactMdatPayloadOffset = ftypBox.size + placeholderMeta.size + 8 // 8 = mdat box header
         val finalMeta = buildMetaBox(
@@ -101,15 +109,162 @@ object AvifIsoBmffBuilder {
             height = height,
             av1cPayload = av1cPayload,
             mdatPayloadOffset = exactMdatPayloadOffset,
-            mdatPayloadLength = av1FrameBytes.size
+            mdatPayloadLength = effectiveFrameBytes.size
         )
-        val mdatBox = wrapBox("mdat", av1FrameBytes)
+        val mdatBox = wrapBox("mdat", effectiveFrameBytes)
 
         val out = ByteArrayOutputStream(ftypBox.size + finalMeta.size + mdatBox.size)
         out.write(ftypBox)
         out.write(finalMeta)
         out.write(mdatBox)
         return out.toByteArray()
+    }
+
+    /**
+     * Inspects an AV1 OBU bitstream and returns true if an `OBU_SEQUENCE_HEADER` (type 1) is present.
+     */
+    fun hasSequenceHeaderObu(obuStream: ByteArray): Boolean {
+        return findSequenceHeaderObu(obuStream, startOffset = 0) != null
+    }
+
+    /**
+     * Extracts a size-delimited `OBU_SEQUENCE_HEADER` (type 1) from either a 4-byte-prefixed `av1C`
+     * record (`0x81 ...` + configOBUs) or a raw AV1 OBU stream.
+     */
+    fun extractSequenceHeaderObu(codecConfig: ByteArray?): ByteArray? {
+        if (codecConfig == null || codecConfig.isEmpty()) return null
+        val firstByte = codecConfig[0].toInt() and 0xFF
+        val startOffset = when {
+            codecConfig.size > 4 && firstByte == AV1C_MARKER_VERSION_BYTE -> 4
+            (firstByte and 0x80) == 0 -> 0
+            else -> return null
+        }
+        return findSequenceHeaderObu(codecConfig, startOffset = startOffset)
+    }
+
+    /**
+     * Guarantees the AV1 frame payload contains an in-band `OBU_SEQUENCE_HEADER`, prepending one
+     * extracted from codec-config when an encoder emits sequence headers only out-of-band.
+     */
+    fun ensureInBandSequenceHeader(
+        av1FrameBytes: ByteArray,
+        av1ConfigRecord: ByteArray? = null,
+        codecConfigObus: ByteArray? = null
+    ): ByteArray {
+        if (hasSequenceHeaderObu(av1FrameBytes)) return av1FrameBytes
+        val seqHeader = extractSequenceHeaderObu(codecConfigObus)
+            ?: extractSequenceHeaderObu(av1ConfigRecord)
+            ?: return av1FrameBytes
+        val combined = ByteArray(seqHeader.size + av1FrameBytes.size)
+        System.arraycopy(seqHeader, 0, combined, 0, seqHeader.size)
+        System.arraycopy(av1FrameBytes, 0, combined, seqHeader.size, av1FrameBytes.size)
+        return combined
+    }
+
+    /**
+     * Produces a valid ISO-BMFF `av1C` payload beginning with the 4-byte AV1CodecConfigurationRecord
+     * header (`0x81 ...`), wrapping raw codec-config OBUs instead of emitting a malformed `av1C`.
+     */
+    fun normalizeAv1ConfigRecord(
+        av1ConfigRecord: ByteArray? = null,
+        codecConfigObus: ByteArray? = null
+    ): ByteArray {
+        val defaultHeader = byteArrayOf(0x81.toByte(), 0x08, 0x0C, 0x00)
+        if (av1ConfigRecord != null && av1ConfigRecord.size >= 4 &&
+            (av1ConfigRecord[0].toInt() and 0xFF) == AV1C_MARKER_VERSION_BYTE
+        ) {
+            if (av1ConfigRecord.size == 4) {
+                val extraSeq = extractSequenceHeaderObu(codecConfigObus)
+                if (extraSeq != null) {
+                    val merged = ByteArray(4 + extraSeq.size)
+                    System.arraycopy(av1ConfigRecord, 0, merged, 0, 4)
+                    System.arraycopy(extraSeq, 0, merged, 4, extraSeq.size)
+                    return merged
+                }
+            }
+            return av1ConfigRecord
+        }
+        val rawSeq = extractSequenceHeaderObu(codecConfigObus)
+            ?: extractSequenceHeaderObu(av1ConfigRecord)
+            ?: return defaultHeader
+        val wrapped = ByteArray(defaultHeader.size + rawSeq.size)
+        System.arraycopy(defaultHeader, 0, wrapped, 0, defaultHeader.size)
+        System.arraycopy(rawSeq, 0, wrapped, defaultHeader.size, rawSeq.size)
+        return wrapped
+    }
+
+    private fun findSequenceHeaderObu(bytes: ByteArray, startOffset: Int): ByteArray? {
+        var pos = startOffset
+        while (pos < bytes.size) {
+            val obuStart = pos
+            val header = bytes[pos].toInt() and 0xFF
+            if ((header and 0x80) != 0) return null // obu_forbidden_bit must be 0
+            val obuType = (header ushr 3) and 0x0F
+            val hasExt = (header and 0x04) != 0
+            val hasSize = (header and 0x02) != 0
+            pos++
+            if (hasExt) {
+                if (pos >= bytes.size) return null
+                pos++
+            }
+            val payloadStart: Int
+            val obuEnd: Int
+            if (hasSize) {
+                var size = 0L
+                var shift = 0
+                var lebBytes = 0
+                var terminated = false
+                while (pos < bytes.size && lebBytes < 8) {
+                    val b = bytes[pos].toInt() and 0xFF
+                    pos++
+                    lebBytes++
+                    size = size or ((b and 0x7F).toLong() shl shift)
+                    if ((b and 0x80) == 0) {
+                        terminated = true
+                        break
+                    }
+                    shift += 7
+                }
+                if (!terminated || size < 0L || size > (bytes.size - pos).toLong()) return null
+                payloadStart = pos
+                obuEnd = pos + size.toInt()
+            } else {
+                payloadStart = pos
+                obuEnd = bytes.size
+            }
+
+            if (obuType == OBU_TYPE_SEQUENCE_HEADER) {
+                return if (hasSize) {
+                    bytes.copyOfRange(obuStart, obuEnd)
+                } else {
+                    // Add obu_has_size_field = 1 + LEB128 size so prepending before a frame is valid
+                    val payloadLen = obuEnd - payloadStart
+                    val leb = encodeLeb128(payloadLen)
+                    val headerLen = payloadStart - obuStart
+                    val out = ByteArray(headerLen + leb.size + payloadLen)
+                    out[0] = (header or 0x02).toByte()
+                    if (hasExt) out[1] = bytes[obuStart + 1]
+                    System.arraycopy(leb, 0, out, headerLen, leb.size)
+                    System.arraycopy(bytes, payloadStart, out, headerLen + leb.size, payloadLen)
+                    out
+                }
+            }
+            if (!hasSize) return null
+            pos = obuEnd
+        }
+        return null
+    }
+
+    private fun encodeLeb128(value: Int): ByteArray {
+        val baos = ByteArrayOutputStream(4)
+        var v = value
+        do {
+            var b = v and 0x7F
+            v = v ushr 7
+            if (v != 0) b = b or 0x80
+            baos.write(b)
+        } while (v != 0)
+        return baos.toByteArray()
     }
 
     private fun buildFtypBox(): ByteArray {
@@ -207,13 +362,13 @@ object AvifIsoBmffBuilder {
         ipcoContent.write(av1cBox)
         val ipcoBox = wrapBox("ipco", ipcoContent.toByteArray())
 
-        // ipma: associate item 1 with properties 1 (non-essential), 2 (non-essential), 3 (essential)
+        // ipma: associate item 1 with properties 1 (essential per HEIF/AVIF), 2 (non-essential), 3 (essential)
         val ipmaBaos = ByteArrayOutputStream(16)
         val ipmaDos = DataOutputStream(ipmaBaos)
         ipmaDos.writeInt(1)   // entry_count = 1
         ipmaDos.writeShort(1) // item_ID = 1
         ipmaDos.writeByte(3)  // association_count = 3
-        ipmaDos.writeByte(0x01) // prop 1 (ispe), essential=0
+        ipmaDos.writeByte(0x81) // prop 1 (ispe), essential=1
         ipmaDos.writeByte(0x02) // prop 2 (pixi), essential=0
         ipmaDos.writeByte(0x83) // prop 3 (av1C), essential=1
         val ipmaBox = wrapFullBox("ipma", version = 0, flags = 0, payload = ipmaBaos.toByteArray())

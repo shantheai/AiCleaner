@@ -108,6 +108,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -308,6 +309,8 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private val _demystifyOtherLoading = MutableStateFlow(false)
     val demystifyOtherLoading: StateFlow<Boolean> = _demystifyOtherLoading.asStateFlow()
 
+    private val otherMagicTypeCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     val preEditBackups: StateFlow<List<com.example.domain.model.PreEditBackupCandidate>> = combine(
         _scanResult,
         whitelistRules
@@ -318,14 +321,17 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             wlPaths.any { pat -> p.contains(pat) }
         }.map { it.id }.toSet()
         com.example.scanner.PreEditBackupAnalyzer.analyze(scan.files, wlIds)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptyList()
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
 
     val heavyForgottenApps: StateFlow<List<com.example.domain.model.HeavyForgottenApp>> = _installedApps
         .map { apps -> com.example.scanner.HeavyForgottenAppEvaluator.findHeavyForgottenApps(apps) }
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -2667,6 +2673,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     fun refreshDemystifyOther() {
         val currentFiles = _scanResult.value.files
         if (currentFiles.isEmpty()) {
+            otherMagicTypeCache.clear()
             _demystifyOtherSummary.value = com.example.scanner.OtherFileExplainer.InspectionSummary(
                 removableItems = emptyList(),
                 autoExcludedCount = 0,
@@ -2683,8 +2690,9 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     val path = (f.absolutePath ?: f.folderLabel).lowercase()
                     wlPatterns.any { pat -> path.contains(pat) }
                 }.map { it.id }.toSet()
-                val summary = com.example.scanner.OtherFileExplainer.inspect(
+                val summary = com.example.scanner.OtherFileExplainer.inspectWithCache(
                     files = currentFiles,
+                    cache = otherMagicTypeCache,
                     whitelistedIds = wlIds
                 )
                 _demystifyOtherSummary.value = summary

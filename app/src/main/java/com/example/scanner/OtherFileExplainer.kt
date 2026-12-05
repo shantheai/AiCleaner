@@ -142,6 +142,47 @@ object OtherFileExplainer {
         )
     }
 
+    private const val MAGIC_NONE_SENTINEL = "__NONE__"
+
+    fun magicCacheKey(file: ScannedFile): String =
+        "${file.id}|${file.sizeBytes}|${file.lastModifiedMs}"
+
+    /**
+     * Inspects [FileCategory.OTHER] files while caching binary magic-byte header reads by
+     * `(id, sizeBytes, lastModifiedMs)` so post-clean refreshes avoid re-reading disk headers
+     * for unchanged files, while pruning entries no longer present in [files].
+     */
+    fun inspectWithCache(
+        files: List<ScannedFile>,
+        cache: MutableMap<String, String>,
+        whitelistedIds: Set<String> = emptySet(),
+        magicTypeResolver: (ScannedFile) -> String? = ::defaultMagicResolver
+    ): InspectionSummary {
+        val activeKeys = HashSet<String>()
+        for (file in files) {
+            if (file.category == FileCategory.OTHER) {
+                activeKeys.add(magicCacheKey(file))
+            }
+        }
+        cache.keys.retainAll(activeKeys)
+
+        return inspect(
+            files = files,
+            whitelistedIds = whitelistedIds,
+            magicTypeResolver = { file ->
+                val key = magicCacheKey(file)
+                val cached = cache[key]
+                if (cached != null) {
+                    if (cached == MAGIC_NONE_SENTINEL) null else cached
+                } else {
+                    val detected = magicTypeResolver(file)
+                    cache[key] = detected ?: MAGIC_NONE_SENTINEL
+                    detected
+                }
+            }
+        )
+    }
+
     fun explain(file: ScannedFile, detectedMagicType: String?): OtherFileExplanation {
         val ext = file.extension.trim().lowercase(Locale.US).removePrefix(".")
         val lowerName = file.name.lowercase(Locale.US)

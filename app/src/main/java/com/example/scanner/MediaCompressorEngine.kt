@@ -254,7 +254,8 @@ class MediaCompressorEngine(private val context: Context) {
             codec.signalEndOfInputStream()
 
             val frameOut = java.io.ByteArrayOutputStream()
-            var configRecord: ByteArray? = null
+            val codecConfigOut = java.io.ByteArrayOutputStream()
+            var csd0Config: ByteArray? = null
             val bufferInfo = MediaCodec.BufferInfo()
             val deadlineNs = System.nanoTime() + 5_000_000_000L // 5s bounded encode timeout
             var sawEos = false
@@ -270,7 +271,7 @@ class MediaCompressorEngine(private val context: Context) {
                             outBuf.limit(bufferInfo.offset + bufferInfo.size)
                             outBuf.get(chunk)
                             if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
-                                if (chunk.size >= 4) configRecord = chunk
+                                codecConfigOut.write(chunk)
                             } else {
                                 frameOut.write(chunk)
                             }
@@ -282,11 +283,11 @@ class MediaCompressorEngine(private val context: Context) {
                     }
                     outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         val csd0 = codec.outputFormat.getByteBuffer("csd-0")
-                        if (csd0 != null && csd0.remaining() >= 4) {
+                        if (csd0 != null && csd0.remaining() > 0) {
                             val dup = csd0.duplicate()
                             val bytes = ByteArray(dup.remaining())
                             dup.get(bytes)
-                            configRecord = bytes
+                            csd0Config = bytes
                         }
                     }
                 }
@@ -299,7 +300,8 @@ class MediaCompressorEngine(private val context: Context) {
                 width = evenW,
                 height = evenH,
                 av1FrameBytes = encodedFrame,
-                av1ConfigRecord = configRecord
+                av1ConfigRecord = csd0Config,
+                codecConfigObus = codecConfigOut.toByteArray().takeIf { it.isNotEmpty() }
             )
             FileOutputStream(outFile).use { it.write(avifBytes) }
 

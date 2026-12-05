@@ -874,25 +874,7 @@ fun CleanerAppRoot(
                                 },
                                 honestMotivation = honestMotivation,
                                 duplicateWatchAlert = duplicateWatchAlert,
-                                heavyForgottenApps = heavyForgottenApps,
-                                hasUsageAccess = hasUsageAccess,
-                                onDismissDuplicateWatch = { viewModel.dismissDuplicateWatchAlert() },
-                                onUninstallApp = { pkg ->
-                                    try {
-                                        context.startActivity(viewModel.appManager.createUninstallIntent(pkg))
-                                    } catch (_: Exception) {
-                                        viewModel.showBanner("Could not launch uninstall prompt.")
-                                    }
-                                },
-                                onOpenAppInfo = { pkg ->
-                                    try {
-                                        context.startActivity(viewModel.appManager.createAppInfoIntent(pkg))
-                                    } catch (_: Exception) {
-                                        viewModel.showBanner("Could not open Android App Info.")
-                                    }
-                                },
-                                onRequestUsageAccess = { requestUsageAccessNow() },
-                                onOpenDemystifyOther = { navController.navigate(CleanerRoutes.DEMYSTIFY_OTHER) }
+                                onDismissDuplicateWatch = { viewModel.dismissDuplicateWatchAlert() }
                             )
                         }
 

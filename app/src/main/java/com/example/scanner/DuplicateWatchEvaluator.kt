@@ -76,9 +76,13 @@ object DuplicateWatchEvaluator {
                 newGroups++
                 newExtraFiles += extras
                 newBytes += savings
-                if (group.files.any { it.category == FileCategory.IMAGES }) {
-                    newPhotoExtras += extras
+                val keptOriginalId = group.reliableOriginalId
+                val extraFiles = if (keptOriginalId != null && group.files.any { it.id == keptOriginalId }) {
+                    group.files.filter { it.id != keptOriginalId }
+                } else {
+                    group.files.drop(1)
                 }
+                newPhotoExtras += extraFiles.count { it.category == FileCategory.IMAGES }
             }
         }
 

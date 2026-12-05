@@ -4,6 +4,24 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.2.1] — AVIF Spec Hardening, Background Performance & Streamlined Home
+
+**Release Tag:** `v2.2.1` • **Version Code:** `29`
+
+### AVIF Container & Encoder Hardening
+- **HEIF/AVIF Spec Compliance (`ispe` Essential Flag)**: Updated the `ipma` item property association byte for `ispe` from `0x01` to `0x81` (marking spatial extents essential per ISO/IEC 23008-12 / AVIF v1.1) so strict decoders do not force unnecessary WebP fallbacks.
+- **Automatic In-Band AV1 Sequence Header Injection**: Added pure-Kotlin AV1 OBU inspection and normalization in `AvifIsoBmffBuilder` and preserved both `csd-0` and `BUFFER_FLAG_CODEC_CONFIG` chunks in `MediaCompressorEngine`. When a device AV1 encoder emits `OBU_SEQUENCE_HEADER` only out-of-band in codec-config, it is now automatically prepended in-band to `mdat` and wrapped inside a valid `0x81`-prefixed `av1C` box.
+
+### Performance & Accuracy Improvements
+- **Background Dispatcher Offloading**: Added `.flowOn(Dispatchers.Default)` to `preEditBackups` and `heavyForgottenApps` reactive flows in `CleanerViewModel` so O(n) scan analysis never runs on the Main UI thread.
+- **Cached Demystify "Other" Magic Bytes**: Added an in-memory cache keyed by `(fileId, sizeBytes, lastModifiedMs)` in `OtherFileExplainer.inspectWithCache` / `CleanerViewModel` so post-clean refreshes reuse cached binary header lookups for unchanged files while pruning deleted or modified entries.
+- **Accurate Mixed-Group Duplicate Watch Counting**: Updated `DuplicateWatchEvaluator` to count only actual non-original `FileCategory.IMAGES` extras in mixed-category duplicate groups instead of counting every extra as a photo.
+
+### Streamlined Home Dashboard
+- **Removed Redundant Home Sections**: Removed the *Heavy + Forgotten (90+ days)* card (already in *Apps Overview*) and the *Review* section (already in the *Clean* and *Storage* tabs) from the Home screen while keeping the Hero Card, conditional *Duplicate Watch* alert banner, and 2×2 Quick-Hub Grid.
+
+---
+
 ## [2.2.0] — Transparent Storage Intelligence, Duplicate Watch & AVIF Compression
 
 **Release Tag:** `v2.2.0` • **Version Code:** `28`
@@ -15,7 +33,7 @@ All notable changes to **Ai Cleaner** are documented in this file.
 - **"Demystify Other" Inspector (`DemystifyOtherScreen`)**: Tap the **Other** storage category or the Clean review row to inspect unknown, `.dat`, `.bin`, and extensionless files ranked largest-first. Combines `MagicBytesDetector` binary-header identification with plain-language "Why this exists" guidance, safety-hint badges, quick Whitelist protection, Safe Trash cleanup, and an explicit auto-exclusion policy that automatically skips `/Android/data`, `/Android/obb`, `/Android/media`, `/LOST.DIR`, system roots, hidden dotfiles, keystores, and active SQLite sidecars. Kept strictly as an internal navigation route outside the 5-route external shortcut allowlist.
 - **Duplicate Watch (Post-Clean Monitoring)**: Captures a compact, deterministically bounded post-clean baseline of 32-char SHA-256 duplicate fingerprints (up to 20,000 entries) and compares subsequent scans strictly by content hash-set membership so file moves and renames never trigger false alarms. Surfaces a calm Home alert banner, a default-ON toggle in Settings (with encrypted V2 backup parity), and a strict 7-day notification cap routed through the allowlisted `clean` shortcut destination.
 - **Pre-Edit Backup Cleaner**: Identifies silent pre-edit originals via strict original↔edited pair matching (`IMG_1234.jpg` + `IMG_1234_edited.jpg`, `~2`, `-01`, Snapseed/Lightroom/VSCO/PicsArt siblings) and dedicated editor backup folders. Always classifies candidates as `REVIEW_FIRST` (never auto-selected) and strictly skips Protected and Whitelisted items.
-- **"Heavy + Forgotten" Apps Card (90+ Days)**: Surfaces large user-installed apps untouched for 90+ days on Home and Apps Overview (ranked by storage footprint) with direct Uninstall, Android App Info, and Usage Access guidance.
+- **"Heavy + Forgotten" Apps Card (90+ Days)**: Surfaces large user-installed apps untouched for 90+ days on Apps Overview (ranked by storage footprint) with direct Uninstall, Android App Info, and Usage Access guidance.
 
 ### Media Compression & Honest Motivation
 - **Opportunistic AVIF Compression Tier (on Supported Devices)**: Added a 3-tier **JPEG / WebP / AVIF** selector in Media Compressor backed by a runtime `MediaCodecList` AV1 encoder probe, a zero-dependency pure-Kotlin ISO-BMFF `.avif` container builder (`AvifIsoBmffBuilder`), and a live `ImageDecoder` decode-verification guard on Android 14+ (API 34+). Automatically and seamlessly falls back to WebP on unsupported devices or if hardware AV1 encoding/verification fails.

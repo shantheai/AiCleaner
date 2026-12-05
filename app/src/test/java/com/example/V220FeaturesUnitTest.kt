@@ -399,4 +399,117 @@ class V220FeaturesUnitTest {
         assertFalse(CleanerRoutes.DEMYSTIFY_OTHER in CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES)
         assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.DEMYSTIFY_OTHER))
     }
+
+    @Test
+    fun avifIsoBmffBuilder_marksIspeEssential0x81_andInjectsOutOfBandSequenceHeaderObu() {
+        // OBU_SEQUENCE_HEADER (type=1, has_size=1 -> 0x0A), size=3, payload=0x11, 0x22, 0x33
+        val seqHeaderObu = byteArrayOf(0x0A, 0x03, 0x11, 0x22, 0x33)
+        // OBU_FRAME (type=6, has_size=1 -> 0x32), size=4, payload=0xAA, 0xBB, 0xCC, 0xDD
+        val frameOnlyObu = byteArrayOf(0x32, 0x04, 0xAA.toByte(), 0xBB.toByte(), 0xCC.toByte(), 0xDD.toByte())
+
+        assertFalse(AvifIsoBmffBuilder.hasSequenceHeaderObu(frameOnlyObu))
+
+        // Case 1: Sequence header emitted inside av1C (0x81 + 3 bytes + configOBUs)
+        val av1cWithSeq = byteArrayOf(0x81.toByte(), 0x08, 0x0C, 0x00) + seqHeaderObu
+        val mergedFromAv1c = AvifIsoBmffBuilder.ensureInBandSequenceHeader(frameOnlyObu, av1ConfigRecord = av1cWithSeq)
+        assertTrue(AvifIsoBmffBuilder.hasSequenceHeaderObu(mergedFromAv1c))
+        assertEquals(seqHeaderObu.size + frameOnlyObu.size, mergedFromAv1c.size)
+
+        // Idempotency: already in-band frame must NOT be double-prepended
+        val idempotent = AvifIsoBmffBuilder.ensureInBandSequenceHeader(mergedFromAv1c, av1ConfigRecord = av1cWithSeq)
+        assertEquals(mergedFromAv1c.size, idempotent.size)
+
+        // Case 2: Raw OBU stream emitted via BUFFER_FLAG_CODEC_CONFIG without av1C 4-byte header
+        val avifBytes = AvifIsoBmffBuilder.buildAvifContainer(
+            width = 128,
+            height = 96,
+            av1FrameBytes = frameOnlyObu,
+            av1ConfigRecord = null,
+            codecConfigObus = seqHeaderObu
+        )
+        assertEquals("AVIF", MagicBytesDetector.detectFromBytes(avifBytes))
+
+        // Verify ipma property associations: 0x81 (ispe essential), 0x02 (pixi), 0x83 (av1C essential)
+        val ipmaIdx = indexOfAscii(avifBytes, "ipma")
+        assertTrue("Expected ipma box in AVIF container", ipmaIdx > 0)
+        // ipma payload after 'ipma'(4) + version/flags(4) + entry_count(4) + item_ID(2) + assoc_count(1) = +15
+        val assocStart = ipmaIdx + 15
+        assertEquals(0x81, avifBytes[assocStart].toInt() and 0xFF)
+        assertEquals(0x02, avifBytes[assocStart + 1].toInt() and 0xFF)
+        assertEquals(0x83, avifBytes[assocStart + 2].toInt() and 0xFF)
+
+        // Verify av1C box begins with 0x81 marker/version and carries the seqHeaderObu
+        val av1cIdx = indexOfAscii(avifBytes, "av1C")
+        assertTrue("Expected av1C box in AVIF container", av1cIdx > 0)
+        assertEquals(0x81, avifBytes[av1cIdx + 4].toInt() and 0xFF)
+
+        // Verify mdat payload starts with the injected seqHeaderObu followed by frameOnlyObu
+        val mdatIdx = indexOfAscii(avifBytes, "mdat")
+        assertTrue("Expected mdat box in AVIF container", mdatIdx > 0)
+        val mdatPayload = avifBytes.copyOfRange(mdatIdx + 4, avifBytes.size)
+        assertTrue(AvifIsoBmffBuilder.hasSequenceHeaderObu(mdatPayload))
+        assertEquals(seqHeaderObu.size + frameOnlyObu.size, mdatPayload.size)
+    }
+
+    @Test
+    fun duplicateWatchEvaluator_countsOnlyActualPhotoExtrasInMixedGroups() {
+        val hash = "e".repeat(64)
+        val originalPhoto = testFile("orig_img", "pic.jpg", "/DCIM/pic.jpg", 4_000_000L, category = FileCategory.IMAGES, sha256 = hash)
+        val extraDocCopy = testFile("dup_doc", "pic.bin", "/Download/pic.bin", 4_000_000L, category = FileCategory.OTHER, sha256 = hash)
+        val extraPhotoCopy = testFile("dup_img", "pic_copy.jpg", "/Download/pic_copy.jpg", 4_000_000L, category = FileCategory.IMAGES, sha256 = hash)
+
+        val mixedGroup = DuplicateGroup(
+            hash = hash,
+            files = listOf(originalPhoto, extraDocCopy, extraPhotoCopy),
+            reliableOriginalId = originalPhoto.id
+        )
+        val baseline = DuplicateWatchBaseline(baselineHashes = emptySet(), baselineCapturedAtMs = 1_750_000_000_000L)
+        val alert = DuplicateWatchEvaluator.evaluate(listOf(mixedGroup), baseline)
+
+        // 2 total extras (1 OTHER + 1 IMAGES) -> photoCount must be 1, NOT 2
+        assertEquals(2, alert.newDuplicateFilesCount)
+        assertEquals(1, alert.photoCount)
+        val msg = DuplicateWatchEvaluator.formatAlertMessage(alert, "8.0 MB", hindi = false)
+        assertTrue("Mixed group should say 'new duplicate files', got: $msg", msg.contains("new duplicate files"))
+    }
+
+    @Test
+    fun otherFileExplainer_inspectWithCacheReusesUnchangedAndInvalidatesModifiedOrRemoved() {
+        val f1 = testFile("other_1", "a.dat", "/storage/emulated/0/Download/a.dat", 10_000L)
+        val f2 = testFile("other_2", "b.bin", "/storage/emulated/0/Download/b.bin", 20_000L)
+        val cache = HashMap<String, String>()
+        var diskReadCount = 0
+        val resolver: (ScannedFile) -> String? = { file ->
+            diskReadCount++
+            if (file.id == "other_1") "SQLITE" else null
+        }
+
+        // First run reads both files (including negative null result cached via sentinel)
+        val first = OtherFileExplainer.inspectWithCache(listOf(f1, f2), cache, magicTypeResolver = resolver)
+        assertEquals(2, diskReadCount)
+        assertEquals(2, first.removableItems.size)
+        assertEquals(2, cache.size)
+
+        // Second run with identical files performs ZERO disk reads
+        val second = OtherFileExplainer.inspectWithCache(listOf(f1, f2), cache, magicTypeResolver = resolver)
+        assertEquals(2, diskReadCount)
+        assertEquals("SQLite Database", second.removableItems.first { it.file.id == "other_1" }.formatBadge)
+
+        // Removing f2 and modifying f1's size invalidates f1 and prunes f2 -> exactly 1 disk read
+        val f1Modified = f1.copy(sizeBytes = 12_500L)
+        OtherFileExplainer.inspectWithCache(listOf(f1Modified), cache, magicTypeResolver = resolver)
+        assertEquals(3, diskReadCount)
+        assertEquals(1, cache.size)
+    }
+
+    private fun indexOfAscii(haystack: ByteArray, needle: String): Int {
+        val pattern = needle.toByteArray(Charsets.ISO_8859_1)
+        outer@ for (i in 0..(haystack.size - pattern.size)) {
+            for (j in pattern.indices) {
+                if (haystack[i + j] != pattern[j]) continue@outer
+            }
+            return i
+        }
+        return -1
+    }
 }
