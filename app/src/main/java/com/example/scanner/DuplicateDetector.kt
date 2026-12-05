@@ -25,7 +25,7 @@ class DuplicateDetector(private val context: Context) {
         files: List<ScannedFile>,
         minSizeForHashing: Long = 1L,
         onProgress: (checkedCount: Int, groupsFound: Int, potentialBytes: Long) -> Unit = { _, _, _ -> }
-    ): Pair<List<DuplicateGroup>, Map<String, String>> {
+    ): Pair<List<DuplicateGroup>, Map<String, String>> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val threshold = minSizeForHashing.coerceAtLeast(1L)
         val sizeBuckets = files
             .filter { it.sizeBytes >= threshold }
@@ -107,15 +107,27 @@ class DuplicateDetector(private val context: Context) {
             }
             .sortedByDescending { it.potentialSavingsBytes }
 
-        return duplicateGroups to hashByFileId
+        duplicateGroups to hashByFileId
     }
 
     private fun computeSha256(file: ScannedFile): String? {
         return try {
-            val stream: InputStream? = if (file.absolutePath != null) {
-                File(file.absolutePath).takeIf { it.exists() }?.inputStream()
-            } else {
+            val directStream: InputStream? = file.absolutePath?.let { path ->
+                val f = File(path)
+                if (f.exists() && f.canRead()) {
+                    try {
+                        f.inputStream()
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else {
+                    null
+                }
+            }
+            val stream: InputStream? = directStream ?: try {
                 context.contentResolver.openInputStream(file.uri)
+            } catch (_: Exception) {
+                null
             }
             stream?.use { computeSha256FromStream(it) }
         } catch (_: Exception) {

@@ -116,7 +116,20 @@ enum class PinAuthOutcome {
     NOT_CONFIGURED,
     PRIMARY_VAULT,
     DECOY_VAULT,
-    INVALID
+    INVALID,
+    LOCKED_OUT
+}
+
+@Immutable
+data class SwipeSessionSnapshot(
+    val activeFilterName: String = "SMART",
+    val selectedMonth: String? = null,
+    val reviewedIds: Set<String> = emptySet(),
+    val queuedTrashIds: Set<String> = emptySet(),
+    val vaultedCount: Int = 0
+) {
+    val hasSavedProgress: Boolean
+        get() = reviewedIds.isNotEmpty() || queuedTrashIds.isNotEmpty() || vaultedCount > 0
 }
 
 @Immutable

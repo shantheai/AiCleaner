@@ -34,18 +34,21 @@ class ResidualLeftoverHunter(private val context: Context) {
         val mediaRoot = File(root, "Android/media")
         if (mediaRoot.exists() && mediaRoot.isDirectory) {
             mediaRoot.listFiles()?.forEach { child ->
+                val pkgName = child.name
                 if (child.isDirectory &&
-                    isValidPackageFolderName(child.name) &&
-                    child.name !in installedPkgs &&
-                    !StorageScannerEngine.matchesWhitelistPath(child.absolutePath, whitelistRules)
+                    isValidPackageFolderName(pkgName) &&
+                    !isSystemPackageName(pkgName) &&
+                    pkgName !in installedPkgs &&
+                    !isPackageDirectlyInstalled(pkgName) &&
+                    isSafeResidualTargetPath(child.absolutePath, storageRoot = root, whitelistRules = whitelistRules)
                 ) {
                     val (count, bytes) = measureFolder(child)
                     if (count > 0 || bytes > 0L) {
                         findings.add(
                             ResidualFolderInfo(
                                 folderPath = child.absolutePath,
-                                displayName = "Android/media/${child.name}",
-                                suspectedPackage = child.name,
+                                displayName = "Android/media/$pkgName",
+                                suspectedPackage = pkgName,
                                 fileCount = count,
                                 totalBytes = bytes
                             )
@@ -56,7 +59,7 @@ class ResidualLeftoverHunter(private val context: Context) {
         }
 
         // 2. Secondary legacy root-folder hints (durable Android/media/<package> above is primary).
-        //    Each hint is verified against installed packages, whitelist rules, and isSafeResidualTargetPath.
+        //    Each hint is verified against installed packages, getPackageInfo, whitelist rules, and isSafeResidualTargetPath.
         val legacyRootAppHints = mapOf(
             "SHAREit" to "com.lenovo.anyshare.gps",
             "Xender" to "cn.xender",
@@ -71,7 +74,10 @@ class ResidualLeftoverHunter(private val context: Context) {
         )
 
         for ((folderName, expectedPkg) in legacyRootAppHints) {
-            if (expectedPkg in installedPkgs) continue
+            if (isSystemPackageName(expectedPkg) ||
+                expectedPkg in installedPkgs ||
+                isPackageDirectlyInstalled(expectedPkg)
+            ) continue
             val folder = File(root, folderName)
             if (folder.exists() &&
                 folder.isDirectory &&
@@ -95,9 +101,18 @@ class ResidualLeftoverHunter(private val context: Context) {
         findings.sortedByDescending { it.totalBytes }
     }
 
+    /**
+     * Multi-signal installed package enumeration:
+     * Combines launcher activities, PackageManager visible packages, and recent UsageStatsManager
+     * packages (when Usage Access is granted) so active non-launcher apps and background services
+     * are never falsely treated as uninstalled. Aborts (returns emptySet) if PackageManager fails.
+     */
     private fun getInstalledPackageNames(): Set<String> {
         return try {
             val pm = context.packageManager
+            val packages = HashSet<String>()
+            packages.add(context.packageName)
+
             val launcherIntent = Intent(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
             val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0L))
@@ -105,9 +120,62 @@ class ResidualLeftoverHunter(private val context: Context) {
                 @Suppress("DEPRECATION")
                 pm.queryIntentActivities(launcherIntent, 0)
             }
-            resolveInfos.mapNotNull { it.activityInfo?.packageName }.toSet()
+            resolveInfos.mapNotNullTo(packages) { it.activityInfo?.packageName }
+
+            // Also include any packages visible to getInstalledPackages (covers services/providers on API < 30 & visible pkgs on API 30+)
+            try {
+                val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getInstalledPackages(0)
+                }
+                installed.mapNotNullTo(packages) { it.packageName }
+            } catch (_: Exception) {
+                // Best-effort supplemental signal
+            }
+
+            // Also include any packages seen in UsageStatsManager over the last 90 days if granted
+            try {
+                val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? android.app.usage.UsageStatsManager
+                if (usm != null) {
+                    val now = System.currentTimeMillis()
+                    val stats = usm.queryUsageStats(
+                        android.app.usage.UsageStatsManager.INTERVAL_DAILY,
+                        now - 90L * 24L * 60L * 60L * 1000L,
+                        now
+                    )
+                    stats?.mapNotNullTo(packages) { it.packageName }
+                }
+            } catch (_: Exception) {
+                // Usage Access not granted; skip safely
+            }
+
+            packages
         } catch (_: Exception) {
             emptySet()
+        }
+    }
+
+    /**
+     * Direct per-candidate PackageManager lookup so background-only or non-launcher packages
+     * that respond to getPackageInfo / getApplicationInfo are never misflagged as uninstalled.
+     */
+    private fun isPackageDirectlyInstalled(packageName: String): Boolean {
+        val pm = context.packageManager
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(packageName, 0)
+            }
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: Exception) {
+            // Fail-safe: treat uncertain lookup errors as installed to avoid false positives
+            true
         }
     }
 
@@ -140,7 +208,22 @@ class ResidualLeftoverHunter(private val context: Context) {
             "audiobooks", "recordings", "android", "ai_cleaner_trash", ".ai_cleaner_trash"
         )
 
+        private val SYSTEM_PACKAGE_PREFIXES = listOf(
+            "android.",
+            "com.android.",
+            "com.google.android.",
+            "com.qualcomm.",
+            "com.mediatek.",
+            "com.samsung.android.",
+            "com.sec.android."
+        )
+
         fun isValidPackageFolderName(name: String): Boolean = PACKAGE_NAME_REGEX.matches(name)
+
+        fun isSystemPackageName(packageName: String): Boolean {
+            val lower = packageName.lowercase(Locale.US)
+            return lower == "android" || SYSTEM_PACKAGE_PREFIXES.any { lower.startsWith(it) }
+        }
 
         fun isSafeResidualTargetPath(
             folderPath: String,
@@ -159,12 +242,12 @@ class ResidualLeftoverHunter(private val context: Context) {
             if (relative.isBlank()) return false
             val firstSegment = relative.substringBefore(File.separatorChar)
             if (firstSegment in PROTECTED_ROOT_DIRS) {
-                // Only allow Android/media/<valid.package.name> inside Android/
+                // Only allow Android/media/<valid.non-system.package.name> inside Android/
                 if (firstSegment == "android") {
                     val mediaPrefix = "android${File.separatorChar}media${File.separatorChar}"
                     if (!relative.startsWith(mediaPrefix)) return false
                     val pkgSegment = relative.removePrefix(mediaPrefix).substringBefore(File.separatorChar)
-                    return isValidPackageFolderName(pkgSegment)
+                    return isValidPackageFolderName(pkgSegment) && !isSystemPackageName(pkgSegment)
                 }
                 return false
             }

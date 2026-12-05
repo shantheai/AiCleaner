@@ -6,7 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +36,9 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -63,9 +65,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +79,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.domain.model.FileCategory
 import com.example.domain.model.ScannedFile
+import com.example.domain.model.SwipeSessionSnapshot
 import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
@@ -95,15 +100,23 @@ private enum class SwipeDeckFilter(val label: String) {
     LARGE("Large (>1 MB)")
 }
 
+private enum class SwipeOutcome {
+    KEEP,
+    TRASH,
+    VAULT
+}
+
 private data class SwipeDecisionEntry(
     val file: ScannedFile,
-    val trashed: Boolean
+    val outcome: SwipeOutcome
 )
 
 /**
- * Swipe-to-Clean Photo Studio:
+ * 3-Way Swipe-to-Clean Photo Studio:
  * - Category & Month filter bar (Smart Mix, All Photos, Screenshots, Blurry/Dark, Large, plus real Month chips)
- * - Stacked tactile card deck with spring physics (Swipe Left = Queue Trash, Swipe Right = Keep Safe)
+ * - Stacked tactile card deck with spring physics:
+ *   Left = Queue Trash • Right = Keep Safe • Up = Encrypt into AES-256-GCM Private Vault
+ * - DataStore-persisted session resume (reviewed IDs, queued trash IDs, vaulted count) across app restarts
  * - Instant Undo stack, live MB queued HUD, and safe Review & Confirm Trash tray
  * - Zero-permission Android Photo Picker fallback when storage access is not granted
  */
@@ -112,12 +125,19 @@ fun SwipeReviewScreen(
     allFiles: List<ScannedFile>,
     hindi: Boolean,
     aiModelReady: Boolean = false,
+    hasVaultPinConfigured: Boolean = false,
+    savedSession: SwipeSessionSnapshot = SwipeSessionSnapshot(),
+    onSaveSession: (SwipeSessionSnapshot) -> Unit = {},
+    onClearSession: () -> Unit = {},
+    onMoveToPrivateVault: (ScannedFile) -> Unit = {},
+    onOpenPrivateVaultSetup: () -> Unit = {},
     onClassifyPhoto: (ScannedFile) -> Unit = {},
     onPickPhotos: () -> Unit = {},
     onBack: () -> Unit,
     onCommitTrashQueue: (Set<String>) -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val haptic = LocalHapticFeedback.current
     val monthFormatter = remember { SimpleDateFormat("MMM yyyy", Locale.US) }
 
     val allPhotoCandidates = remember(allFiles) {
@@ -134,10 +154,42 @@ fun SwipeReviewScreen(
             .take(8)
     }
 
-    var activeFilter by rememberSaveable { mutableStateOf(SwipeDeckFilter.SMART) }
-    var selectedMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeFilter by rememberSaveable {
+        mutableStateOf(
+            SwipeDeckFilter.entries.find { it.name == savedSession.activeFilterName } ?: SwipeDeckFilter.SMART
+        )
+    }
+    var selectedMonth by rememberSaveable { mutableStateOf(savedSession.selectedMonth) }
+    var reviewedIds by remember { mutableStateOf(savedSession.reviewedIds) }
+    var vaultedCount by remember { mutableIntStateOf(savedSession.vaultedCount) }
+    var hydratedFromStore by remember { mutableStateOf(false) }
 
-    val reviewDeck = remember(allPhotoCandidates, activeFilter, selectedMonth) {
+    val queuedForTrash = remember(allPhotoCandidates) {
+        mutableStateListOf<ScannedFile>().apply {
+            val lookup = allPhotoCandidates.associateBy { it.id }
+            savedSession.queuedTrashIds.mapNotNullTo(this) { lookup[it] }
+        }
+    }
+
+    // Hydrate once when DataStore emits non-empty persisted session after initial composition
+    LaunchedEffect(savedSession) {
+        if (!hydratedFromStore && savedSession.hasSavedProgress) {
+            hydratedFromStore = true
+            SwipeDeckFilter.entries.find { it.name == savedSession.activeFilterName }?.let { activeFilter = it }
+            selectedMonth = savedSession.selectedMonth
+            reviewedIds = reviewedIds + savedSession.reviewedIds
+            vaultedCount = maxOf(vaultedCount, savedSession.vaultedCount)
+            val lookup = allPhotoCandidates.associateBy { it.id }
+            savedSession.queuedTrashIds.forEach { id ->
+                val f = lookup[id]
+                if (f != null && queuedForTrash.none { it.id == id }) {
+                    queuedForTrash.add(f)
+                }
+            }
+        }
+    }
+
+    val reviewDeck = remember(allPhotoCandidates, activeFilter, selectedMonth, reviewedIds) {
         val monthFiltered = if (selectedMonth != null) {
             allPhotoCandidates.filter {
                 it.lastModifiedMs > 0L && monthFormatter.format(Date(it.lastModifiedMs)) == selectedMonth
@@ -165,54 +217,101 @@ fun SwipeReviewScreen(
             SwipeDeckFilter.BLURRY -> monthFiltered.filter { it.isBlurryCandidate || it.isDarkOrOverexposed }
             SwipeDeckFilter.LARGE -> monthFiltered.filter { it.sizeBytes >= 1_000_000L }.sortedByDescending { it.sizeBytes }
         }
-        categoryFiltered.take(120)
+        categoryFiltered.filterNot { it.id in reviewedIds }.take(120)
     }
 
-    var currentIndex by rememberSaveable(activeFilter, selectedMonth, reviewDeck.size) { mutableIntStateOf(0) }
-    var savedQueuedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val queuedForTrash = remember(allPhotoCandidates) {
-        mutableStateListOf<ScannedFile>().apply {
-            val lookup = allPhotoCandidates.associateBy { it.id }
-            savedQueuedIds.mapNotNullTo(this) { lookup[it] }
-        }
-    }
     val decisionHistory = remember { mutableStateListOf<SwipeDecisionEntry>() }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var showReviewSheet by remember { mutableStateOf(false) }
+    var showVaultSetupPrompt by remember { mutableStateOf(false) }
 
-    val animatedOffset by animateFloatAsState(
+    val animatedOffsetX by animateFloatAsState(
         targetValue = dragOffsetX,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "swipe_offset"
+        label = "swipe_offset_x"
+    )
+    val animatedOffsetY by animateFloatAsState(
+        targetValue = dragOffsetY,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "swipe_offset_y"
     )
 
-    fun decide(trash: Boolean) {
-        if (currentIndex >= reviewDeck.size) return
-        val item = reviewDeck[currentIndex]
-        if (trash && queuedForTrash.none { it.id == item.id }) {
+    fun persistProgress(
+        nextFilter: SwipeDeckFilter = activeFilter,
+        nextMonth: String? = selectedMonth,
+        nextReviewed: Set<String> = reviewedIds,
+        nextVaulted: Int = vaultedCount
+    ) {
+        onSaveSession(
+            SwipeSessionSnapshot(
+                activeFilterName = nextFilter.name,
+                selectedMonth = nextMonth,
+                reviewedIds = nextReviewed,
+                queuedTrashIds = queuedForTrash.map { it.id }.toSet(),
+                vaultedCount = nextVaulted
+            )
+        )
+    }
+
+    fun decide(outcome: SwipeOutcome) {
+        val item = reviewDeck.firstOrNull() ?: return
+        if (outcome == SwipeOutcome.VAULT) {
+            if (!hasVaultPinConfigured) {
+                dragOffsetX = 0f
+                dragOffsetY = 0f
+                showVaultSetupPrompt = true
+                return
+            }
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            onMoveToPrivateVault(item)
+            vaultedCount += 1
+        } else if (outcome == SwipeOutcome.TRASH && queuedForTrash.none { it.id == item.id }) {
             queuedForTrash.add(item)
-            savedQueuedIds = queuedForTrash.map { it.id }
         }
-        decisionHistory.add(SwipeDecisionEntry(item, trash))
-        currentIndex++
+        val nextReviewed = reviewedIds + item.id
+        reviewedIds = nextReviewed
+        decisionHistory.add(SwipeDecisionEntry(item, outcome))
         dragOffsetX = 0f
+        dragOffsetY = 0f
+        persistProgress(nextReviewed = nextReviewed, nextVaulted = vaultedCount)
     }
 
     fun undoLast() {
-        if (currentIndex <= 0 || decisionHistory.isEmpty()) return
-        val last = decisionHistory.removeAt(decisionHistory.lastIndex)
-        currentIndex = (currentIndex - 1).coerceAtLeast(0)
-        if (last.trashed) {
+        val last = decisionHistory.lastOrNull() ?: return
+        if (last.outcome == SwipeOutcome.VAULT) {
+            // Encrypted vault ingestion already shredded original; cannot blindly un-encrypt from swipe undo
+            return
+        }
+        decisionHistory.removeAt(decisionHistory.lastIndex)
+        val nextReviewed = reviewedIds - last.file.id
+        reviewedIds = nextReviewed
+        if (last.outcome == SwipeOutcome.TRASH) {
             queuedForTrash.removeAll { it.id == last.file.id }
-            savedQueuedIds = queuedForTrash.map { it.id }
         }
         dragOffsetX = 0f
+        dragOffsetY = 0f
+        persistProgress(nextReviewed = nextReviewed)
+    }
+
+    fun resetSessionProgress() {
+        reviewedIds = emptySet()
+        queuedForTrash.clear()
+        decisionHistory.clear()
+        vaultedCount = 0
+        dragOffsetX = 0f
+        dragOffsetY = 0f
+        onClearSession()
     }
 
     val queuedBytes = queuedForTrash.sumOf { it.sizeBytes }
+    val totalInCurrentFilter = reviewDeck.size + reviewedIds.size
 
     Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -241,7 +340,11 @@ fun SwipeReviewScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Left = Queue Trash • Right = Keep Safe",
+                        text = FormatUtils.bilingual(
+                            "Left = Trash • Up = Vault • Right = Keep",
+                            "बाएं = ट्रैश • ऊपर = वॉल्ट • दाएं = रखें",
+                            hindi
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.primary
                     )
@@ -265,7 +368,10 @@ fun SwipeReviewScreen(
                 items(SwipeDeckFilter.entries) { filter ->
                     FilterChip(
                         selected = activeFilter == filter,
-                        onClick = { activeFilter = filter },
+                        onClick = {
+                            activeFilter = filter
+                            persistProgress(nextFilter = filter)
+                        },
                         label = { Text(filter.label, style = MaterialTheme.typography.labelMedium) },
                         modifier = Modifier.testTag("swipe_filter_${filter.name.lowercase()}")
                     )
@@ -282,7 +388,10 @@ fun SwipeReviewScreen(
                     item {
                         FilterChip(
                             selected = selectedMonth == null,
-                            onClick = { selectedMonth = null },
+                            onClick = {
+                                selectedMonth = null
+                                persistProgress(nextMonth = null)
+                            },
                             leadingIcon = {
                                 Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(14.dp))
                             },
@@ -293,7 +402,11 @@ fun SwipeReviewScreen(
                     items(availableMonths) { month ->
                         FilterChip(
                             selected = selectedMonth == month,
-                            onClick = { selectedMonth = if (selectedMonth == month) null else month },
+                            onClick = {
+                                val next = if (selectedMonth == month) null else month
+                                selectedMonth = next
+                                persistProgress(nextMonth = next)
+                            },
                             label = { Text(month, style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("swipe_month_${month.replace(" ", "_")}")
                         )
@@ -301,8 +414,8 @@ fun SwipeReviewScreen(
                 }
             }
 
-            // Live Session HUD Pill
-            if (reviewDeck.isNotEmpty() || queuedForTrash.isNotEmpty()) {
+            // Live Session HUD Pill + Persistent Resume / Start Fresh Control
+            if (reviewDeck.isNotEmpty() || queuedForTrash.isNotEmpty() || reviewedIds.isNotEmpty() || vaultedCount > 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -312,35 +425,62 @@ fun SwipeReviewScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(palette.glassElevated.copy(alpha = 0.8f))
                         .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                         .testTag("swipe_session_hud")
                 ) {
-                    Text(
-                        text = if (currentIndex < reviewDeck.size) {
-                            "Card ${currentIndex + 1} of ${reviewDeck.size}"
-                        } else {
-                            "Reviewed ${reviewDeck.size} photos"
-                        },
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "${queuedForTrash.size} queued • ${FormatUtils.formatBytes(queuedBytes)} to free",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (queuedForTrash.isNotEmpty()) palette.danger else palette.textMuted
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (reviewDeck.isNotEmpty()) {
+                                "${reviewDeck.size} remaining • ${reviewedIds.size} reviewed" +
+                                    if (vaultedCount > 0) " • $vaultedCount vaulted" else ""
+                            } else {
+                                "Reviewed $totalInCurrentFilter photos" +
+                                    if (vaultedCount > 0) " • $vaultedCount vaulted" else ""
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${queuedForTrash.size} queued • ${FormatUtils.formatBytes(queuedBytes)} to free",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (queuedForTrash.isNotEmpty()) palette.danger else palette.textMuted
+                        )
+                    }
+                    if (reviewedIds.isNotEmpty() || queuedForTrash.isNotEmpty() || vaultedCount > 0) {
+                        TextButton(
+                            onClick = { resetSessionProgress() },
+                            modifier = Modifier.testTag("swipe_reset_session_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = "Reset swipe progress",
+                                tint = palette.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = FormatUtils.bilingual("Fresh", "नया सत्र", hindi),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.primary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (reviewDeck.isEmpty()) {
+            if (reviewDeck.isEmpty() && reviewedIds.isEmpty()) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     LiquidGlassCard(cornerRadius = 24.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -355,7 +495,7 @@ fun SwipeReviewScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (allPhotoCandidates.isEmpty()) {
-                                "Run a Smart Scan or pick photos directly with zero-permission Android Photo Picker to start swiping left to trash or right to keep."
+                                "Run a Smart Scan or pick photos directly with zero-permission Android Photo Picker to start swiping left to trash, up to Private Vault, or right to keep."
                             } else {
                                 "Switch to \"All Photos\" or clear the month filter to review other images in your gallery."
                             },
@@ -372,29 +512,30 @@ fun SwipeReviewScreen(
                                 } else {
                                     activeFilter = SwipeDeckFilter.ALL
                                     selectedMonth = null
+                                    persistProgress(nextFilter = SwipeDeckFilter.ALL, nextMonth = null)
                                 }
                             },
                             testTagName = "swipe_empty_action_btn"
                         )
                     }
                 }
-            } else if (currentIndex >= reviewDeck.size) {
+            } else if (reviewDeck.isEmpty()) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     LiquidGlassCard(cornerRadius = 24.dp, elevated = true, accentBorder = palette.success) {
                         Text(
-                            text = "Deck Complete!",
+                            text = FormatUtils.bilingual("Deck Complete!", "डेक पूरा हुआ!", hindi),
                             style = MaterialTheme.typography.headlineMedium,
                             color = palette.success
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "You triaged all ${reviewDeck.size} photo(s) in this deck and staged ${queuedForTrash.size} item(s) (${FormatUtils.formatBytes(queuedBytes)}) for recoverable Safe Trash.",
+                            text = "You triaged ${reviewedIds.size} photo(s), staged ${queuedForTrash.size} item(s) (${FormatUtils.formatBytes(queuedBytes)}) for Safe Trash, and encrypted $vaultedCount into your Private Vault.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.textPrimary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedButton(
-                            onClick = { currentIndex = 0 },
+                            onClick = { resetSessionProgress() },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Text("Review Deck Again", color = palette.primary, fontWeight = FontWeight.SemiBold)
@@ -402,8 +543,8 @@ fun SwipeReviewScreen(
                     }
                 }
             } else {
-                val activePhoto = reviewDeck[currentIndex]
-                val nextPhoto = reviewDeck.getOrNull(currentIndex + 1)
+                val activePhoto = reviewDeck[0]
+                val nextPhoto = reviewDeck.getOrNull(1)
 
                 LaunchedEffect(activePhoto.id, activePhoto.aiLabel) {
                     if (activePhoto.aiLabel.isNullOrBlank()) {
@@ -411,9 +552,13 @@ fun SwipeReviewScreen(
                     }
                 }
 
-                val stampAlpha = (abs(animatedOffset) / 200f).coerceIn(0f, 1f)
-                val isSwipingRight = animatedOffset > 20f
-                val isSwipingLeft = animatedOffset < -20f
+                val isSwipingUp = animatedOffsetY < -30f && abs(animatedOffsetY) > abs(animatedOffsetX)
+                val isSwipingRight = !isSwipingUp && animatedOffsetX > 20f
+                val isSwipingLeft = !isSwipingUp && animatedOffsetX < -20f
+                val stampAlpha = when {
+                    isSwipingUp -> (abs(animatedOffsetY) / 160f).coerceIn(0f, 1f)
+                    else -> (abs(animatedOffsetX) / 200f).coerceIn(0f, 1f)
+                }
 
                 // Stacked Deck Box (Next Card Peeking Behind Active Card)
                 Box(
@@ -435,7 +580,7 @@ fun SwipeReviewScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(290.dp)
+                                    .height(276.dp)
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(palette.glassElevated)
                             ) {
@@ -461,6 +606,7 @@ fun SwipeReviewScreen(
                         cornerRadius = 28.dp,
                         elevated = true,
                         accentBorder = when {
+                            isSwipingUp -> palette.secondary
                             isSwipingRight -> palette.success
                             isSwipingLeft -> palette.danger
                             else -> palette.primary
@@ -468,21 +614,34 @@ fun SwipeReviewScreen(
                         contentPadding = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(animatedOffset.roundToInt(), 0) }
-                            .rotate((animatedOffset / 28f).coerceIn(-14f, 14f))
-                            .pointerInput(activePhoto.id) {
-                                detectHorizontalDragGestures(
-                                    onHorizontalDrag = { _, dragAmount ->
-                                        dragOffsetX += dragAmount
+                            .offset {
+                                IntOffset(
+                                    x = animatedOffsetX.roundToInt(),
+                                    y = animatedOffsetY.coerceAtMost(36f).roundToInt()
+                                )
+                            }
+                            .rotate((animatedOffsetX / 28f).coerceIn(-14f, 14f))
+                            .pointerInput(activePhoto.id, hasVaultPinConfigured) {
+                                detectDragGestures(
+                                    onDrag = { _, dragAmount ->
+                                        dragOffsetX += dragAmount.x
+                                        dragOffsetY += dragAmount.y
                                     },
                                     onDragEnd = {
                                         when {
-                                            dragOffsetX > 165f -> decide(trash = false)
-                                            dragOffsetX < -165f -> decide(trash = true)
-                                            else -> dragOffsetX = 0f
+                                            dragOffsetY < -145f && abs(dragOffsetY) > abs(dragOffsetX) -> decide(SwipeOutcome.VAULT)
+                                            dragOffsetX > 165f -> decide(SwipeOutcome.KEEP)
+                                            dragOffsetX < -165f -> decide(SwipeOutcome.TRASH)
+                                            else -> {
+                                                dragOffsetX = 0f
+                                                dragOffsetY = 0f
+                                            }
                                         }
                                     },
-                                    onDragCancel = { dragOffsetX = 0f }
+                                    onDragCancel = {
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                    }
                                 )
                             }
                             .testTag("swipe_active_card")
@@ -490,7 +649,7 @@ fun SwipeReviewScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(290.dp)
+                                .height(276.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(palette.glassElevated)
                         ) {
@@ -508,7 +667,19 @@ fun SwipeReviewScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
 
-                            if (isSwipingRight) {
+                            if (isSwipingUp) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(16.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.secondary.copy(alpha = 0.90f * stampAlpha))
+                                        .border(2.dp, Color.White, RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                ) {
+                                    Text("PRIVATE VAULT", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                                }
+                            } else if (isSwipingRight) {
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
@@ -626,29 +797,40 @@ fun SwipeReviewScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // 1-Hand Accessible Action Bar (Trash / Undo / Keep)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                // 3-Way Accessible Action Bar (Trash / Vault / Keep)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
-                        onClick = { decide(trash = true) },
+                        onClick = { decide(SwipeOutcome.TRASH) },
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp)
                             .testTag("swipe_trash_btn")
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.danger)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Trash", color = palette.danger, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.danger, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Trash", color = palette.danger, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
-                        onClick = { decide(trash = false) },
+                        onClick = { decide(SwipeOutcome.VAULT) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .testTag("swipe_vault_btn")
+                    ) {
+                        Icon(Icons.Rounded.Lock, contentDescription = "Move to Private Vault", tint = palette.secondary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Vault", color = palette.secondary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+                    OutlinedButton(
+                        onClick = { decide(SwipeOutcome.KEEP) },
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp)
                             .testTag("swipe_keep_btn")
                     ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.success)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Keep", color = palette.success, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.success, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Keep", color = palette.success, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -664,6 +846,50 @@ fun SwipeReviewScreen(
                 )
             }
         }
+    }
+
+    if (showVaultSetupPrompt) {
+        AlertDialog(
+            onDismissRequest = { showVaultSetupPrompt = false },
+            title = {
+                Text(
+                    text = FormatUtils.bilingual("Set Up Private Vault First", "पहले प्राइवेट वॉल्ट सेट करें", hindi),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = FormatUtils.bilingual(
+                        "Create a Primary Vault PIN to encrypt photos directly into your AES-256-GCM Private Vault on Swipe-Up. Your current photo stays right here.",
+                        "स्वाइप-अप पर फ़ोटो को AES-256-GCM प्राइवेट वॉल्ट में सुरक्षित करने के लिए पहले प्राइमरी पिन बनाएं। आपकी वर्तमान फ़ोटो सुरक्षित रहेगी।",
+                        hindi
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textMuted
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showVaultSetupPrompt = false
+                        onOpenPrivateVaultSetup()
+                    },
+                    modifier = Modifier.testTag("swipe_setup_vault_confirm_btn")
+                ) {
+                    Text(
+                        text = FormatUtils.bilingual("Open Vault Setup", "वॉल्ट सेटअप खोलें", hindi),
+                        color = palette.secondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVaultSetupPrompt = false }) {
+                    Text(FormatUtils.bilingual("Cancel", "रद्द करें", hindi), color = palette.textMuted)
+                }
+            }
+        )
     }
 
     // Safe Batch Review Confirmation Dialog before moving to Trash Vault
@@ -699,7 +925,10 @@ fun SwipeReviewScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(palette.glassElevated.copy(alpha = 0.65f))
-                                    .clickable { queuedForTrash.removeAll { it.id == item.id } }
+                                    .clickable {
+                                        queuedForTrash.removeAll { it.id == item.id }
+                                        persistProgress()
+                                    }
                                     .padding(horizontal = 8.dp, vertical = 6.dp)
                             ) {
                                 AsyncImage(
@@ -728,7 +957,10 @@ fun SwipeReviewScreen(
                                 Checkbox(
                                     checked = true,
                                     onCheckedChange = { checked ->
-                                        if (!checked) queuedForTrash.removeAll { it.id == item.id }
+                                        if (!checked) {
+                                            queuedForTrash.removeAll { it.id == item.id }
+                                            persistProgress()
+                                        }
                                     }
                                 )
                             }
@@ -742,6 +974,7 @@ fun SwipeReviewScreen(
                         val idsToClean = queuedForTrash.map { it.id }.toSet()
                         showReviewSheet = false
                         queuedForTrash.clear()
+                        persistProgress()
                         onCommitTrashQueue(idsToClean)
                     },
                     modifier = Modifier.testTag("swipe_confirm_review_clean_btn")

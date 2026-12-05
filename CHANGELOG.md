@@ -4,6 +4,29 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.3.0] — Deep Audit Hardening, Interactive Storage Treemap, Dry-Run Simulator & Android 15 App Archiver
+
+**Release Tag:** `v2.3.0` • **Version Code:** `30`
+
+### New Competitive Features
+- **Dry-Run Cleanup Simulator**: Tap **Dry Run** on the Clean tab before deleting to inspect an exact, zero-mutation breakdown of what will move to Safe Trash, what will be permanently deleted, what requires an Android confirmation prompt, and what stays protected by Whitelist or Safety rules.
+- **Interactive Storage Treemap Canvas**: Upgraded *Folder Explorer* with a touch-interactive squarified treemap (`BoxWithConstraints` + Compose `Canvas`) featuring recoverable-ratio tinting, tap-to-inspect details, and breadcrumb drill-down zooming.
+- **WhatsApp & Telegram Cleaner Upgrades**: Added age filters (**All**, **30d+**, **90d+**, **180d+**) and one-tap **Compress in Place** for messenger photos with live progress tracking.
+- **Swipe-Up to Private Vault & Persistent Swiper Progress**: Upgraded Photo Swiper to 3-way gestures (**Left** = Trash, **Up** = AES-256-GCM Private Vault, **Right** = Keep) with a 3-button action bar, inline PIN setup prompt, and DataStore-persisted session resume across app restarts.
+- **Android 15+ OS-Native App Archiver**: Added one-tap **Archive** actions on *Heavy + Forgotten (90+ days)* and dormant user apps using `PackageInstaller.requestArchive()` on Android 15+ (preserving user data, credentials, and launcher icon while reclaiming APK space), with a clean App Info fallback on Android 7–14 or unsupported installers.
+
+### Security, Reliability & Audit Hardening
+- **Multi-Signal Residual Leftover Protection**: Hardened `ResidualLeftoverHunter` with direct `getPackageInfo()`, `getInstalledPackages()`, and `UsageStatsManager` checks plus system package prefix exclusions (`com.android.*`, `com.google.android.*`) so installed apps without launcher icons are never flagged as leftovers.
+- **Cooperative Clean Cancellation & SAF Safe Trash**: Upgraded `CleaningEngine` with cooperative `shouldCancel` + `CancellationException` propagation, guaranteed progress cleanup, and real SAF Safe Trash support via `TrashVaultManager.moveSafFileToTrash()`.
+- **Atomic Safe Trash Rollback & Non-Colliding Restores**: Added automatic file rollback in `TrashVaultManager` if Room insertion fails, and non-colliding `_restored`, `_restored_1`, `_restored_2` restore targets so existing files are never overwritten.
+- **Shredder Hardening**: Replaced predictable nanosecond temporary filenames in `SecureShredderEngine` with `UUID.randomUUID()` and added cooperative coroutine cancellation (`ensureActive()`) inside overwrite passes.
+- **Monotonic Lockout & Tamper-Resistant Dead Man's Switch**: Switched `DuressPinManager` brute-force lockout timers to `SystemClock.elapsedRealtime()` (preventing wall-clock rollback bypasses), added an explicit `PinAuthOutcome.LOCKED_OUT` state handled in Private Vault, and made Dead Man's Switch resistant to backwards clock tampering.
+- **Duplicate Detector IO & Content-URI Fallback**: Moved `DuplicateDetector.findExactDuplicates` onto `Dispatchers.IO` and added `ContentResolver.openInputStream(uri)` fallback when direct file reads are unavailable.
+- **Honest Scan Truncation & Limited-Scope Banner**: Propagated SAF enumeration truncation into `ScanResultSummary` and surfaced an explicit coverage disclosure banner on the Clean tab whenever a scan cap or limited SAF/Photo Picker scope applies (while preserving full Android 11+ All Files Access).
+- **Least-Privilege GitHub Actions Workflow**: Scoped top-level `.github/workflows/build-apk.yml` permissions to `contents: read` and elevated `contents: write` exclusively on `build-release`.
+
+---
+
 ## [2.2.1] — AVIF Spec Hardening, Background Performance & Streamlined Home
 
 **Release Tag:** `v2.2.1` • **Version Code:** `29`

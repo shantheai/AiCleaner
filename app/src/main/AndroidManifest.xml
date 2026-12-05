@@ -26,6 +26,9 @@
     <!-- Standard normal permission for safe non-foreground background process trimming -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
 
+    <!-- User-confirmed app uninstall & Android 15+ OS-native App Archiving (PackageInstaller.requestArchive) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Query user-launchable installed apps for App Manager & Privacy Audit -->
     <queries>
         <intent>

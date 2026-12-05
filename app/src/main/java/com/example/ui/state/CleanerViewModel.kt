@@ -515,6 +515,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     private var lastBackgroundedMs: Long = 0L
     private var scanJob: Job? = null
     private var cleanJob: Job? = null
+    private val cleanCancelRequested = java.util.concurrent.atomic.AtomicBoolean(false)
 
     val storageForecast: StateFlow<StorageForecastReport> = combine(
         storageSnapshots,
@@ -956,6 +957,30 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val (_, msg) = apkExtractor.extractApk(app.packageName, app.appName, app.versionName)
             showBanner(msg)
+        }
+    }
+
+    fun archiveApp(app: InstalledAppInfo) {
+        val outcome = com.example.data.apps.AppArchiverHelper.requestArchiveOrFallback(
+            context = appContext,
+            appManager = appManager,
+            packageName = app.packageName,
+            appName = app.appName,
+            isSystemApp = app.isSystemApp
+        ) { succeeded, message ->
+            showBanner(message)
+            if (succeeded) {
+                loadInstalledApps()
+                refreshStorageStats()
+            }
+        }
+        when (outcome) {
+            is com.example.data.apps.AppArchiveOutcome.RequestedNativeArchive -> {
+                showBanner("Requesting Android 15+ archive for ${app.appName} (keeps app data & icon)...")
+            }
+            is com.example.data.apps.AppArchiveOutcome.FallbackOpenedAppInfo -> {
+                showBanner(outcome.message)
+            }
         }
     }
 
@@ -1466,6 +1491,13 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             }
+            PinAuthOutcome.LOCKED_OUT -> {
+                if (preferences.value.intruderLogEnabled) {
+                    viewModelScope.launch {
+                        historyRepository.recordIntruderLog("Vault PIN attempted during brute-force lockout")
+                    }
+                }
+            }
             PinAuthOutcome.NOT_CONFIGURED -> {
                 _vaultIsDecoy.value = false
                 _vaultUnlocked.value = true
@@ -1593,6 +1625,30 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
             _keystoreAliases.value = KeystoreCryptoManager.listKeystoreAliases()
             showBanner(msg)
         }
+    }
+
+    val swipeSession: StateFlow<com.example.domain.model.SwipeSessionSnapshot> =
+        prefsRepository.swipeSessionFlow
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                com.example.domain.model.SwipeSessionSnapshot()
+            )
+
+    fun saveSwipeSession(snapshot: com.example.domain.model.SwipeSessionSnapshot) {
+        viewModelScope.launch {
+            prefsRepository.saveSwipeSession(snapshot)
+        }
+    }
+
+    fun clearSwipeSession() {
+        viewModelScope.launch {
+            prefsRepository.clearSwipeSession()
+        }
+    }
+
+    fun moveSwipePhotoToPrivateVault(file: ScannedFile) {
+        lockScannedFileToPrivateVault(file = file, shredOriginal = true)
     }
 
     fun saveVaultNote(title: String, body: String, isDecoy: Boolean) {
@@ -2268,6 +2324,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         if (directTargets.isEmpty()) return
 
         val prefs = preferences.value
+        cleanCancelRequested.set(false)
         cleanJob?.cancel()
         cleanJob = viewModelScope.launch {
             val requestedCount = directTargets.size
@@ -2299,6 +2356,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     useSafeTrashVault = prefs.useSafeTrashVault,
                     trashRetentionDays = prefs.trashRetentionDays,
                     trashVaultManager = trashVaultManager,
+                    shouldCancel = { cleanCancelRequested.get() },
                     onProgress = { progress -> _cleanProgress.value = progress }
                 )
             } else {
@@ -2559,6 +2617,32 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Compresses selected WhatsApp / Telegram image files in place using decode-verified WebP
+     * while safely archiving replaced originals into Safe Trash Vault for reversible undo.
+     */
+    fun compressMessengerPhotosInPlace(fileIds: Set<String>) {
+        if (_compressionRunning.value) return
+        val imageExts = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "bmp")
+        val targets = _scanResult.value.messengerFiles.filter { f ->
+            f.id in fileIds &&
+                f.riskLevel != RiskLevel.PROTECTED &&
+                f.sizeBytes > 0L &&
+                (f.mimeType.startsWith("image/") || f.extension.lowercase() in imageExts)
+        }
+        if (targets.isEmpty()) {
+            showBanner("Select at least one messenger photo to compress in place.")
+            return
+        }
+        compressPhotoBatch(
+            files = targets,
+            quality = 80,
+            scaleFactor = 0.85f,
+            format = com.example.domain.model.PhotoCompressionFormat.WEBP,
+            moveOriginalsToTrash = true
+        )
+    }
+
     fun transcodeVideoFile(
         file: ScannedFile,
         preset: VideoCompressionPreset,
@@ -2774,8 +2858,7 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun stopCleaning() {
-        cleanJob?.cancel()
-        cleanJob = null
+        cleanCancelRequested.set(true)
     }
 
     fun dismissCleanComplete() {

@@ -36,7 +36,9 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -77,6 +79,9 @@ import com.example.domain.model.ScanMode
 import com.example.domain.model.ScanProgressState
 import com.example.domain.model.ScanResultSummary
 import com.example.domain.model.ScannedFile
+import com.example.data.database.WhitelistEntity
+import com.example.domain.model.FileSource
+import com.example.scanner.DryRunCleanupSimulator
 import com.example.scanner.FileClassifier
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
@@ -158,6 +163,8 @@ fun CleanScreen(
     onExportCleanupReportPdf: () -> Unit = {},
     onOpenVideoCleaner: () -> Unit = {},
     preEditBackups: List<PreEditBackupCandidate> = emptyList(),
+    whitelistRules: List<WhitelistEntity> = emptyList(),
+    trashRetentionDays: Int = 15,
     onOpenDemystifyOther: () -> Unit = {},
     aiModelReady: Boolean = false,
     modifier: Modifier = Modifier
@@ -168,6 +175,7 @@ fun CleanScreen(
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
 
     var showCleanConfirmDialog by remember { mutableStateOf(false) }
+    var showDryRunSheet by remember { mutableStateOf(false) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
 
     val selectedFiles = remember(scanResult.files, selectedFileIds) {
@@ -409,6 +417,84 @@ fun CleanScreen(
                                         maxLines = 1,
                                         softWrap = false
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1b. Honest Scan Truncation or Restricted-Access Guidance Banner
+                if (scanResult.hasCompletedScan && !scanProgress.isScanning && !cleanProgress.isCleaning &&
+                    (scanResult.wasFileScanTruncated || scanResult.files.isEmpty())
+                ) {
+                    item {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(palette.warning.copy(alpha = 0.12f))
+                                .border(0.75.dp, palette.warning.copy(alpha = 0.40f), RoundedCornerShape(18.dp))
+                                .padding(14.dp)
+                                .testTag("clean_scan_coverage_notice")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WarningAmber,
+                                    contentDescription = null,
+                                    tint = palette.warning,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = if (scanResult.wasFileScanTruncated) {
+                                        FormatUtils.bilingual(
+                                            "Scan capped at ${scanResult.scannedFileCap ?: 25000} files",
+                                            "${scanResult.scannedFileCap ?: 25000} फ़ाइलों पर स्कैन सीमित",
+                                            hindi
+                                        )
+                                    } else {
+                                        FormatUtils.bilingual(
+                                            "Limited storage scope scanned",
+                                            "सीमित स्टोरेज स्कैन किया गया",
+                                            hindi
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary
+                                )
+                            }
+                            Text(
+                                text = scanResult.skippedCategoriesNote ?: scanResult.coverageSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textMuted
+                            )
+                            if (scanResult.files.isEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = onGrantFolder,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.testTag("clean_notice_grant_saf_btn")
+                                    ) {
+                                        Text(
+                                            text = FormatUtils.bilingual("Select Folder (SAF)", "फ़ोल्डर चुनें (SAF)", hindi),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.primary
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = onPickPhotos,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.testTag("clean_notice_pick_photos_btn")
+                                    ) {
+                                        Text(
+                                            text = FormatUtils.bilingual("Pick Photos", "फ़ोटो चुनें", hindi),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.textPrimary
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -942,15 +1028,44 @@ fun CleanScreen(
                             )
                         }
                         selectedFiles.isNotEmpty() -> {
-                            GlassCTA(
-                                text = "${FormatUtils.bilingual("Clean selected", "चुनी गई साफ़ करें", hindi)} · ${FormatUtils.formatBytes(selectedTotalBytes)}",
-                                isDanger = !useSafeTrashVault,
-                                onClick = {
-                                    if (confirmBeforeClean) showCleanConfirmDialog = true
-                                    else onCleanSelected()
-                                },
-                                testTagName = "clean_execute_smart_clean_btn"
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showDryRunSheet = true },
+                                    shape = RoundedCornerShape(100.dp),
+                                    modifier = Modifier
+                                        .height(52.dp)
+                                        .testTag("clean_dry_run_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Science,
+                                        contentDescription = FormatUtils.bilingual("Simulate clean", "ड्राई-रन देखें", hindi),
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = FormatUtils.bilingual("Dry Run", "ड्राई-रन", hindi),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.primary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                                GlassCTA(
+                                    text = "${FormatUtils.bilingual("Clean", "साफ़ करें", hindi)} · ${FormatUtils.formatBytes(selectedTotalBytes)}",
+                                    isDanger = !useSafeTrashVault,
+                                    onClick = {
+                                        if (confirmBeforeClean) showCleanConfirmDialog = true
+                                        else onCleanSelected()
+                                    },
+                                    testTagName = "clean_execute_smart_clean_btn",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                         else -> {
                             GlassCTA(
@@ -965,12 +1080,38 @@ fun CleanScreen(
         }
     }
 
+    if (showDryRunSheet) {
+        val dryRunReport = remember(selectedFiles, useSafeTrashVault, trashRetentionDays, whitelistRules) {
+            DryRunCleanupSimulator.simulate(
+                selectedFiles = selectedFiles,
+                useSafeTrashVault = useSafeTrashVault,
+                trashRetentionDays = trashRetentionDays,
+                whitelistRules = whitelistRules
+            )
+        }
+        DryRunSimulatorSheet(
+            report = dryRunReport,
+            hindi = hindi,
+            onDismiss = { showDryRunSheet = false },
+            onProceedRealClean = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                showDryRunSheet = false
+                onCleanSelected()
+            }
+        )
+    }
+
     if (showCleanConfirmDialog) {
         val safeSelectedCount = selectedFiles.count { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }
         val reviewSelectedCount = selectedFiles.size - safeSelectedCount
-        val reversibleCount = if (useSafeTrashVault) selectedFiles.count { it.absolutePath != null } else 0
-        val nonReversibleSafOrPickerCount = if (useSafeTrashVault) selectedFiles.count { it.absolutePath == null } else 0
-        val permanentCount = selectedFiles.size - reversibleCount
+        val reversibleCount = if (useSafeTrashVault) {
+            selectedFiles.count {
+                (it.source == FileSource.EXTERNAL_STORAGE && it.absolutePath != null) ||
+                    it.source == FileSource.SAF_FOLDER
+            }
+        } else 0
+        val nonReversiblePickerOrCacheCount = selectedFiles.size - reversibleCount
+        val permanentCount = nonReversiblePickerOrCacheCount
 
         AlertDialog(
             onDismissRequest = { showCleanConfirmDialog = false },
@@ -978,7 +1119,7 @@ fun CleanScreen(
                 Text(
                     text = when {
                         reversibleCount > 0 && permanentCount == 0 -> "Move selected items to Safe Trash?"
-                        reversibleCount > 0 && permanentCount > 0 -> "Move to Safe Trash & delete SAF/Picker items?"
+                        reversibleCount > 0 && permanentCount > 0 -> "Move to Safe Trash & delete cache/picker items?"
                         else -> "Delete selected items permanently?"
                     },
                     style = MaterialTheme.typography.titleLarge
@@ -1028,8 +1169,8 @@ fun CleanScreen(
                     }
                     Text(
                         text = when {
-                            useSafeTrashVault && nonReversibleSafOrPickerCount > 0 ->
-                                "Local files move to Safe Trash. However, $nonReversibleSafOrPickerCount SAF or Photo Picker item(s) cannot be moved to Safe Trash and will be deleted directly or via Android's delete dialog."
+                            useSafeTrashVault && nonReversiblePickerOrCacheCount > 0 ->
+                                "Storage & SAF files move to Safe Trash. However, $nonReversiblePickerOrCacheCount app cache or Photo Picker item(s) will be deleted directly or via Android's delete dialog."
                             useSafeTrashVault ->
                                 "You can restore these files from Safe Trash before auto-purge. Disk space is freed once Safe Trash is emptied."
                             else ->

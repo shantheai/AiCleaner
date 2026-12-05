@@ -41,6 +41,7 @@ class CleaningEngine(private val context: Context) {
         useSafeTrashVault: Boolean = false,
         trashRetentionDays: Int = 15,
         trashVaultManager: TrashVaultManager? = null,
+        shouldCancel: () -> Boolean = { false },
         onProgress: (CleanProgressState) -> Unit
     ): Pair<CleanResultSummary, Set<String>> = withContext(Dispatchers.IO) {
         val eligible = selectedFiles.filter { file ->
@@ -62,6 +63,10 @@ class CleaningEngine(private val context: Context) {
 
         try {
             for (file in eligible) {
+                if (shouldCancel()) {
+                    cancelled = true
+                    break
+                }
                 currentCoroutineContext().ensureActive()
                 onProgress(
                     CleanProgressState(
@@ -73,27 +78,34 @@ class CleaningEngine(private val context: Context) {
                     )
                 )
 
-                val vault = if (useSafeTrashVault &&
-                    file.source == FileSource.EXTERNAL_STORAGE &&
-                    file.absolutePath != null
-                ) trashVaultManager else null
-
-                val outcome = if (vault != null) {
-                    val src = File(file.absolutePath!!)
-                    if (!src.exists()) {
-                        SingleDeleteOutcome.ALREADY_ABSENT
-                    } else {
-                        val trashed = vault.moveToTrash(file, trashRetentionDays)
+                val outcome = when {
+                    useSafeTrashVault && trashVaultManager != null &&
+                        file.source == FileSource.EXTERNAL_STORAGE && file.absolutePath != null -> {
+                        val src = File(file.absolutePath)
+                        if (!src.exists()) {
+                            SingleDeleteOutcome.ALREADY_ABSENT
+                        } else {
+                            val trashed = trashVaultManager.moveToTrash(file, trashRetentionDays)
+                            if (trashed) {
+                                movedToTrashCount++
+                                SingleDeleteOutcome.DELETED
+                            } else {
+                                // Do not silently permanently delete when the user opted into Safe Trash Vault
+                                SingleDeleteOutcome.FAILED
+                            }
+                        }
+                    }
+                    useSafeTrashVault && trashVaultManager != null &&
+                        file.source == FileSource.SAF_FOLDER -> {
+                        val trashed = trashVaultManager.moveSafFileToTrash(file, trashRetentionDays)
                         if (trashed) {
                             movedToTrashCount++
                             SingleDeleteOutcome.DELETED
                         } else {
-                            // Do not silently permanently delete when the user opted into Safe Trash Vault
                             SingleDeleteOutcome.FAILED
                         }
                     }
-                } else {
-                    deleteSingleFile(file)
+                    else -> deleteSingleFile(file)
                 }
 
                 when (outcome) {
@@ -113,18 +125,19 @@ class CleaningEngine(private val context: Context) {
                 }
                 processed++
             }
-        } catch (_: CancellationException) {
-            cancelled = true
-        }
-
-        onProgress(
-            CleanProgressState(
-                isCleaning = false,
-                processedCount = processed,
-                totalToClean = eligible.size,
-                freedBytesSoFar = bytesFreed
+        } catch (ce: CancellationException) {
+            // Never swallow structured coroutine cancellation; progress reset runs in finally
+            throw ce
+        } finally {
+            onProgress(
+                CleanProgressState(
+                    isCleaning = false,
+                    processedCount = processed,
+                    totalToClean = eligible.size,
+                    freedBytesSoFar = bytesFreed
+                )
             )
-        )
+        }
 
         val availableAfterBytes = readAvailableDataBytes()
         val measuredDelta = if (availableBeforeBytes != null && availableAfterBytes != null) {

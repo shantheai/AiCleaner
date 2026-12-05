@@ -228,6 +228,10 @@ class DeviceStorageProvider(private val context: Context) {
         return truncated
     }
 
+    /**
+     * Traverses a user-granted SAF document tree.
+     * @return `true` if traversal stopped early because [maxFiles] or [maxDepth] was reached.
+     */
     suspend fun enumerateSafTree(
         treeUri: Uri,
         folderLabel: String,
@@ -235,15 +239,23 @@ class DeviceStorageProvider(private val context: Context) {
         maxDepth: Int = 16,
         includeHiddenFiles: Boolean = true,
         onFileFound: (RawFileMetadata) -> Unit
-    ) {
+    ): Boolean {
         val rootDocId = try {
             DocumentsContract.getTreeDocumentId(treeUri)
         } catch (_: Exception) {
-            return
+            return false
         }
         var count = 0
+        var truncated = false
         suspend fun traverse(parentDocId: String, currentLabel: String, depth: Int) {
-            if (count >= maxFiles || depth > maxDepth) return
+            if (count >= maxFiles) {
+                truncated = true
+                return
+            }
+            if (depth > maxDepth) {
+                truncated = true
+                return
+            }
             currentCoroutineContext().ensureActive()
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
             val projection = arrayOf(
@@ -263,7 +275,11 @@ class DeviceStorageProvider(private val context: Context) {
                     val modIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                     val flagsIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_FLAGS)
 
-                    while (cursor.moveToNext() && count < maxFiles) {
+                    while (cursor.moveToNext()) {
+                        if (count >= maxFiles) {
+                            truncated = true
+                            break
+                        }
                         currentCoroutineContext().ensureActive()
                         val docId = if (idIdx >= 0) cursor.getString(idIdx) else continue
                         val name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "Unnamed" else "Unnamed"
@@ -276,6 +292,8 @@ class DeviceStorageProvider(private val context: Context) {
                         if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                             if (depth < maxDepth) {
                                 traverse(docId, "$currentLabel/$name", depth + 1)
+                            } else {
+                                truncated = true
                             }
                         } else {
                             val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L
@@ -308,6 +326,7 @@ class DeviceStorageProvider(private val context: Context) {
             }
         }
         traverse(rootDocId, folderLabel, 0)
+        return truncated
     }
 
     fun readPhotoPickerUriMetadata(uri: Uri): RawFileMetadata? {

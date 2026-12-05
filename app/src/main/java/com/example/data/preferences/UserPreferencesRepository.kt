@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AppThemeMode
 import com.example.domain.model.DuplicateWatchBaseline
 import com.example.domain.model.RetentionStats
+import com.example.domain.model.SwipeSessionSnapshot
 import com.example.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -69,6 +70,11 @@ class UserPreferencesRepository(private val context: Context) {
         val DUPLICATE_WATCH_BASELINE_HASHES = stringSetPreferencesKey("duplicate_watch_baseline_hashes")
         val DUPLICATE_WATCH_BASELINE_AT_MS = longPreferencesKey("duplicate_watch_baseline_at_ms")
         val DUPLICATE_WATCH_LAST_NOTIFIED_MS = longPreferencesKey("duplicate_watch_last_notified_ms")
+        val SWIPE_FILTER = stringPreferencesKey("swipe_session_filter")
+        val SWIPE_MONTH = stringPreferencesKey("swipe_session_month")
+        val SWIPE_REVIEWED_IDS = stringSetPreferencesKey("swipe_session_reviewed_ids")
+        val SWIPE_QUEUED_IDS = stringSetPreferencesKey("swipe_session_queued_ids")
+        val SWIPE_VAULTED_COUNT = intPreferencesKey("swipe_session_vaulted_count")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.cleanerDataStore.data.map { prefs ->
@@ -154,6 +160,42 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun recordDuplicateWatchNotified(notifiedAtMs: Long) {
         context.cleanerDataStore.edit { store ->
             store[Keys.DUPLICATE_WATCH_LAST_NOTIFIED_MS] = notifiedAtMs
+        }
+    }
+
+    val swipeSessionFlow: Flow<SwipeSessionSnapshot> = context.cleanerDataStore.data.map { prefs ->
+        SwipeSessionSnapshot(
+            activeFilterName = prefs[Keys.SWIPE_FILTER] ?: "SMART",
+            selectedMonth = prefs[Keys.SWIPE_MONTH]?.takeIf { it.isNotBlank() },
+            reviewedIds = prefs[Keys.SWIPE_REVIEWED_IDS] ?: emptySet(),
+            queuedTrashIds = prefs[Keys.SWIPE_QUEUED_IDS] ?: emptySet(),
+            vaultedCount = (prefs[Keys.SWIPE_VAULTED_COUNT] ?: 0).coerceAtLeast(0)
+        )
+    }
+
+    suspend fun getSwipeSessionOnce(): SwipeSessionSnapshot = swipeSessionFlow.first()
+
+    suspend fun saveSwipeSession(snapshot: SwipeSessionSnapshot) {
+        context.cleanerDataStore.edit { store ->
+            store[Keys.SWIPE_FILTER] = snapshot.activeFilterName
+            if (snapshot.selectedMonth.isNullOrBlank()) {
+                store.remove(Keys.SWIPE_MONTH)
+            } else {
+                store[Keys.SWIPE_MONTH] = snapshot.selectedMonth
+            }
+            store[Keys.SWIPE_REVIEWED_IDS] = snapshot.reviewedIds.take(500).toSet()
+            store[Keys.SWIPE_QUEUED_IDS] = snapshot.queuedTrashIds.take(500).toSet()
+            store[Keys.SWIPE_VAULTED_COUNT] = snapshot.vaultedCount.coerceAtLeast(0)
+        }
+    }
+
+    suspend fun clearSwipeSession() {
+        context.cleanerDataStore.edit { store ->
+            store.remove(Keys.SWIPE_FILTER)
+            store.remove(Keys.SWIPE_MONTH)
+            store.remove(Keys.SWIPE_REVIEWED_IDS)
+            store.remove(Keys.SWIPE_QUEUED_IDS)
+            store.remove(Keys.SWIPE_VAULTED_COUNT)
         }
     }
 

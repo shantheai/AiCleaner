@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -116,6 +117,7 @@ fun AppsOverviewScreen(
     onOpenNotificationHistory: () -> Unit,
     onOpenAppInfo: (String) -> Unit,
     onUninstallApp: (String) -> Unit,
+    onArchiveApp: (InstalledAppInfo) -> Unit = {},
     onOpenAppNotificationSettings: (String) -> Unit,
     onOpenBatteryUsageSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -632,6 +634,21 @@ fun AppsOverviewScreen(
                                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                                 color = palette.textMuted
                                             )
+                                        }
+                                        if (!item.app.isSystemApp) {
+                                            IconButton(
+                                                onClick = { onArchiveApp(item.app) },
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("app_archive_btn_${item.app.packageName}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Archive,
+                                                    contentDescription = "Archive ${item.app.appName} (keep data)",
+                                                    tint = palette.primary,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
                                         }
                                         IconButton(
                                             onClick = { onOpenAppInfo(item.app.packageName) },

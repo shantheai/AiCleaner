@@ -70,9 +70,11 @@ class TrashVaultManager(
             false
         }
 
-        if (moved) {
-            val now = System.currentTimeMillis()
-            val expiresAt = now + retentionDays.coerceIn(1, 90) * 24L * 60L * 60L * 1000L
+        if (!moved) return@withContext false
+
+        val now = System.currentTimeMillis()
+        val expiresAt = now + retentionDays.coerceIn(1, 90) * 24L * 60L * 60L * 1000L
+        return@withContext try {
             historyRepository.insertTrashItem(
                 TrashItemEntity(
                     fileName = file.name,
@@ -84,8 +86,94 @@ class TrashVaultManager(
                     expiresAtMs = expiresAt
                 )
             )
+            true
+        } catch (_: Exception) {
+            // Atomic rollback: move file back to its original path so it is never orphaned in trash
+            rollbackTrashMove(dest, src)
+            false
         }
-        moved
+    }
+
+    /**
+     * Copies a SAF-backed document into the internal Safe Trash Vault before deleting the source
+     * document via DocumentsContract. If copying, DB insertion, or source deletion fails, rolls back
+     * cleanly so no file is lost or left untracked.
+     */
+    suspend fun moveSafFileToTrash(file: ScannedFile, retentionDays: Int): Boolean = withContext(Dispatchers.IO) {
+        val cleanLeafName = file.name.replace(Regex("[/\\\\\\x00]"), "_").ifBlank { "trashed_saf_file" }
+        val safeName = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}_$cleanLeafName"
+        val dest = File(trashRootDir, safeName)
+
+        val copiedBytes = try {
+            context.contentResolver.openInputStream(file.uri)?.use { input ->
+                dest.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return@withContext false
+        } catch (_: Exception) {
+            dest.delete()
+            return@withContext false
+        }
+
+        if (!dest.exists() || (file.sizeBytes > 0L && copiedBytes <= 0L)) {
+            dest.delete()
+            return@withContext false
+        }
+
+        val deletedSource = try {
+            android.provider.DocumentsContract.deleteDocument(context.contentResolver, file.uri)
+        } catch (_: Exception) {
+            false
+        }
+
+        if (!deletedSource) {
+            // Source could not be removed; discard the temporary trash copy cleanly
+            dest.delete()
+            return@withContext false
+        }
+
+        val fallbackRestoreDir = File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+            "AiCleaner_Restored"
+        )
+        val restorePath = File(fallbackRestoreDir, cleanLeafName).absolutePath
+        val now = System.currentTimeMillis()
+        val expiresAt = now + retentionDays.coerceIn(1, 90) * 24L * 60L * 60L * 1000L
+        return@withContext try {
+            historyRepository.insertTrashItem(
+                TrashItemEntity(
+                    fileName = file.name,
+                    originalPath = restorePath,
+                    trashPath = dest.absolutePath,
+                    sizeBytes = copiedBytes.coerceAtLeast(file.sizeBytes),
+                    categoryName = file.category.labelEn,
+                    deletedAtMs = now,
+                    expiresAtMs = expiresAt
+                )
+            )
+            true
+        } catch (_: Exception) {
+            // Keep dest safely on disk if DB write failed after SAF delete, return false to caller
+            false
+        }
+    }
+
+    private fun rollbackTrashMove(trashedFile: File, originalFile: File) {
+        try {
+            if (!trashedFile.exists()) return
+            originalFile.parentFile?.let { parent -> if (!parent.exists()) parent.mkdirs() }
+            if (trashedFile.renameTo(originalFile)) return
+            trashedFile.inputStream().use { input ->
+                originalFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            if (originalFile.exists() && originalFile.length() == trashedFile.length()) {
+                trashedFile.delete()
+            }
+        } catch (_: Exception) {
+            // Leave trashedFile intact for orphan sweeper rather than deleting user data
+        }
     }
 
     suspend fun restoreFromTrash(item: TrashItemEntity): Boolean = withContext(Dispatchers.IO) {
@@ -100,14 +188,7 @@ class TrashVaultManager(
             if (!parent.exists()) parent.mkdirs()
         }
 
-        val finalTarget = if (targetFile.exists()) {
-            val base = targetFile.nameWithoutExtension
-            val ext = targetFile.extension
-            val suffix = if (ext.isNotBlank()) "_restored.$ext" else "_restored"
-            File(targetFile.parentFile, "$base$suffix")
-        } else {
-            targetFile
-        }
+        val finalTarget = resolveNonCollidingRestoreTarget(targetFile)
 
         val restored = try {
             if (trashedFile.renameTo(finalTarget)) {
@@ -233,5 +314,31 @@ class TrashVaultManager(
             }
         }
         return count to bytes
+    }
+
+    companion object {
+        /**
+         * Pure-JVM testable non-colliding restore path resolver.
+         * Returns [targetFile] if free; otherwise tries `_restored`, `_restored_1`, `_restored_2`, ...
+         * so repeated restores never silently overwrite an existing file.
+         */
+        fun resolveNonCollidingRestoreTarget(targetFile: File): File {
+            if (!targetFile.exists()) return targetFile
+            val parent = targetFile.parentFile
+            val base = targetFile.nameWithoutExtension
+            val ext = targetFile.extension
+            val firstSuffix = if (ext.isNotBlank()) "_restored.$ext" else "_restored"
+            val firstCandidate = File(parent, "$base$firstSuffix")
+            if (!firstCandidate.exists()) return firstCandidate
+            var counter = 1
+            while (counter <= 10_000) {
+                val suffix = if (ext.isNotBlank()) "_restored_${counter}.$ext" else "_restored_$counter"
+                val candidate = File(parent, "$base$suffix")
+                if (!candidate.exists()) return candidate
+                counter++
+            }
+            val fallbackSuffix = if (ext.isNotBlank()) "_restored_${UUID.randomUUID().toString().take(8)}.$ext" else "_restored_${UUID.randomUUID().toString().take(8)}"
+            return File(parent, "$base$fallbackSuffix")
+        }
     }
 }

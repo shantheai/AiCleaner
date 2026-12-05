@@ -292,17 +292,25 @@ fun PrivateVaultScreen(
                                             isVerifyingPin = true
                                             val outcome = onAuthenticatePin(attempt)
                                             isVerifyingPin = false
-                                            if (outcome == PinAuthOutcome.INVALID) {
-                                                val remaining = onGetLockoutRemainingSec()
-                                                lockoutSecRemaining = remaining
-                                                authError = if (remaining > 0) {
-                                                    "Too many failed attempts. Try again in ${remaining}s."
-                                                } else {
-                                                    "Incorrect PIN. Attempt logged locally."
+                                            when (outcome) {
+                                                PinAuthOutcome.LOCKED_OUT -> {
+                                                    val remaining = onGetLockoutRemainingSec().coerceAtLeast(1)
+                                                    lockoutSecRemaining = remaining
+                                                    authError = "Vault locked due to repeated failed PIN attempts. Wait ${remaining}s before trying again."
                                                 }
-                                            } else {
-                                                authError = null
-                                                lockoutSecRemaining = 0
+                                                PinAuthOutcome.INVALID -> {
+                                                    val remaining = onGetLockoutRemainingSec()
+                                                    lockoutSecRemaining = remaining
+                                                    authError = if (remaining > 0) {
+                                                        "Too many failed attempts. Try again in ${remaining}s."
+                                                    } else {
+                                                        "Incorrect PIN. Attempt logged locally."
+                                                    }
+                                                }
+                                                else -> {
+                                                    authError = null
+                                                    lockoutSecRemaining = 0
+                                                }
                                             }
                                         }
                                     },

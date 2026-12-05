@@ -4,27 +4,32 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
-import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -33,10 +38,12 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,15 +52,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.data.database.StorageSnapshotEntity
 import com.example.domain.model.FolderSizeInfo
@@ -66,6 +80,7 @@ import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
+import kotlin.math.roundToInt
 
 /**
  * Interactive Treemap Storage Map + Storage Growth Timeline +
@@ -88,9 +103,17 @@ fun FolderExplorerScreen(
     onCleanCorruptedFiles: (Set<String>) -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val haptic = LocalHapticFeedback.current
     val maxFolderBytes = folderSummaries.maxOfOrNull { it.totalBytes }?.coerceAtLeast(1L) ?: 1L
     val orderedSnapshots = storageSnapshots.reversed()
-    var selectedTreemapFolder by remember { mutableStateOf<FolderSizeInfo?>(null) }
+    var treemapPrefix by remember { mutableStateOf("") }
+    val treemapNodes = remember(folderSummaries, treemapPrefix) {
+        SquarifiedTreemapLayout.buildLevelNodes(folderSummaries, prefix = treemapPrefix, maxTiles = 14)
+    }
+    var selectedNodeId by remember(treemapPrefix) { mutableStateOf<String?>(null) }
+    val selectedTreemapNode = remember(treemapNodes, selectedNodeId) {
+        treemapNodes.firstOrNull { it.id == selectedNodeId } ?: treemapNodes.firstOrNull()
+    }
 
     val thumbZeroCount = thumbnailBloatFiles.size + zeroByteFiles.size
     val thumbZeroBytes = thumbnailBloatFiles.sumOf { it.sizeBytes }
@@ -128,7 +151,7 @@ fun FolderExplorerScreen(
                 }
             }
 
-            // 1. Interactive Proportional Liquid Glass Treemap Storage Map
+            // 1. Interactive Squarified Compose Canvas Storage Treemap
             if (folderSummaries.isNotEmpty()) {
                 item {
                     LiquidGlassCard(cornerRadius = 24.dp, elevated = true, accentBorder = palette.secondary) {
@@ -136,27 +159,151 @@ fun FolderExplorerScreen(
                             Glass3DIcon(icon = Icons.Rounded.Dashboard, tint = palette.secondary, contentDescription = null)
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Interactive Treemap Storage Map", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                                 Text(
-                                    text = "Proportional blocks of your largest folders — tap any tile to inspect",
+                                    text = FormatUtils.bilingual("Interactive Storage Treemap", "इंटरैक्टिव स्टोरेज ट्रीमैप", hindi),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = FormatUtils.bilingual(
+                                        "Tile area = size · Color = recoverable clutter · Tap to inspect",
+                                        "आकार = स्टोरेज · रंग = क्लीन करने योग्य · जांचने के लिए टैप करें",
+                                        hindi
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textMuted
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        InteractiveTreemapGrid(
-                            folders = folderSummaries.take(6),
-                            selectedFolder = selectedTreemapFolder,
-                            onSelect = { selectedTreemapFolder = it }
-                        )
-                        selectedTreemapFolder?.let { picked ->
+
+                        // Breadcrumb navigation bar when zoomed into subfolders
+                        if (treemapPrefix.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Selected: ${picked.folderPath} — ${FormatUtils.formatBytes(picked.totalBytes)} (${picked.fileCount} files • ${FormatUtils.formatBytes(picked.recoverableBytes)} reviewable)",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.primary
-                            )
+                            val segments = treemapPrefix.split('/').filter { it.isNotBlank() }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .testTag("treemap_breadcrumbs")
+                            ) {
+                                Text(
+                                    text = FormatUtils.bilingual("All Storage", "सभी स्टोरेज", hindi),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(palette.primary.copy(alpha = 0.14f))
+                                        .clickable { treemapPrefix = "" }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        .testTag("treemap_breadcrumb_root")
+                                )
+                                segments.forEachIndexed { idx, seg ->
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = palette.textMuted,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    val targetPrefix = segments.take(idx + 1).joinToString("/")
+                                    val isCurrent = idx == segments.lastIndex
+                                    Text(
+                                        text = seg,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isCurrent) palette.textPrimary else palette.primary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isCurrent) palette.glassElevated else palette.primary.copy(alpha = 0.10f))
+                                            .clickable(enabled = !isCurrent) { treemapPrefix = targetPrefix }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        SquarifiedTreemapCanvas(
+                            nodes = treemapNodes,
+                            selectedNodeId = selectedTreemapNode?.id,
+                            onSelectNode = { node ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedNodeId = node.id
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Recoverable-ratio color legend
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            TreemapLegendDot(color = palette.primary, label = FormatUtils.bilingual("Essential", "ज़रूरी", hindi))
+                            TreemapLegendDot(color = palette.warning, label = FormatUtils.bilingual("Reviewable", "समीक्षा योग्य", hindi))
+                            TreemapLegendDot(color = palette.danger, label = FormatUtils.bilingual("High clutter", "अधिक कचरा", hindi))
+                        }
+
+                        selectedTreemapNode?.let { picked ->
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.glassElevated)
+                                    .border(0.5.dp, palette.glassBorder, RoundedCornerShape(14.dp))
+                                    .padding(12.dp)
+                                    .testTag("treemap_inspect_panel")
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = picked.fullPath,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val recPct = (picked.recoverableRatio * 100f).roundToInt()
+                                    Text(
+                                        text = "${FormatUtils.formatBytes(picked.bytes)} • ${picked.fileCount} files • ${FormatUtils.formatBytes(picked.recoverableBytes)} reviewable ($recPct%)",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = palette.primary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (picked.hasChildren) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    OutlinedButton(
+                                        onClick = { treemapPrefix = picked.fullPath },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("treemap_zoom_in_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ZoomIn,
+                                            contentDescription = "Zoom into folder",
+                                            tint = palette.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = FormatUtils.bilingual("Open", "खोलें", hindi),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.primary,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -361,51 +508,120 @@ fun FolderExplorerScreen(
 }
 
 @Composable
-private fun InteractiveTreemapGrid(
-    folders: List<FolderSizeInfo>,
-    selectedFolder: FolderSizeInfo?,
-    onSelect: (FolderSizeInfo) -> Unit
+private fun SquarifiedTreemapCanvas(
+    nodes: List<TreemapNode>,
+    selectedNodeId: String?,
+    onSelectNode: (TreemapNode) -> Unit
 ) {
     val palette = LocalGlassPalette.current
-    val tileColors = listOf(
-        palette.primary,
-        palette.secondary,
-        palette.success,
-        palette.warning,
-        palette.accentMagenta,
-        palette.danger
-    )
-    val topRow = folders.take(2)
-    val bottomRow = folders.drop(2).take(4)
+    val density = LocalDensity.current
+    val gapPx = with(density) { 4.dp.toPx() }
+    val radiusPx = with(density) { 12.dp.toPx() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        if (topRow.isNotEmpty()) {
-            val sumTop = topRow.sumOf { it.totalBytes.coerceAtLeast(1L) }.toFloat()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(92.dp)) {
-                topRow.forEachIndexed { idx, folder ->
-                    val w = (folder.totalBytes.coerceAtLeast(1L).toFloat() / sumTop).coerceIn(0.28f, 0.72f)
-                    TreemapTile(
-                        folder = folder,
-                        color = tileColors[idx % tileColors.size],
-                        selected = selectedFolder?.folderPath == folder.folderPath,
-                        onClick = { onSelect(folder) },
-                        modifier = Modifier.weight(w).fillMaxHeight()
-                    )
+    fun colorForNode(node: TreemapNode, index: Int): Color {
+        return when {
+            node.recoverableRatio >= 0.50f -> palette.danger
+            node.recoverableRatio >= 0.15f -> palette.warning
+            index % 2 == 0 -> palette.primary
+            else -> palette.secondary
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(236.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.glassElevated.copy(alpha = 0.55f))
+            .testTag("storage_treemap_canvas")
+    ) {
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+        val rects = remember(nodes, widthPx, heightPx) {
+            SquarifiedTreemapLayout.compute(nodes, widthPx, heightPx)
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(rects) {
+                    detectTapGestures { tapOffset ->
+                        SquarifiedTreemapLayout.hitTest(rects, tapOffset.x, tapOffset.y)?.let { hit ->
+                            onSelectNode(hit.node)
+                        }
+                    }
                 }
+        ) {
+            rects.forEachIndexed { idx, rect ->
+                val inset = gapPx / 2f
+                val drawLeft = rect.left + inset
+                val drawTop = rect.top + inset
+                val drawW = (rect.width - gapPx).coerceAtLeast(2f)
+                val drawH = (rect.height - gapPx).coerceAtLeast(2f)
+                val tileColor = colorForNode(rect.node, idx)
+                val isSelected = rect.node.id == selectedNodeId
+
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            tileColor.copy(alpha = if (isSelected) 0.46f else 0.28f),
+                            tileColor.copy(alpha = if (isSelected) 0.26f else 0.13f)
+                        ),
+                        start = Offset(drawLeft, drawTop),
+                        end = Offset(drawLeft + drawW, drawTop + drawH)
+                    ),
+                    topLeft = Offset(drawLeft, drawTop),
+                    size = Size(drawW, drawH),
+                    cornerRadius = CornerRadius(radiusPx, radiusPx)
+                )
+
+                drawRoundRect(
+                    color = if (isSelected) tileColor else tileColor.copy(alpha = 0.52f),
+                    topLeft = Offset(drawLeft, drawTop),
+                    size = Size(drawW, drawH),
+                    cornerRadius = CornerRadius(radiusPx, radiusPx),
+                    style = Stroke(width = if (isSelected) 2.2.dp.toPx() else 1.dp.toPx())
+                )
             }
         }
-        if (bottomRow.isNotEmpty()) {
-            val sumBot = bottomRow.sumOf { it.totalBytes.coerceAtLeast(1L) }.toFloat()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(76.dp)) {
-                bottomRow.forEachIndexed { idx, folder ->
-                    val w = (folder.totalBytes.coerceAtLeast(1L).toFloat() / sumBot).coerceIn(0.18f, 0.50f)
-                    TreemapTile(
-                        folder = folder,
-                        color = tileColors[(idx + 2) % tileColors.size],
-                        selected = selectedFolder?.folderPath == folder.folderPath,
-                        onClick = { onSelect(folder) },
-                        modifier = Modifier.weight(w).fillMaxHeight()
+
+        // Crisp text overlays inside tiles large enough to display readable labels
+        rects.forEachIndexed { idx, rect ->
+            val tileWdp = with(density) { (rect.width - gapPx).toDp() }
+            val tileHdp = with(density) { (rect.height - gapPx).toDp() }
+            if (tileWdp >= 58.dp && tileHdp >= 40.dp) {
+                val tileColor = colorForNode(rect.node, idx)
+                Column(
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                x = (rect.left + gapPx / 2f).roundToInt(),
+                                y = (rect.top + gapPx / 2f).roundToInt()
+                            )
+                        }
+                        .size(width = tileWdp, height = tileHdp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = rect.node.label,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    if (tileHdp >= 50.dp) {
+                        Text(
+                            text = FormatUtils.formatBytes(rect.node.bytes),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = tileColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -413,50 +629,25 @@ private fun InteractiveTreemapGrid(
 }
 
 @Composable
-private fun TreemapTile(
-    folder: FolderSizeInfo,
-    color: Color,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun TreemapLegendDot(color: Color, label: String) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        color.copy(alpha = if (selected) 0.42f else 0.24f),
-                        color.copy(alpha = if (selected) 0.22f else 0.10f)
-                    )
-                )
-            )
-            .border(
-                width = if (selected) 1.8.dp else 1.dp,
-                color = if (selected) color else color.copy(alpha = 0.45f),
-                shape = shape
-            )
-            .clickable(onClick = onClick)
-            .padding(10.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Column(verticalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = folder.folderPath.substringAfterLast('/'),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = FormatUtils.formatBytes(folder.totalBytes),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textMuted,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

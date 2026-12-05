@@ -45,22 +45,44 @@ class VaultSecurityRobolectricTest {
 
         // Trigger exponential lockout on the 5th failed attempt (MAX_FREE_ATTEMPTS = 5 -> 30s lockout)
         val baseTime = System.currentTimeMillis()
-        repeat(5) {
-            assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("9999", nowMs = baseTime))
+        var monotonicMs = 100_000L
+        repeat(4) {
+            assertEquals(
+                PinAuthOutcome.INVALID,
+                manager.authenticatePin("9999", nowMs = baseTime, elapsedRealtimeMs = monotonicMs)
+            )
         }
+        assertEquals(
+            PinAuthOutcome.LOCKED_OUT,
+            manager.authenticatePin("9999", nowMs = baseTime, elapsedRealtimeMs = monotonicMs)
+        )
         assertEquals(5, manager.getFailedAttemptsCount())
-        assertTrue(manager.getLockoutRemainingMs(nowMs = baseTime) >= DuressPinManager.BASE_LOCKOUT_MS)
+        assertTrue(
+            manager.getLockoutRemainingMs(nowMs = baseTime, elapsedRealtimeMs = monotonicMs) >= DuressPinManager.BASE_LOCKOUT_MS
+        )
 
-        // During active lockout, both wrong and correct PINs are rejected without incrementing failures
-        assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("9999", nowMs = baseTime + 1_000L))
-        assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("1357", nowMs = baseTime + 1_000L))
+        // Clock-tamper check: advancing wall clock by 1 hour while monotonic uptime only moves 1s MUST NOT bypass lockout
+        assertEquals(
+            PinAuthOutcome.LOCKED_OUT,
+            manager.authenticatePin("9999", nowMs = baseTime + 3_600_000L, elapsedRealtimeMs = monotonicMs + 1_000L)
+        )
+        assertEquals(
+            PinAuthOutcome.LOCKED_OUT,
+            manager.authenticatePin("1357", nowMs = baseTime + 3_600_000L, elapsedRealtimeMs = monotonicMs + 1_000L)
+        )
         assertEquals(5, manager.getFailedAttemptsCount())
 
-        // After lockout expires, another failed attempt increments to 6 and escalates lockout to 60s
-        val afterFirstLockout = baseTime + DuressPinManager.BASE_LOCKOUT_MS + 1_000L
-        assertEquals(PinAuthOutcome.INVALID, manager.authenticatePin("9999", nowMs = afterFirstLockout))
+        // After monotonic lockout expires, another failed attempt increments to 6 and escalates lockout to 60s
+        val afterFirstLockoutWall = baseTime + DuressPinManager.BASE_LOCKOUT_MS + 1_000L
+        monotonicMs += DuressPinManager.BASE_LOCKOUT_MS + 1_000L
+        assertEquals(
+            PinAuthOutcome.LOCKED_OUT,
+            manager.authenticatePin("9999", nowMs = afterFirstLockoutWall, elapsedRealtimeMs = monotonicMs)
+        )
         assertEquals(6, manager.getFailedAttemptsCount())
-        assertTrue(manager.getLockoutRemainingMs(nowMs = afterFirstLockout) >= DuressPinManager.BASE_LOCKOUT_MS * 2)
+        assertTrue(
+            manager.getLockoutRemainingMs(nowMs = afterFirstLockoutWall, elapsedRealtimeMs = monotonicMs) >= DuressPinManager.BASE_LOCKOUT_MS * 2
+        )
     }
 
     @Test

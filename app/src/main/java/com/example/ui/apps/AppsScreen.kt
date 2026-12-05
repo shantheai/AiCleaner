@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -103,6 +104,7 @@ fun AppsScreen(
     onExtractApk: (InstalledAppInfo) -> Unit,
     onOpenAppInfo: (String) -> Unit,
     onUninstallApp: (String) -> Unit,
+    onArchiveApp: (InstalledAppInfo) -> Unit = {},
     onBack: (() -> Unit)? = null,
     initialFilterName: String? = null,
     modifier: Modifier = Modifier
@@ -398,7 +400,8 @@ fun AppsScreen(
                                 iconBitmap = cachedIcon,
                                 onAppInfo = { onOpenAppInfo(app.packageName) },
                                 onExtractApk = { onExtractApk(app) },
-                                onUninstall = { onUninstallApp(app.packageName) }
+                                onUninstall = { onUninstallApp(app.packageName) },
+                                onArchive = { onArchiveApp(app) }
                             )
                         }
                     }
@@ -415,7 +418,8 @@ private fun AppStorageCard(
     iconBitmap: ImageBitmap?,
     onAppInfo: () -> Unit,
     onExtractApk: () -> Unit,
-    onUninstall: () -> Unit
+    onUninstall: () -> Unit,
+    onArchive: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
     val dormant = app.isDormant(30)
@@ -560,6 +564,31 @@ private fun AppStorageCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+        if (!app.isSystemApp && dormant) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onArchive,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("app_archive_btn_${app.packageName}")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Archive,
+                    contentDescription = null,
+                    tint = palette.warning,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Archive App (Keep Data & Icon)",
+                    color = palette.warning,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

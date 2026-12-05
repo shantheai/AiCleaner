@@ -124,10 +124,11 @@ class StorageScannerEngine(
                 )
             }
 
+            var wasSafScanTruncated = false
             for (folder in grantedFolders) {
                 currentCoroutineContext().ensureActive()
                 val treeUri = folder.uriString.toUri()
-                storageProvider.enumerateSafTree(
+                val safTruncated = storageProvider.enumerateSafTree(
                     treeUri = treeUri,
                     folderLabel = folder.displayName,
                     maxDepth = config.maxDepth,
@@ -143,6 +144,7 @@ class StorageScannerEngine(
                         )
                     )
                 }
+                if (safTruncated) wasSafScanTruncated = true
             }
 
             for (mediaUri in pickedMediaUris) {
@@ -502,23 +504,30 @@ class StorageScannerEngine(
             val imageCapNote = if (totalImageCount > imageCap) {
                 " • Photo quality check capped at $imageCap of $totalImageCount images"
             } else ""
-            val fileCapNote = if (wasExternalScanTruncated) {
-                " • File scan reached ${config.maxExternalFiles}-file cap (first ${config.maxExternalFiles} files scanned)"
-            } else ""
+            val wasAnyScanTruncated = wasExternalScanTruncated || wasSafScanTruncated
+            val fileCapNote = when {
+                wasExternalScanTruncated ->
+                    " • File scan reached ${config.maxExternalFiles}-file cap (first ${config.maxExternalFiles} files scanned)"
+                wasSafScanTruncated ->
+                    " • SAF folder scan reached file/depth cap (first 5,000 files or depth ${config.maxDepth} scanned)"
+                else -> ""
+            }
             val coverageSummary = when {
                 hasFullStorage -> "Full Device Storage (All Files Access): internal storage, empty folders, residual leftovers & app cache$fileCapNote$imageCapNote"
-                safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only Mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$imageCapNote"
-                grantedFolders.isNotEmpty() -> "SAF scoped mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$imageCapNote"
+                safOnlyMode && grantedFolders.isNotEmpty() -> "SAF-Only Mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$fileCapNote$imageCapNote"
+                grantedFolders.isNotEmpty() -> "SAF scoped mode: ${grantedFolders.size} user-granted folder(s), ${pickedMediaUris.size} picked item(s) & app cache$fileCapNote$imageCapNote"
                 pickedMediaUris.isNotEmpty() -> "Photo Picker scoped mode (${pickedMediaUris.size} selected item(s) + app cache)$imageCapNote"
                 else -> "Limited scope (grant All Files Access on Android 11+ or select a folder via SAF to scan device storage)"
             }
             val skippedCategoriesNote = when {
                 hasFullStorage && wasExternalScanTruncated ->
                     "Stopped at ${config.maxExternalFiles} files for speed. Switch to Deep Scan (up to ${ScannerConfig.DEEP_MAX_FILES} files) for deeper coverage. System partitions and /data/data sandboxes are excluded by Android OS."
+                wasSafScanTruncated ->
+                    "SAF folder traversal hit the safety cap (5,000 files or depth ${config.maxDepth}). Grant specific subfolders or enable All Files Access on Android 11+ for complete coverage."
                 hasFullStorage -> "Android system partitions and private /data/data app sandboxes are excluded by Android OS security."
                 safOnlyMode -> "SAF-Only Fallback Mode is enabled in Privacy Center. Turn it off to scan full device storage with All Files Access (Android 11+)."
                 android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ->
-                    "All Files Access requires Android 11 or newer. On Android 7–10, select folders via Storage Access Framework (SAF) for safe scoped scanning."
+                    "All Files Access requires Android 11 or newer. On Android 7–10, select folders via Storage Access Framework (SAF) or Photo Picker for safe scoped scanning."
                 else -> "All Files Access is not granted yet. Grant All Files Access for full junk, empty folder & leftover scanning, or select folders via SAF."
             }
 
@@ -546,8 +555,12 @@ class StorageScannerEngine(
                 elapsedDurationMs = elapsedDurationMs,
                 coverageSummary = coverageSummary,
                 skippedCategoriesNote = skippedCategoriesNote,
-                wasFileScanTruncated = wasExternalScanTruncated,
-                scannedFileCap = if (wasExternalScanTruncated) config.maxExternalFiles else null
+                wasFileScanTruncated = wasAnyScanTruncated,
+                scannedFileCap = when {
+                    wasExternalScanTruncated -> config.maxExternalFiles
+                    wasSafScanTruncated -> 5000
+                    else -> null
+                }
             )
         } catch (cancel: CancellationException) {
             val safeBytes = classifiedFiles.filter { it.riskLevel == RiskLevel.SAFE_TO_CLEAN }.sumOf { it.sizeBytes }

@@ -307,6 +307,7 @@ fun CleanerAppRoot(
     val decryptedVaultTotps by viewModel.decryptedVaultTotps.collectAsStateWithLifecycle()
     val hasPrimaryPin by viewModel.hasPrimaryPin.collectAsStateWithLifecycle()
     val hasDuressPin by viewModel.hasDuressPin.collectAsStateWithLifecycle()
+    val swipeSession by viewModel.swipeSession.collectAsStateWithLifecycle()
     val keystoreAliases by viewModel.keystoreAliases.collectAsStateWithLifecycle()
     val batteryTelemetryHistory by viewModel.batteryTelemetryHistory.collectAsStateWithLifecycle()
     val chargingSessions by viewModel.chargingSessions.collectAsStateWithLifecycle()
@@ -1015,6 +1016,8 @@ fun CleanerAppRoot(
                                 },
                                 onOpenVideoCleaner = { navController.navigate(CleanerRoutes.VIDEO_CLEANER) },
                                 preEditBackups = preEditBackups,
+                                whitelistRules = whitelistRules,
+                                trashRetentionDays = preferences.trashRetentionDays,
                                 onOpenDemystifyOther = { navController.navigate(CleanerRoutes.DEMYSTIFY_OTHER) },
                                 aiModelReady = aiModelReady
                             )
@@ -1053,6 +1056,7 @@ fun CleanerAppRoot(
                                         viewModel.showBanner("Could not launch uninstall prompt.")
                                     }
                                 },
+                                onArchiveApp = { app -> viewModel.archiveApp(app) },
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -1094,6 +1098,7 @@ fun CleanerAppRoot(
                                         viewModel.showBanner("Could not launch uninstall prompt.")
                                     }
                                 },
+                                onArchiveApp = { app -> viewModel.archiveApp(app) },
                                 onBack = { navController.popBackStack() },
                                 initialFilterName = filterName
                             )
@@ -1131,6 +1136,7 @@ fun CleanerAppRoot(
                                         viewModel.showBanner("Could not launch uninstall prompt.")
                                     }
                                 },
+                                onArchiveApp = { app -> viewModel.archiveApp(app) },
                                 onOpenAppNotificationSettings = { pkg -> openAppNotificationSettingsNow(pkg) },
                                 onOpenBatteryUsageSettings = { openBatteryUsageNow() }
                             )
@@ -1714,7 +1720,10 @@ fun CleanerAppRoot(
                                         navigateTopLevel(CleanerRoutes.CLEAN)
                                         viewModel.startSmartScan()
                                     }
-                                }
+                                },
+                                isCompressing = compressionRunning,
+                                compressionProgressLabel = batchCompressionLabel,
+                                onCompressPhotosInPlace = { ids -> viewModel.compressMessengerPhotosInPlace(ids) }
                             )
                         }
 
@@ -1772,6 +1781,12 @@ fun CleanerAppRoot(
                                 allFiles = scanResult.files,
                                 hindi = preferences.hindiEnabled,
                                 aiModelReady = aiModelReady,
+                                hasVaultPinConfigured = hasPrimaryPin,
+                                savedSession = swipeSession,
+                                onSaveSession = { viewModel.saveSwipeSession(it) },
+                                onClearSession = { viewModel.clearSwipeSession() },
+                                onMoveToPrivateVault = { photo -> viewModel.moveSwipePhotoToPrivateVault(photo) },
+                                onOpenPrivateVaultSetup = { navController.navigate(CleanerRoutes.PRIVATE_VAULT) },
                                 onClassifyPhoto = { photo -> viewModel.classifyPhotoOnDemand(photo) },
                                 onPickPhotos = { launchPhotoPicker() },
                                 onBack = { navController.popBackStack() },
