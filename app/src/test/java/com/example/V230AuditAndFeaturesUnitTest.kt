@@ -174,6 +174,23 @@ class V230AuditAndFeaturesUnitTest {
         )
         assertEquals(0, reportPermanent.safeTrashItems.size)
         assertEquals(2, reportPermanent.permanentDeleteItems.size)
+
+        // Parity with CleaningEngine: EXTERNAL_STORAGE file with null path must be excluded, never permanent delete
+        val nullPathExt = sampleFile(
+            id = "ext_null_path",
+            sizeBytes = 1_500_000L,
+            source = FileSource.EXTERNAL_STORAGE,
+            absolutePath = null
+        )
+        val reportNullPath = DryRunCleanupSimulator.simulate(
+            selectedFiles = listOf(nullPathExt),
+            useSafeTrashVault = true,
+            whitelistRules = emptyList()
+        )
+        assertEquals(0, reportNullPath.safeTrashItems.size)
+        assertEquals(0, reportNullPath.permanentDeleteItems.size)
+        assertEquals(1, reportNullPath.protectedExcludedItems.size)
+        assertEquals("Missing local file path", reportNullPath.protectedExcludedItems.first().reason)
     }
 
     @Test

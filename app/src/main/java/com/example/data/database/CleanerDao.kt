@@ -62,7 +62,7 @@ interface CleanerDao {
     suspend fun getTrashItemsOnce(): List<TrashItemEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTrashItem(item: TrashItemEntity)
+    suspend fun insertTrashItem(item: TrashItemEntity): Long
 
     @Query("DELETE FROM trash_items WHERE id = :id")
     suspend fun deleteTrashItemById(id: Long)

@@ -1,28 +1,55 @@
 package com.example.scanner
 
 import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
+import android.webkit.MimeTypeMap
 import com.example.data.database.TrashItemEntity
 import com.example.data.repository.CleanerHistoryRepository
 import com.example.domain.model.ScannedFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 import java.util.UUID
+
+sealed class TrashRestoreResult {
+    data class RestoredDirect(val targetPath: String) : TrashRestoreResult()
+    data class RequiresSafSaveAs(
+        val item: TrashItemEntity,
+        val suggestedFileName: String,
+        val mimeType: String
+    ) : TrashRestoreResult()
+    data object MissingFile : TrashRestoreResult()
+    data class Failed(val reason: String) : TrashRestoreResult()
+}
 
 /**
  * Local Safe Trash Vault allowing users to undo accidental deletions within a configurable
  * retention window (7 / 15 / 30 days) before permanent removal.
  *
- * M-4 Hardening:
+ * Hardening:
  * - Stores newly trashed items inside app-private internal storage (`context.filesDir/ai_cleaner_trash`)
  *   for privacy parity with the Private Vault (isolated from MediaStore and other apps).
  * - Continues to support restoring, deleting, and sweeping any legacy items previously stored
  *   under `getExternalFilesDir(null)/ai_cleaner_trash`.
- * - Single source of truth for retention-based expiration purges (used by both UI and AutomationWorker).
+ * - Atomic DB-before-delete ordering for SAF documents so a trashed copy is never left untracked
+ *   for the orphan sweeper if Room insertion fails, and DB/copy are rolled back if SAF delete fails.
+ * - Automatic SAF `CreateDocument` ("Save As") restore fallback on Android 7-10 (API 24-29) and
+ *   SAF-only Android 11+ devices where direct filesystem writes are unavailable.
  */
 class TrashVaultManager(
     private val context: Context,
-    private val historyRepository: CleanerHistoryRepository
+    private val historyRepository: CleanerHistoryRepository,
+    private val safDocumentDeleter: (Context, Uri) -> Boolean = { ctx, uri ->
+        DocumentsContract.deleteDocument(ctx.contentResolver, uri)
+    },
+    private val sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT },
+    private val allFilesAccessProvider: () -> Boolean = {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+    }
 ) {
     private val trashRootDir: File
         get() = File(context.filesDir, "ai_cleaner_trash").apply {
@@ -95,9 +122,10 @@ class TrashVaultManager(
     }
 
     /**
-     * Copies a SAF-backed document into the internal Safe Trash Vault before deleting the source
-     * document via DocumentsContract. If copying, DB insertion, or source deletion fails, rolls back
-     * cleanly so no file is lost or left untracked.
+     * Copies a SAF-backed document into the internal Safe Trash Vault, inserts its tracked Room
+     * row BEFORE removing the source document via DocumentsContract, and rolls back both the
+     * Room row and trash copy if source deletion fails. This guarantees no deleted SAF document
+     * ever sits untracked in the trash directory.
      */
     suspend fun moveSafFileToTrash(file: ScannedFile, retentionDays: Int): Boolean = withContext(Dispatchers.IO) {
         val cleanLeafName = file.name.replace(Regex("[/\\\\\\x00]"), "_").ifBlank { "trashed_saf_file" }
@@ -120,26 +148,16 @@ class TrashVaultManager(
             return@withContext false
         }
 
-        val deletedSource = try {
-            android.provider.DocumentsContract.deleteDocument(context.contentResolver, file.uri)
-        } catch (_: Exception) {
-            false
-        }
-
-        if (!deletedSource) {
-            // Source could not be removed; discard the temporary trash copy cleanly
-            dest.delete()
-            return@withContext false
-        }
-
         val fallbackRestoreDir = File(
-            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
             "AiCleaner_Restored"
         )
         val restorePath = File(fallbackRestoreDir, cleanLeafName).absolutePath
         val now = System.currentTimeMillis()
         val expiresAt = now + retentionDays.coerceIn(1, 90) * 24L * 60L * 60L * 1000L
-        return@withContext try {
+
+        // Step 1: Insert tracked Room row BEFORE deleting source SAF document
+        val insertedRowId = try {
             historyRepository.insertTrashItem(
                 TrashItemEntity(
                     fileName = file.name,
@@ -151,11 +169,31 @@ class TrashVaultManager(
                     expiresAtMs = expiresAt
                 )
             )
-            true
         } catch (_: Exception) {
-            // Keep dest safely on disk if DB write failed after SAF delete, return false to caller
+            // DB insert failed before touching source: remove temporary copy cleanly
+            dest.delete()
+            return@withContext false
+        }
+
+        // Step 2: Delete source SAF document now that the trash copy is safely tracked
+        val deletedSource = try {
+            safDocumentDeleter(context, file.uri)
+        } catch (_: Exception) {
             false
         }
+
+        if (!deletedSource) {
+            // Source could not be removed; roll back both the pending DB row and trash copy
+            try {
+                historyRepository.deleteTrashItemById(insertedRowId)
+            } catch (_: Exception) {
+                // Best effort rollback
+            }
+            dest.delete()
+            return@withContext false
+        }
+
+        true
     }
 
     private fun rollbackTrashMove(trashedFile: File, originalFile: File) {
@@ -176,16 +214,60 @@ class TrashVaultManager(
         }
     }
 
-    suspend fun restoreFromTrash(item: TrashItemEntity): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Checks whether [targetFile] can be written directly via raw [File] APIs without legacy
+     * storage permissions. Returns false for shared external storage on Android 7-10 (API 24-29)
+     * or Android 11+ without All Files Access so callers can automatically route to SAF Save-As.
+     */
+    fun canWriteDirectRestoreTarget(targetFile: File): Boolean {
+        val canonicalTarget = try {
+            targetFile.canonicalPath
+        } catch (_: Exception) {
+            targetFile.absolutePath
+        }
+        val appPrivateRoots = listOfNotNull(
+            context.filesDir,
+            context.cacheDir,
+            context.getExternalFilesDir(null)
+        ).map { dir ->
+            try {
+                dir.canonicalPath
+            } catch (_: Exception) {
+                dir.absolutePath
+            }.trimEnd(File.separatorChar) + File.separatorChar
+        }
+        if (appPrivateRoots.any { canonicalTarget.startsWith(it) }) {
+            return true
+        }
+        return sdkIntProvider() >= Build.VERSION_CODES.R && allFilesAccessProvider()
+    }
+
+    suspend fun restoreFromTrashDetailed(item: TrashItemEntity): TrashRestoreResult = withContext(Dispatchers.IO) {
         val trashedFile = File(item.trashPath)
         if (!trashedFile.exists()) {
             historyRepository.deleteTrashItemById(item.id)
-            return@withContext false
+            return@withContext TrashRestoreResult.MissingFile
         }
 
         val targetFile = File(item.originalPath)
-        targetFile.parentFile?.let { parent ->
-            if (!parent.exists()) parent.mkdirs()
+        if (!canWriteDirectRestoreTarget(targetFile)) {
+            return@withContext TrashRestoreResult.RequiresSafSaveAs(
+                item = item,
+                suggestedFileName = sanitizeSuggestedFileName(item.fileName),
+                mimeType = inferMimeType(item.fileName)
+            )
+        }
+
+        try {
+            targetFile.parentFile?.let { parent ->
+                if (!parent.exists()) parent.mkdirs()
+            }
+        } catch (_: Exception) {
+            return@withContext TrashRestoreResult.RequiresSafSaveAs(
+                item = item,
+                suggestedFileName = sanitizeSuggestedFileName(item.fileName),
+                mimeType = inferMimeType(item.fileName)
+            )
         }
 
         val finalTarget = resolveNonCollidingRestoreTarget(targetFile)
@@ -208,13 +290,75 @@ class TrashVaultManager(
                 }
             }
         } catch (_: Exception) {
+            try {
+                if (finalTarget.exists() && trashedFile.exists()) finalTarget.delete()
+            } catch (_: Exception) {
+                // Ignore cleanup error
+            }
             false
         }
 
         if (restored) {
             historyRepository.deleteTrashItemById(item.id)
+            TrashRestoreResult.RestoredDirect(finalTarget.absolutePath)
+        } else if (trashedFile.exists()) {
+            // Direct filesystem restore blocked (e.g., read-only volume / OEM restriction): offer SAF Save-As
+            TrashRestoreResult.RequiresSafSaveAs(
+                item = item,
+                suggestedFileName = sanitizeSuggestedFileName(item.fileName),
+                mimeType = inferMimeType(item.fileName)
+            )
+        } else {
+            TrashRestoreResult.Failed("Could not restore ${item.fileName}.")
         }
-        restored
+    }
+
+    suspend fun restoreFromTrash(item: TrashItemEntity): Boolean {
+        return restoreFromTrashDetailed(item) is TrashRestoreResult.RestoredDirect
+    }
+
+    /**
+     * Streams a trashed file to a user-selected SAF destination URI (from `CreateDocument`),
+     * removing the internal trash copy and Room row only after verified write completion.
+     */
+    suspend fun restoreFromTrashToUri(
+        item: TrashItemEntity,
+        destinationUri: Uri
+    ): Boolean = withContext(Dispatchers.IO) {
+        val trashedFile = File(item.trashPath)
+        if (!trashedFile.exists()) {
+            historyRepository.deleteTrashItemById(item.id)
+            return@withContext false
+        }
+
+        val expectedBytes = trashedFile.length()
+        val writtenBytes = try {
+            val outStream = context.contentResolver.openOutputStream(destinationUri, "w")
+                ?: context.contentResolver.openOutputStream(destinationUri)
+                ?: return@withContext false
+            trashedFile.inputStream().use { input ->
+                outStream.use { output ->
+                    val copied = input.copyTo(output)
+                    output.flush()
+                    copied
+                }
+            }
+        } catch (_: Exception) {
+            return@withContext false
+        }
+
+        if (expectedBytes > 0L && writtenBytes < expectedBytes) {
+            // Incomplete copy: keep trashedFile & DB entry intact so user data is never lost
+            return@withContext false
+        }
+
+        try {
+            trashedFile.delete()
+        } catch (_: Exception) {
+            // Orphan sweeper will reclaim if delete is deferred
+        }
+        historyRepository.deleteTrashItemById(item.id)
+        true
     }
 
     suspend fun permanentlyDeleteItem(item: TrashItemEntity): Boolean = withContext(Dispatchers.IO) {
@@ -317,6 +461,16 @@ class TrashVaultManager(
     }
 
     companion object {
+        fun sanitizeSuggestedFileName(fileName: String): String {
+            return fileName.replace(Regex("[/\\\\\\x00]"), "_").ifBlank { "restored_file" }
+        }
+
+        fun inferMimeType(fileName: String): String {
+            val ext = fileName.substringAfterLast('.', "").lowercase(Locale.US)
+            if (ext.isBlank()) return "*/*"
+            return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+        }
+
         /**
          * Pure-JVM testable non-colliding restore path resolver.
          * Returns [targetFile] if free; otherwise tries `_restored`, `_restored_1`, `_restored_2`, ...

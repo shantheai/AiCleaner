@@ -68,7 +68,7 @@ class CleanerHistoryRepository(private val dao: CleanerDao) {
 
     // Safe Trash Vault
     suspend fun getTrashItemsOnce(): List<TrashItemEntity> = dao.getTrashItemsOnce()
-    suspend fun insertTrashItem(item: TrashItemEntity) = dao.insertTrashItem(item)
+    suspend fun insertTrashItem(item: TrashItemEntity): Long = dao.insertTrashItem(item)
     suspend fun deleteTrashItemById(id: Long) = dao.deleteTrashItemById(id)
     suspend fun clearAllTrashItems() = dao.clearAllTrashItems()
 

@@ -15,9 +15,13 @@ import java.util.Locale
 /**
  * Residual App Leftover Hunter:
  * Scans Android/media/<package.name> and known app-named folders in shared storage,
- * cross-referencing against installed packages to highlight orphaned leftover folders
- * left behind by uninstalled apps (always requires manual user confirmation to clean
- * and respects Protected Whitelist rules).
+ * cross-referencing against multi-signal package checks (launcher queries, getInstalledPackages,
+ * direct getPackageInfo, and 90-day UsageStatsManager history) plus system package prefix guards.
+ *
+ * Visibility note: On Android 11+ without `QUERY_ALL_PACKAGES`, if Usage Access is not granted,
+ * an installed non-launcher app invisible to `<queries>` and absent from usage stats can still
+ * appear as a candidate. For that reason leftover cleanup is strictly manual-confirm and always
+ * honors Protected Whitelist rules.
  */
 class ResidualLeftoverHunter(private val context: Context) {
 

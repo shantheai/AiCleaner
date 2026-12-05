@@ -308,6 +308,7 @@ fun CleanerAppRoot(
     val hasPrimaryPin by viewModel.hasPrimaryPin.collectAsStateWithLifecycle()
     val hasDuressPin by viewModel.hasDuressPin.collectAsStateWithLifecycle()
     val swipeSession by viewModel.swipeSession.collectAsStateWithLifecycle()
+    val pendingSafTrashRestore by viewModel.pendingSafTrashRestore.collectAsStateWithLifecycle()
     val keystoreAliases by viewModel.keystoreAliases.collectAsStateWithLifecycle()
     val batteryTelemetryHistory by viewModel.batteryTelemetryHistory.collectAsStateWithLifecycle()
     val chargingSessions by viewModel.chargingSessions.collectAsStateWithLifecycle()
@@ -522,6 +523,25 @@ fun CleanerAppRoot(
         if (uri != null && pendingBackupPassphrase.isNotBlank()) {
             viewModel.importEncryptedBackup(uri, pendingBackupPassphrase)
             pendingBackupPassphrase = ""
+        }
+    }
+
+    val safTrashRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.completeSafTrashRestore(uri)
+        } else {
+            viewModel.cancelSafTrashRestore()
+        }
+    }
+
+    LaunchedEffect(pendingSafTrashRestore) {
+        val pending = pendingSafTrashRestore ?: return@LaunchedEffect
+        try {
+            safTrashRestoreLauncher.launch(pending.suggestedFileName)
+        } catch (_: Exception) {
+            viewModel.cancelSafTrashRestore("Could not open Android Save As picker (file remains safe in Trash).")
         }
     }
 
@@ -1807,8 +1827,10 @@ fun CleanerAppRoot(
                                 thumbnailBloatFiles = scanResult.thumbnailBloatFiles,
                                 zeroByteFiles = scanResult.zeroByteFiles,
                                 corruptedFiles = scanResult.corruptedMediaFiles,
+                                hasUsageAccess = hasUsageAccess,
                                 hindi = preferences.hindiEnabled,
                                 onBack = { navController.popBackStack() },
+                                onRequestUsageAccess = { requestUsageAccessNow() },
                                 onCleanEmptyFolders = { viewModel.cleanEmptyFolders() },
                                 onCleanResidualFolder = { folder -> viewModel.cleanResidualFolder(folder) },
                                 onCleanThumbnailsAndZeroByte = { viewModel.cleanThumbnailsAndZeroByte() },

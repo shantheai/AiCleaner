@@ -2490,15 +2490,49 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Safe Trash Vault Actions
+    private val _pendingSafTrashRestore = MutableStateFlow<com.example.scanner.TrashRestoreResult.RequiresSafSaveAs?>(null)
+    val pendingSafTrashRestore: StateFlow<com.example.scanner.TrashRestoreResult.RequiresSafSaveAs?> =
+        _pendingSafTrashRestore.asStateFlow()
+
     fun restoreTrashItem(item: TrashItemEntity) {
         viewModelScope.launch {
-            val restored = trashVaultManager.restoreFromTrash(item)
+            when (val result = trashVaultManager.restoreFromTrashDetailed(item)) {
+                is com.example.scanner.TrashRestoreResult.RestoredDirect -> {
+                    showBanner("Restored ${item.fileName} back to its original folder.")
+                    refreshStorageStats()
+                }
+                is com.example.scanner.TrashRestoreResult.RequiresSafSaveAs -> {
+                    _pendingSafTrashRestore.value = result
+                    showBanner("Choose where to save ${item.fileName}...")
+                }
+                com.example.scanner.TrashRestoreResult.MissingFile -> {
+                    showBanner("Could not restore ${item.fileName} (file missing).")
+                    refreshStorageStats()
+                }
+                is com.example.scanner.TrashRestoreResult.Failed -> {
+                    showBanner(result.reason)
+                }
+            }
+        }
+    }
+
+    fun completeSafTrashRestore(destinationUri: Uri) {
+        val pending = _pendingSafTrashRestore.value ?: return
+        _pendingSafTrashRestore.value = null
+        viewModelScope.launch {
+            val restored = trashVaultManager.restoreFromTrashToUri(pending.item, destinationUri)
             showBanner(
-                if (restored) "Restored ${item.fileName} back to its original folder."
-                else "Could not restore ${item.fileName} (file missing)."
+                if (restored) "Restored ${pending.item.fileName} via system picker."
+                else "Could not save ${pending.item.fileName} to selected location (still safe in Trash)."
             )
             refreshStorageStats()
         }
+    }
+
+    fun cancelSafTrashRestore(reason: String? = null) {
+        val pending = _pendingSafTrashRestore.value ?: return
+        _pendingSafTrashRestore.value = null
+        showBanner(reason ?: "Restore canceled — ${pending.item.fileName} remains in Safe Trash.")
     }
 
     fun permanentlyDeleteTrashItem(item: TrashItemEntity) {

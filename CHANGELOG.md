@@ -4,6 +4,20 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.3.1] — Safe Trash Atomicity, SAF Save-As Restore & Accuracy Polish
+
+**Release Tag:** `v2.3.1` • **Version Code:** `31`
+
+### Safe Trash & Cross-Version Reliability
+- **Atomic DB-First SAF Trash Ordering**: Updated `TrashVaultManager.moveSafFileToTrash()` and `CleanerDao.insertTrashItem()` (returning row ID with zero schema change) to persist the tracked Room record *before* deleting the source SAF document via `DocumentsContract.deleteDocument()`. If DB insertion fails, the source document remains untouched; if source deletion fails, both the pending Room row and copied trash file are rolled back cleanly so no deleted document ever sits untracked for the orphan sweeper.
+- **SAF "Save As" Restore Fallback (Android 7–10 & SAF-Only Mode)**: Added `TrashRestoreResult.RequiresSafSaveAs` and `restoreFromTrashToUri()` wired to Android's zero-permission `CreateDocument` picker whenever direct filesystem restore is unavailable (Android 7–10 without legacy storage permissions or Android 11+ SAF-Only mode). Restores now work cleanly across all supported API levels, and canceling the picker leaves the file intact in Safe Trash.
+
+### Simulator Parity & Transparent Disclosures
+- **Dry-Run Cleanup Simulator Parity**: Added an explicit exclusion branch for `EXTERNAL_STORAGE` items with missing/blank paths (`"Missing local file path"`) so the pre-clean Dry-Run breakdown matches `CleaningEngine` runtime behavior 1:1.
+- **Residual Leftover Visibility Disclosure**: Added an in-app note inside *Folder Explorer*'s **Uninstalled App Leftovers** card when Usage Access is not granted (with a one-tap **Grant Usage Access** shortcut) and clarified package visibility boundaries in documentation: without Usage Access on Android 11+, non-launcher apps absent from `<queries>` and usage stats can still appear as candidates, which is why leftover cleanup remains strictly manual-confirm and whitelist-aware.
+
+---
+
 ## [2.3.0] — Deep Audit Hardening, Interactive Storage Treemap, Dry-Run Simulator & Android 15 App Archiver
 
 **Release Tag:** `v2.3.0` • **Version Code:** `30`
@@ -16,7 +30,7 @@ All notable changes to **Ai Cleaner** are documented in this file.
 - **Android 15+ OS-Native App Archiver**: Added one-tap **Archive** actions on *Heavy + Forgotten (90+ days)* and dormant user apps using `PackageInstaller.requestArchive()` on Android 15+ (preserving user data, credentials, and launcher icon while reclaiming APK space), with a clean App Info fallback on Android 7–14 or unsupported installers.
 
 ### Security, Reliability & Audit Hardening
-- **Multi-Signal Residual Leftover Protection**: Hardened `ResidualLeftoverHunter` with direct `getPackageInfo()`, `getInstalledPackages()`, and `UsageStatsManager` checks plus system package prefix exclusions (`com.android.*`, `com.google.android.*`) so installed apps without launcher icons are never flagged as leftovers.
+- **Multi-Signal Residual Leftover Protection**: Hardened `ResidualLeftoverHunter` with direct `getPackageInfo()`, `getInstalledPackages()`, and `UsageStatsManager` checks plus system package prefix exclusions (`com.android.*`, `com.google.android.*`) to prevent false positives for visible installed packages *(note: on Android 11+ without Usage Access granted, non-launcher apps outside `<queries>` visibility may still appear and rely on manual confirmation and Whitelist rules)*.
 - **Cooperative Clean Cancellation & SAF Safe Trash**: Upgraded `CleaningEngine` with cooperative `shouldCancel` + `CancellationException` propagation, guaranteed progress cleanup, and real SAF Safe Trash support via `TrashVaultManager.moveSafFileToTrash()`.
 - **Atomic Safe Trash Rollback & Non-Colliding Restores**: Added automatic file rollback in `TrashVaultManager` if Room insertion fails, and non-colliding `_restored`, `_restored_1`, `_restored_2` restore targets so existing files are never overwritten.
 - **Shredder Hardening**: Replaced predictable nanosecond temporary filenames in `SecureShredderEngine` with `UUID.randomUUID()` and added cooperative coroutine cancellation (`ensureActive()`) inside overwrite passes.

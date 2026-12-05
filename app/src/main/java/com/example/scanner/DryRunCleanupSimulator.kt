@@ -84,6 +84,9 @@ object DryRunCleanupSimulator {
                 !file.canDeleteDirectly -> {
                     excluded.add(DryRunExcludedItem(file, "Read-only / requires OS grant"))
                 }
+                file.source == FileSource.EXTERNAL_STORAGE && file.absolutePath.isNullOrBlank() -> {
+                    excluded.add(DryRunExcludedItem(file, "Missing local file path"))
+                }
                 useSafeTrashVault && (
                     (file.source == FileSource.EXTERNAL_STORAGE && file.absolutePath != null) ||
                         file.source == FileSource.SAF_FOLDER

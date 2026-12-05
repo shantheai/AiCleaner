@@ -37,12 +37,14 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOff
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -95,8 +97,10 @@ fun FolderExplorerScreen(
     thumbnailBloatFiles: List<ScannedFile>,
     zeroByteFiles: List<ScannedFile>,
     corruptedFiles: List<ScannedFile>,
+    hasUsageAccess: Boolean = true,
     hindi: Boolean,
     onBack: () -> Unit,
+    onRequestUsageAccess: () -> Unit = {},
     onCleanEmptyFolders: () -> Unit,
     onCleanResidualFolder: (ResidualFolderInfo) -> Unit,
     onCleanThumbnailsAndZeroByte: () -> Unit,
@@ -356,6 +360,55 @@ fun FolderExplorerScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
+                        if (!hasUsageAccess) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.warning.copy(alpha = 0.10f))
+                                    .border(1.dp, palette.warning.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("residual_visibility_notice")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Info,
+                                        contentDescription = null,
+                                        tint = palette.warning,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(16.dp)
+                                    )
+                                    Text(
+                                        text = FormatUtils.bilingual(
+                                            "Usage Access is off: Android may hide non-launcher apps from visibility checks. Review or whitelist folders before cleaning.",
+                                            "यूसेज एक्सेस बंद है: एंड्रॉइड नॉन-लॉन्चर ऐप्स को छिपा सकता है। साफ़ करने से पहले फ़ोल्डर की जांच या व्हाइटलिस्ट करें।",
+                                            hindi
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textPrimary
+                                    )
+                                }
+                                TextButton(
+                                    onClick = onRequestUsageAccess,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .align(Alignment.End)
+                                        .testTag("residual_grant_usage_btn")
+                                ) {
+                                    Text(
+                                        text = FormatUtils.bilingual("Grant Usage Access", "यूसेज एक्सेस दें", hindi),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.warning
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
                         residualFolders.forEach { res ->
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
