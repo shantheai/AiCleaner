@@ -19,25 +19,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.domain.model.FileCategory
 import com.example.domain.model.InstalledAppInfo
 import com.example.domain.model.ScannedFile
 import com.example.ui.components.GlassCategoryCard
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassSearch
 import com.example.ui.storage.ScannedFileRowCard
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
@@ -54,18 +53,30 @@ fun SearchScreen(
 ) {
     val palette = LocalGlassPalette.current
     var query by remember { mutableStateOf("") }
+    val searchLayers = remember { listOf("All", "Files", "Apps", "APKs", "Media") }
+    var selectedLayerIndex by remember { mutableIntStateOf(0) }
 
-    val matchedFiles = remember(scannedFiles, query) {
-        if (query.isBlank()) emptyList()
-        else scannedFiles.filter {
-            it.name.contains(query, ignoreCase = true) ||
-                it.folderLabel.contains(query, ignoreCase = true) ||
-                it.extension.contains(query, ignoreCase = true)
+    val matchedFiles = remember(scannedFiles, query, selectedLayerIndex) {
+        if (query.isBlank() || selectedLayerIndex == 2) emptyList()
+        else scannedFiles.filter { file ->
+            val layerMatch = when (selectedLayerIndex) {
+                3 -> file.extension.equals("apk", ignoreCase = true) ||
+                    file.extension.equals("xapk", ignoreCase = true) ||
+                    file.extension.equals("apks", ignoreCase = true) ||
+                    file.category == FileCategory.ARCHIVES
+                4 -> file.category == FileCategory.IMAGES || file.category == FileCategory.VIDEOS || file.category == FileCategory.AUDIO
+                else -> true
+            }
+            layerMatch && (
+                file.name.contains(query, ignoreCase = true) ||
+                    file.folderLabel.contains(query, ignoreCase = true) ||
+                    file.extension.contains(query, ignoreCase = true)
+                )
         }.take(30)
     }
 
-    val matchedApps = remember(installedApps, query) {
-        if (query.isBlank()) emptyList()
+    val matchedApps = remember(installedApps, query, selectedLayerIndex) {
+        if (query.isBlank() || (selectedLayerIndex != 0 && selectedLayerIndex != 2)) emptyList()
         else installedApps.filter {
             it.appName.contains(query, ignoreCase = true) ||
                 it.packageName.contains(query, ignoreCase = true)
@@ -83,7 +94,7 @@ fun SearchScreen(
                 .statusBarsPadding()
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -95,16 +106,15 @@ fun SearchScreen(
                     testTagName = "search_back_btn"
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search scanned files, APKs, apps...") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("global_search_input")
+                GlassSearch(
+                    query = query,
+                    onQueryChange = { query = it },
+                    layers = searchLayers,
+                    selectedLayerIndex = selectedLayerIndex,
+                    onSelectLayer = { selectedLayerIndex = it },
+                    placeholder = "Search scanned files, APKs, apps…",
+                    testTagName = "global_search_input",
+                    modifier = Modifier.weight(1f)
                 )
             }
 

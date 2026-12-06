@@ -30,12 +30,12 @@ data class GlassConfig(
     val effectiveReducedTransparency: Boolean get() = reducedTransparency || performanceMode || highContrast
 }
 
-val LocalGlassPalette = staticCompositionLocalOf { AmoledBlackPalette }
+val LocalGlassPalette = staticCompositionLocalOf { LiquidGlassPalette }
 val LocalGlassConfig = staticCompositionLocalOf { GlassConfig() }
 
 @Composable
 fun AiCleanerTheme(
-    themeMode: AppThemeMode = AppThemeMode.AMOLED_BLACK,
+    themeMode: AppThemeMode = AppThemeMode.LIQUID_GLASS,
     reducedTransparency: Boolean = false,
     reducedMotion: Boolean = false,
     performanceMode: Boolean = false,

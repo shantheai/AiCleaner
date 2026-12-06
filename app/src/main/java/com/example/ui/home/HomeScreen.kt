@@ -70,6 +70,11 @@ import com.example.domain.model.ScanProgressState
 import com.example.domain.model.ScanResultSummary
 import com.example.domain.model.SmartRecommendation
 import com.example.scanner.DuplicateWatchEvaluator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.example.ui.components.CircularGaugeMeter
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
@@ -79,6 +84,10 @@ import com.example.ui.components.SegmentedStorageBar
 import com.example.ui.components.StorageBarSegment
 import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.components.nativeSurfaceTile
+import com.example.ui.liquidglass.GlassActionButton
+import com.example.ui.liquidglass.GlassActionState
+import com.example.ui.liquidglass.GlassBadge
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.BentoCoralBadge
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
@@ -336,30 +345,13 @@ fun HomeScreen(
                                     )
                                     if (honestMotivation.currentWeeklyStreak > 0) {
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(100.dp))
-                                                .background(palette.success.copy(alpha = 0.14f))
-                                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                                                .testTag("home_weekly_streak_pill")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.LocalFireDepartment,
-                                                contentDescription = null,
-                                                tint = palette.success,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Text(
-                                                text = "${honestMotivation.currentWeeklyStreak}w",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = palette.success
-                                            )
-                                        }
+                                        GlassBadge(
+                                            text = "${honestMotivation.currentWeeklyStreak}w",
+                                            material = GlassMaterial.TINTED,
+                                            accentColor = palette.success,
+                                            icon = Icons.Rounded.LocalFireDepartment,
+                                            testTagName = "home_weekly_streak_pill"
+                                        )
                                     }
                                 }
                                 val equivalentText = if (hindi) honestMotivation.equivalentHi else honestMotivation.equivalentEn
@@ -489,93 +481,64 @@ private fun RepeatableScanPillButton(
     onStopScan: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
-    val config = LocalGlassConfig.current
-    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val pillShape = RoundedCornerShape(100.dp)
     val isScanning = scanProgress.isScanning
-    val borderColor = if (isScanning) BentoCoralBadge.copy(alpha = 0.6f) else palette.glassBorder
-    val bgColor = if (isScanning) {
-        BentoCoralBadge.copy(alpha = if (palette.isDark) 0.14f else 0.10f)
-    } else {
-        palette.glassElevated
+    var wasScanning by remember { mutableStateOf(false) }
+    var showScannedSuccess by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isScanning, hasCompletedScan) {
+        if (isScanning) {
+            wasScanning = true
+            showScannedSuccess = false
+        } else if (wasScanning && hasCompletedScan) {
+            wasScanning = false
+            showScannedSuccess = true
+        } else {
+            wasScanning = false
+        }
     }
 
-    val surfaceModifier = if (useGlass && !isScanning) {
-        Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = true)
-    } else if (useGlass && isScanning) {
-        Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = true, accentBorder = BentoCoralBadge)
-    } else {
-        Modifier
-            .clip(pillShape)
-            .background(bgColor)
-            .border(0.75.dp, borderColor, pillShape)
+    val actionState = when {
+        isScanning -> GlassActionState.PENDING
+        showScannedSuccess -> GlassActionState.SUCCESS
+        else -> GlassActionState.IDLE
     }
+
+    val idleLabel = if (hasCompletedScan) {
+        FormatUtils.bilingual("Scan again for cleanups", "क्लीनअप के लिए फिर से स्कैन करें", hindi)
+    } else {
+        FormatUtils.bilingual("Scan for cleanups", "क्लीनअप के लिए स्कैन करें", hindi)
+    }
+    val pendingLabel = "${FormatUtils.bilingual("Scanning", "स्कैन हो रहा है", hindi)} · ${scanProgress.filesChecked} ${FormatUtils.bilingual("files", "फ़ाइलें", hindi)}"
+    val successLabel = FormatUtils.bilingual("Scanned", "स्कैन पूरा हुआ", hindi)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .heightIn(min = 52.dp)
-            .then(surfaceModifier)
-            .clickable(
-                role = Role.Button,
-                onClick = { if (isScanning) onStopScan() else onStartScan() }
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .testTag("home_scan_for_cleanups_btn")
-            .semantics(mergeDescendants = true) {
-                contentDescription = if (isScanning) {
-                    "Scanning in progress, tap to stop"
-                } else {
-                    "Scan for cleanups"
-                }
-            }
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        if (isScanning) {
-            CircularProgressIndicator(
-                strokeWidth = 2.dp,
-                color = palette.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = "${FormatUtils.bilingual("Scanning", "स्कैन हो रहा है", hindi)} · ${scanProgress.filesChecked} ${FormatUtils.bilingual("files", "फ़ाइलें", hindi)}",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Icon(
-                imageVector = Icons.Rounded.Stop,
+        GlassActionButton(
+            label = idleLabel,
+            pendingLabel = pendingLabel,
+            successLabel = successLabel,
+            state = actionState,
+            material = GlassMaterial.CLEAR,
+            tintColor = if (isScanning) BentoCoralBadge.copy(alpha = 0.24f) else null,
+            idleIcon = Icons.Outlined.Refresh,
+            resetAfterMs = 2200L,
+            onReset = { showScannedSuccess = false },
+            onAction = {
+                if (isScanning) onStopScan() else onStartScan()
+            },
+            testTagName = "home_scan_for_cleanups_btn",
+            modifier = Modifier.weight(1f)
+        )
+        AnimatedVisibility(visible = isScanning) {
+            GlassIconButton(
+                icon = Icons.Rounded.Stop,
                 contentDescription = FormatUtils.bilingual("Stop scan", "स्कैन रोकें", hindi),
+                onClick = onStopScan,
                 tint = BentoCoralBadge,
-                modifier = Modifier.size(18.dp)
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Outlined.Refresh,
-                contentDescription = null,
-                tint = if (useGlass) palette.textPrimary else palette.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (hasCompletedScan) {
-                    FormatUtils.bilingual("Scan again for cleanups", "क्लीनअप के लिए फिर से स्कैन करें", hindi)
-                } else {
-                    FormatUtils.bilingual("Scan for cleanups", "क्लीनअप के लिए स्कैन करें", hindi)
-                },
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                testTagName = "home_stop_scan_btn"
             )
         }
     }

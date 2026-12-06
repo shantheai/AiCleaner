@@ -134,34 +134,35 @@ val AmoledBlackPalette = GlassPalette(
 )
 
 /**
- * 3. Ocean Frosted Liquid Glass:
- * Deep ocean-blue (#0A223B) to emerald-teal (#072A2B) atmospheric backdrop matching the new
- * frosted glass broom app icon, with pillowy refractive liquid glass panes.
+ * 3. Aurora Frosted Liquid Glass (Default):
+ * Luminous deep-sapphire (#07162A) to midnight-teal (#062126) dark aurora canvas with
+ * vibrant cobalt & emerald-cyan atmospheric light fields that visibly refract behind
+ * clear and tinted Liquid Glass lenses.
  */
 val LiquidGlassPalette = GlassPalette(
     isDark = true,
     isLiquidGlass = true,
-    bgTop = Color(0xFF0A223B),
-    bgBottom = Color(0xFF07282A),
-    auroraPrimary = Color(0xFF296297),
-    auroraSecondary = Color(0xFF0F6C66),
-    glassSurface = Color(0xFF132638),
-    glassElevated = Color(0xFF1B3347),
-    glassBorder = Color(0x30FFFFFF),
-    glassHighlight = Color(0x56FFFFFF),
+    bgTop = Color(0xFF07162A),
+    bgBottom = Color(0xFF062126),
+    auroraPrimary = Color(0xFF2B7FFF),
+    auroraSecondary = Color(0xFF0EA5A8),
+    glassSurface = Color(0xFF102236),
+    glassElevated = Color(0xFF18314B),
+    glassBorder = Color(0x38FFFFFF),
+    glassHighlight = Color(0x66FFFFFF),
     primary = LiquidSkyPrimary,
     primaryEnd = LiquidSkyPrimaryEnd,
     primaryContainer = LiquidSkyContainer,
     onPrimaryContainer = LiquidSkyOnContainer,
     secondary = LiquidMintSecondary,
-    accentMagenta = Color(0xFF93C5FD),
+    accentMagenta = Color(0xFF818CF8),
     success = LiquidMintSecondary,
     warning = StatusWarning,
     danger = StatusDanger,
     textPrimary = LiquidFrostText,
     textMuted = Color(0xFFA8C5DC),
     onPrimaryButton = LiquidOnSkyButton,
-    navBarSurface = Color(0xE80A1C2C)
+    navBarSurface = Color(0xCC091829)
 )
 
 /**

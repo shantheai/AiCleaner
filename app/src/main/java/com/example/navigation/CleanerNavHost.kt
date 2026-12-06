@@ -126,6 +126,9 @@ import com.example.ui.storage.FilesHubScreen
 import com.example.ui.storage.FolderExplorerScreen
 import com.example.ui.storage.StorageAgingScreen
 import com.example.ui.storage.StorageScreen
+import com.example.ui.liquidglass.GlassLensNavRail
+import com.example.ui.liquidglass.GlassToast
+import com.example.ui.settings.LiquidGlassLabScreen
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.tools.PrivacyToolkitScreen
@@ -167,6 +170,7 @@ object CleanerRoutes {
     const val FILES = "files"
     const val TOOLS = "tools"
     const val ABOUT = "about"
+    const val GLASS_LAB = "glass_lab"
     const val VIDEO_CLEANER = "video_cleaner"
     const val CLEANING_HISTORY = "cleaning_history"
     const val APPS_OVERVIEW = "apps_overview"
@@ -741,44 +745,66 @@ fun CleanerAppRoot(
         )
     }
 
+    val glassConfig = LocalGlassConfig.current
+    val useLiquidGlassChrome = palette.isLiquidGlass && !glassConfig.effectiveReducedTransparency
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
 
         LiquidGlassBackground {
             Row(modifier = Modifier.fillMaxSize()) {
                 if (useNavigationRail && showMainNav) {
-                    NavigationRail(
-                        containerColor = palette.navBarSurface,
-                        modifier = Modifier.fillMaxHeight().statusBarsPadding()
-                    ) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        MainNavDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateTopLevel(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.labelEn
+                    if (useLiquidGlassChrome) {
+                        GlassLensNavRail(
+                            destinations = MainNavDestinations,
+                            currentRoute = currentRoute,
+                            hindi = preferences.hindiEnabled,
+                            onSelect = { navigateTopLevel(it) }
+                        )
+                    } else {
+                        NavigationRail(
+                            containerColor = palette.navBarSurface,
+                            modifier = Modifier.fillMaxHeight().statusBarsPadding()
+                        ) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            MainNavDestinations.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { navigateTopLevel(dest.route) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = dest.labelEn
+                                        )
+                                    },
+                                    label = { Text(if (preferences.hindiEnabled) dest.labelHi else dest.labelEn) },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = palette.onPrimaryContainer,
+                                        selectedTextColor = palette.primary,
+                                        indicatorColor = palette.primaryContainer,
+                                        unselectedIconColor = palette.textMuted,
+                                        unselectedTextColor = palette.textMuted
                                     )
-                                },
-                                label = { Text(if (preferences.hindiEnabled) dest.labelHi else dest.labelEn) },
-                                colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = palette.onPrimaryContainer,
-                                    selectedTextColor = palette.primary,
-                                    indicatorColor = palette.primaryContainer,
-                                    unselectedIconColor = palette.textMuted,
-                                    unselectedTextColor = palette.textMuted
                                 )
-                            )
+                            }
                         }
                     }
                 }
 
                 Scaffold(
                     containerColor = Color.Transparent,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = {
+                        SnackbarHost(hostState = snackbarHostState) { data ->
+                            GlassToast(
+                                message = data.visuals.message,
+                                actionLabel = data.visuals.actionLabel,
+                                onAction = if (data.visuals.actionLabel != null) {
+                                    { data.performAction() }
+                                } else null
+                            )
+                        }
+                    },
                     bottomBar = {
                         if (!useNavigationRail && showMainNav) {
                             GlassBottomBar(
@@ -1343,7 +1369,14 @@ fun CleanerAppRoot(
                                 },
                                 onResetOfflineUpdates = { viewModel.resetOfflineUpdates() },
                                 onOpenAbout = { navController.navigate(CleanerRoutes.ABOUT) },
+                                onOpenGlassLab = { navController.navigate(CleanerRoutes.GLASS_LAB) },
                                 onOpenCleaningHistory = { navController.navigate(CleanerRoutes.CLEANING_HISTORY) }
+                            )
+                        }
+
+                        composable(CleanerRoutes.GLASS_LAB) {
+                            LiquidGlassLabScreen(
+                                onBack = { navController.popBackStack() }
                             )
                         }
 

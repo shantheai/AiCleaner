@@ -20,12 +20,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Restore
@@ -34,14 +36,11 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,6 +76,10 @@ import com.example.ui.components.NativeSectionHeader
 import com.example.ui.components.NativeSwitchRow
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.deepLiquidGlassSurface
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassInput
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
@@ -149,6 +152,7 @@ fun SettingsScreen(
     onImportOfflineUpdate: () -> Unit = {},
     onResetOfflineUpdates: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenGlassLab: () -> Unit = {},
     onOpenCleaningHistory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -162,21 +166,21 @@ fun SettingsScreen(
     val themeSwatches = remember {
         listOf(
             ThemeSwatchOption(
+                mode = AppThemeMode.LIQUID_GLASS,
+                title = "Aurora Glass",
+                tag = "Default",
+                bgStart = Color(0xFF07162A),
+                bgEnd = Color(0xFF0E6E74),
+                accent = Color(0xFF67B8FF),
+                isGlassPreview = true
+            ),
+            ThemeSwatchOption(
                 mode = AppThemeMode.AMOLED_BLACK,
                 title = "AMOLED Glass",
                 tag = "OLED",
                 bgStart = Color(0xFF000000),
                 bgEnd = Color(0xFF0A0D12),
                 accent = Color(0xFF67B8FF),
-                isGlassPreview = true
-            ),
-            ThemeSwatchOption(
-                mode = AppThemeMode.LIQUID_GLASS,
-                title = "Ocean Glass",
-                tag = "Glass",
-                bgStart = Color(0xFF296297),
-                bgEnd = Color(0xFF0F6C66),
-                accent = Color(0xFF73DFB4),
                 isGlassPreview = true
             ),
             ThemeSwatchOption(
@@ -415,6 +419,21 @@ fun SettingsScreen(
                             }
                             NativeInsetDivider(startIndent = 16.dp)
                             NativeListRow(
+                                title = "Liquid Glass Lab",
+                                subtitle = FormatUtils.bilingual(
+                                    "Interactive optics, Deploy merge button & physics",
+                                    "इंटरैक्टिव ग्लास ऑप्टिक्स और फिजिक्स डेमो",
+                                    hindi
+                                ),
+                                icon = Icons.Outlined.AutoAwesome,
+                                iconTint = palette.primary,
+                                trailingText = "Explore",
+                                trailingTextColor = palette.primary,
+                                onClick = onOpenGlassLab,
+                                testTagName = "settings_open_glass_lab_btn"
+                            )
+                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeListRow(
                                 title = FormatUtils.bilingual("Language", "भाषा", hindi),
                                 icon = Icons.Outlined.Language,
                                 iconTint = palette.textPrimary,
@@ -615,15 +634,12 @@ fun SettingsScreen(
     }
 
     if (showLanguageDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showLanguageDialog = false },
-            title = {
-                Text(
-                    text = FormatUtils.bilingual("Language", "भाषा", hindi),
-                    style = MaterialTheme.typography.titleLarge
-                )
-            },
-            text = {
+            title = FormatUtils.bilingual("Language", "भाषा", hindi),
+            icon = Icons.Outlined.Language,
+            iconTint = palette.primary,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     AppLanguage.entries.forEach { lang ->
                         Row(
@@ -631,7 +647,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     onSelectLanguage(lang)
                                     showLanguageDialog = false
@@ -657,83 +673,64 @@ fun SettingsScreen(
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLanguageDialog = false }) {
-                    Text("Close", maxLines = 1, softWrap = false)
-                }
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Close",
+                variant = GlassDialogActionVariant.DEFAULT,
+                onClick = { showLanguageDialog = false }
+            )
+        }
     }
 
     val activeBackupMode = backupDialogMode
     if (activeBackupMode != null) {
         val isExport = activeBackupMode == "export"
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { backupDialogMode = null },
-            title = {
-                Text(
-                    text = if (isExport) "Encrypt Local Backup" else "Decrypt Local Backup",
-                    style = MaterialTheme.typography.titleLarge
-                )
+            title = if (isExport) "Encrypt Local Backup" else "Decrypt Local Backup",
+            description = if (isExport) {
+                "Choose a passphrase (at least 6 characters) to encrypt your preferences, whitelist, and smart rules with AES-256-GCM."
+            } else {
+                "Enter the passphrase used when creating your .enc backup file."
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = if (isExport) {
-                            "Choose a passphrase (at least 6 characters) to encrypt your preferences, whitelist, and smart rules with AES-256-GCM."
-                        } else {
-                            "Enter the passphrase used when creating your .enc backup file."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted
-                    )
-                    OutlinedTextField(
-                        value = backupPassphrase,
-                        onValueChange = {
-                            backupPassphrase = it
-                            backupPassphraseError = null
-                        },
-                        label = { Text("Passphrase") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.testTag("settings_backup_passphrase_input")
-                    )
-                    if (backupPassphraseError != null) {
-                        Text(
-                            text = backupPassphraseError.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.danger
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (backupPassphrase.length < 6) {
-                            backupPassphraseError = "Passphrase must be at least 6 characters."
-                        } else {
-                            val pass = backupPassphrase
-                            backupDialogMode = null
-                            if (isExport) onStartEncryptedExport(pass) else onStartEncryptedImport(pass)
-                        }
+            icon = Icons.Outlined.Lock,
+            iconTint = palette.primary,
+            content = {
+                GlassInput(
+                    value = backupPassphrase,
+                    onValueChange = {
+                        backupPassphrase = it
+                        backupPassphraseError = null
                     },
-                    modifier = Modifier.testTag("settings_backup_confirm_btn")
-                ) {
-                    Text(
-                        text = if (isExport) "Choose Save Location" else "Select Backup File",
-                        color = palette.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { backupDialogMode = null }) {
-                    Text("Cancel")
-                }
+                    placeholder = "Passphrase (min 6 chars)",
+                    leadingIcon = Icons.Outlined.Lock,
+                    errorMessage = backupPassphraseError,
+                    visualTransformation = PasswordVisualTransformation(),
+                    testTagName = "settings_backup_passphrase_input"
+                )
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Cancel",
+                variant = GlassDialogActionVariant.DEFAULT,
+                onClick = { backupDialogMode = null }
+            )
+            GlassDialogAction(
+                text = if (isExport) "Save Backup" else "Select File",
+                variant = GlassDialogActionVariant.SOLID,
+                onClick = {
+                    if (backupPassphrase.length < 6) {
+                        backupPassphraseError = "Passphrase must be at least 6 characters."
+                    } else {
+                        val pass = backupPassphrase
+                        backupDialogMode = null
+                        if (isExport) onStartEncryptedExport(pass) else onStartEncryptedImport(pass)
+                    }
+                },
+                testTagName = "settings_backup_confirm_btn"
+            )
+        }
     }
 }
 

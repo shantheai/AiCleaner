@@ -7,15 +7,15 @@ import androidx.core.net.toUri
 
 /**
  * Curated 6-Theme Appearance Gallery:
- * - Pure AMOLED Frosted Liquid Glass (Default)
- * - 4 Frosted Liquid Glass themes (Ocean, Midnight, Soft Slate, Emerald)
+ * - Aurora Frosted Liquid Glass (Default)
+ * - 4 Dark Frosted Liquid Glass themes (AMOLED, Midnight, Soft Slate, Emerald)
  * - 1 Normal non-glass theme (Crisp Emerald Light)
  */
 enum class AppThemeMode(val id: String, val displayName: String, val subtitle: String) {
     CRYSTAL_LIGHT("crystal_light", "Emerald Light", "Classic crisp light theme (Normal)"),
-    LIQUID_GLASS("liquid_glass", "Ocean Glass", "Deep ocean-blue to emerald-teal frosted glass"),
+    LIQUID_GLASS("liquid_glass", "Aurora Glass", "Luminous dark aurora behind frosted liquid glass (Default)"),
     OBSIDIAN_AURORA("obsidian_aurora", "Midnight Glass", "Deep midnight obsidian frosted glass"),
-    AMOLED_BLACK("amoled_black", "AMOLED Glass", "Pure OLED black with frosted liquid glass (Default)"),
+    AMOLED_BLACK("amoled_black", "AMOLED Glass", "Pure OLED black with frosted liquid glass"),
     OBSIDIAN_PURE("obsidian_pure", "Soft Slate Glass", "Airier charcoal-slate frosted glass"),
     EMERALD_INTELLIGENCE("emerald_intelligence", "Emerald Glass", "Deep pine-emerald obsidian frosted glass"),
     SYSTEM_DYNAMIC("system_dynamic", "Follow System", "Matches Android system theme & dynamic colors")
@@ -710,7 +710,7 @@ data class SuspiciousPayloadFinding(
 
 @Immutable
 data class UserPreferences(
-    val themeMode: AppThemeMode = AppThemeMode.AMOLED_BLACK,
+    val themeMode: AppThemeMode = AppThemeMode.LIQUID_GLASS,
     val reducedTransparency: Boolean = false,
     val reducedMotion: Boolean = false,
     val performanceMode: Boolean = false,

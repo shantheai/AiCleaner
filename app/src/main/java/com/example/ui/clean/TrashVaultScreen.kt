@@ -25,19 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.RestoreFromTrash
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,6 +58,12 @@ import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.SegmentedDonutChart
 import com.example.ui.components.liquidGlass
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassSlideToConfirm
+import com.example.ui.liquidglass.GlassTabs
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -165,40 +165,15 @@ fun TrashVaultScreen(
                 }
             }
 
-            // Tab Switcher
+            // Tab Switcher — Traveling Optical GlassLens
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    TrashVaultTab.entries.forEach { tab ->
-                        val selected = activeTab == tab
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    if (selected) palette.primary.copy(alpha = 0.22f)
-                                    else palette.glassSurface.copy(alpha = 0.65f)
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (selected) palette.primary else palette.glassBorder,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    activeTab = tab
-                                }
-                                .padding(vertical = 12.dp)
-                                .testTag("trash_tab_${tab.name.lowercase()}")
-                        ) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = if (selected) palette.primary else palette.textMuted
-                            )
-                        }
-                    }
-                }
+                val tabs = TrashVaultTab.entries
+                GlassTabs(
+                    options = tabs.map { it.label },
+                    selectedIndex = tabs.indexOf(activeTab).coerceAtLeast(0),
+                    onSelect = { idx -> activeTab = tabs[idx] },
+                    testTags = tabs.map { "trash_tab_${it.name.lowercase()}" }
+                )
             }
 
             if (activeTab == TrashVaultTab.TRASH) {
@@ -466,7 +441,7 @@ fun TrashVaultScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Checkbox(
+                            GlassCheckbox(
                                 checked = file.id in selectedFileIds,
                                 enabled = file.canDeleteDirectly,
                                 onCheckedChange = { onToggleMessengerFile(file.id) }
@@ -479,25 +454,41 @@ fun TrashVaultScreen(
     }
 
     if (showEmptyConfirm) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showEmptyConfirm = false },
-            title = { Text("Empty Safe Trash Vault?") },
-            text = {
-                Text("Permanently erase ${trashItems.size} item(s) and free ${FormatUtils.formatBytes(totalTrashBytes)}? This cannot be undone.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
+            title = "Empty Safe Trash Vault?",
+            description = "Permanently erase ${trashItems.size} item(s) and free ${FormatUtils.formatBytes(totalTrashBytes)}? This cannot be undone.",
+            icon = Icons.Rounded.DeleteForever,
+            iconTint = palette.danger,
+            alert = true,
+            content = {
+                GlassSlideToConfirm(
+                    label = "Slide to empty trash",
+                    pendingLabel = "Emptying…",
+                    successLabel = "Emptied",
+                    fillColor = palette.danger,
+                    onConfirm = {
                         showEmptyConfirm = false
                         onEmptyTrash()
-                    }
-                ) {
-                    Text("Empty Permanently", color = palette.danger, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEmptyConfirm = false }) { Text("Cancel") }
+                    },
+                    testTagName = "trash_empty_slide_confirm"
+                )
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Cancel",
+                variant = GlassDialogActionVariant.DEFAULT,
+                onClick = { showEmptyConfirm = false }
+            )
+            GlassDialogAction(
+                text = "Empty All",
+                variant = GlassDialogActionVariant.DESTRUCTIVE,
+                onClick = {
+                    showEmptyConfirm = false
+                    onEmptyTrash()
+                },
+                testTagName = "trash_empty_confirm_btn"
+            )
+        }
     }
 }

@@ -84,13 +84,19 @@ import com.example.domain.model.FileSource
 import com.example.scanner.DryRunCleanupSimulator
 import com.example.scanner.FileClassifier
 import com.example.ui.components.GlassCTA
-import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassScanPanel
 import com.example.ui.components.LiquidGlassSegmentedControl
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.deepLiquidGlassSurface
+import com.example.ui.liquidglass.GlassButtonGroup
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassGroupAction
+import com.example.ui.liquidglass.GlassSlideToConfirm
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
@@ -260,51 +266,27 @@ fun CleanScreen(
             title = FormatUtils.bilingual("Clean", "क्लीन", hindi),
             subtitle = topBarSubtitle,
             actions = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    GlassIconButton(
-                        icon = Icons.Rounded.Refresh,
-                        contentDescription = FormatUtils.bilingual("Re-scan storage", "फिर से स्कैन करें", hindi),
-                        onClick = {
-                            if (!scanProgress.isScanning && !cleanProgress.isCleaning) {
-                                onStartScan()
-                            }
-                        },
-                        testTagName = "clean_topbar_rescan_btn"
-                    )
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .then(
-                                if (useGlass) {
-                                    Modifier.deepLiquidGlassSurface(shape = pillShape, elevated = true)
-                                } else {
-                                    Modifier
-                                        .clip(pillShape)
-                                        .background(palette.glassElevated)
-                                        .border(0.5.dp, palette.glassBorder, pillShape)
+                GlassButtonGroup(
+                    items = listOf(
+                        GlassGroupAction(
+                            id = "rescan",
+                            icon = Icons.Rounded.Refresh,
+                            enabled = !scanProgress.isScanning && !cleanProgress.isCleaning,
+                            testTagName = "clean_topbar_rescan_btn",
+                            onClick = {
+                                if (!scanProgress.isScanning && !cleanProgress.isCleaning) {
+                                    onStartScan()
                                 }
-                            )
-                            .clickable(onClick = onOpenTrashVault)
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                            .testTag("clean_safe_trash_pill")
-                    ) {
-                        Text(
-                            text = if (trashItemCount > 0) "Safe Trash ($trashItemCount)" else "Safe Trash",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = palette.textPrimary,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            }
+                        ),
+                        GlassGroupAction(
+                            id = "safe_trash",
+                            label = if (trashItemCount > 0) "Safe Trash ($trashItemCount)" else "Safe Trash",
+                            testTagName = "clean_safe_trash_pill",
+                            onClick = onOpenTrashVault
                         )
-                    }
-                }
+                    )
+                )
             }
         )
 
@@ -589,19 +571,13 @@ fun CleanScreen(
                                     .padding(start = 6.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
                                     .testTag("clean_checklist_${group.id}")
                             ) {
-                                Checkbox(
+                                GlassCheckbox(
                                     checked = allSelected,
                                     enabled = groupIds.isNotEmpty(),
                                     onCheckedChange = { checked ->
                                         onToggleCategoryFiles(groupIds, checked)
                                     },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = palette.primary,
-                                        checkmarkColor = palette.onPrimaryButton,
-                                        uncheckedColor = palette.textMuted.copy(alpha = 0.70f),
-                                        disabledUncheckedColor = palette.textMuted.copy(alpha = 0.35f)
-                                    ),
-                                    modifier = Modifier.testTag("clean_checkbox_${group.id}")
+                                    testTagName = "clean_checkbox_${group.id}"
                                 )
                                 CleanChecklistIconBadge(
                                     icon = group.icon,
@@ -669,13 +645,9 @@ fun CleanScreen(
                                                 .clickable { onToggleFile(file.id) }
                                                 .padding(start = 24.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
                                         ) {
-                                            Checkbox(
+                                            GlassCheckbox(
                                                 checked = isChecked,
-                                                onCheckedChange = { onToggleFile(file.id) },
-                                                colors = CheckboxDefaults.colors(
-                                                    checkedColor = palette.primary,
-                                                    checkmarkColor = palette.onPrimaryButton
-                                                )
+                                                onCheckedChange = { onToggleFile(file.id) }
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Column(modifier = Modifier.weight(1f)) {
@@ -836,15 +808,10 @@ fun CleanScreen(
                                     .padding(start = 6.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
                                     .testTag("clean_checklist_pre_edit_backups")
                             ) {
-                                Checkbox(
+                                GlassCheckbox(
                                     checked = backupIds.isNotEmpty() && selectedBackups == backupIds.size,
                                     onCheckedChange = { checked -> onToggleCategoryFiles(backupIds, checked) },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = palette.primary,
-                                        checkmarkColor = palette.onPrimaryButton,
-                                        uncheckedColor = palette.textMuted.copy(alpha = 0.70f)
-                                    ),
-                                    modifier = Modifier.testTag("clean_checkbox_pre_edit_backups")
+                                    testTagName = "clean_checkbox_pre_edit_backups"
                                 )
                                 CleanChecklistIconBadge(
                                     icon = Icons.Outlined.PhotoFilter,
@@ -908,13 +875,9 @@ fun CleanScreen(
                                                 .clickable { onToggleFile(candidate.file.id) }
                                                 .padding(start = 24.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
                                         ) {
-                                            Checkbox(
+                                            GlassCheckbox(
                                                 checked = isChecked,
-                                                onCheckedChange = { onToggleFile(candidate.file.id) },
-                                                colors = CheckboxDefaults.colors(
-                                                    checkedColor = palette.primary,
-                                                    checkmarkColor = palette.onPrimaryButton
-                                                )
+                                                onCheckedChange = { onToggleFile(candidate.file.id) }
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Column(modifier = Modifier.weight(1f)) {
@@ -1113,19 +1076,20 @@ fun CleanScreen(
         val nonReversiblePickerOrCacheCount = selectedFiles.size - reversibleCount
         val permanentCount = nonReversiblePickerOrCacheCount
 
-        AlertDialog(
+        val isPermanentAction = !useSafeTrashVault || permanentCount > 0
+        val dialogTitle = when {
+            reversibleCount > 0 && permanentCount == 0 -> "Move selected items to Safe Trash?"
+            reversibleCount > 0 && permanentCount > 0 -> "Move to Safe Trash & delete cache/picker items?"
+            else -> "Delete selected items permanently?"
+        }
+
+        GlassDialog(
             onDismissRequest = { showCleanConfirmDialog = false },
-            title = {
-                Text(
-                    text = when {
-                        reversibleCount > 0 && permanentCount == 0 -> "Move selected items to Safe Trash?"
-                        reversibleCount > 0 && permanentCount > 0 -> "Move to Safe Trash & delete cache/picker items?"
-                        else -> "Delete selected items permanently?"
-                    },
-                    style = MaterialTheme.typography.titleLarge
-                )
-            },
-            text = {
+            title = dialogTitle,
+            icon = if (isPermanentAction) Icons.Rounded.WarningAmber else Icons.Outlined.DeleteSweep,
+            iconTint = if (isPermanentAction) palette.danger else palette.primary,
+            alert = true,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (hindi) HonestMotivationFormatter.TAGLINE_HI else HonestMotivationFormatter.TAGLINE_EN,
@@ -1145,8 +1109,8 @@ fun CleanScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(palette.glassElevated)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.glassElevated.copy(alpha = 0.65f))
                             .padding(12.dp)
                     ) {
                         Text(
@@ -1179,31 +1143,39 @@ fun CleanScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textMuted
                     )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        showCleanConfirmDialog = false
-                        onCleanSelected()
+                    if (isPermanentAction) {
+                        GlassSlideToConfirm(
+                            label = if (useSafeTrashVault) "Slide to clean" else "Slide to delete",
+                            pendingLabel = "Cleaning…",
+                            successLabel = "Confirmed",
+                            fillColor = palette.danger,
+                            onConfirm = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                showCleanConfirmDialog = false
+                                onCleanSelected()
+                            },
+                            testTagName = "clean_confirm_slide_track"
+                        )
                     }
-                ) {
-                    Text(
-                        text = if (useSafeTrashVault) "Move to Trash" else "Delete permanently",
-                        color = if (useSafeTrashVault) palette.primary else palette.danger,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCleanConfirmDialog = false }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
                 }
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Cancel",
+                variant = GlassDialogActionVariant.DEFAULT,
+                onClick = { showCleanConfirmDialog = false }
+            )
+            GlassDialogAction(
+                text = if (useSafeTrashVault) "Move to Trash" else "Delete",
+                variant = if (isPermanentAction) GlassDialogActionVariant.DESTRUCTIVE else GlassDialogActionVariant.SOLID,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showCleanConfirmDialog = false
+                    onCleanSelected()
+                },
+                testTagName = "clean_confirm_proceed_btn"
+            )
+        }
     }
 }
 
