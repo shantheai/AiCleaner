@@ -124,7 +124,7 @@ fun GlassDialog(
     }
 
     val dialogOptics = remember(palette.isDark) { GlassOptics.forDialog(isDark = palette.isDark) }
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(24.dp)
 
     Dialog(
         onDismissRequest = { if (!alert) onDismissRequest() },
@@ -151,7 +151,7 @@ fun GlassDialog(
                     }
                     .liquidGlassLens(
                         shape = shape,
-                        cornerRadiusDp = 28.dp,
+                        cornerRadiusDp = 24.dp,
                         optics = dialogOptics,
                         tintColor = if (palette.isDark) palette.glassSurface else Color.White,
                         accentRimColor = iconTint,

@@ -96,6 +96,7 @@ import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.liquidglass.GlassSlideToConfirm
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
+import com.example.ui.theme.MonoMediumStyle
 import com.example.utils.FormatUtils
 import com.example.utils.HonestMotivationFormatter
 
@@ -279,6 +280,7 @@ fun CleanScreen(
                         GlassGroupAction(
                             id = "safe_trash",
                             label = if (trashItemCount > 0) "Safe Trash ($trashItemCount)" else "Safe Trash",
+                            selected = true,
                             testTagName = "clean_safe_trash_pill",
                             onClick = onOpenTrashVault
                         )
@@ -334,20 +336,10 @@ fun CleanScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (useGlass) {
-                                            Modifier.deepLiquidGlassSurface(
-                                                shape = RoundedCornerShape(18.dp),
-                                                elevated = modeSwitchedSinceLastScan
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(18.dp))
-                                                .background(palette.glassElevated)
-                                                .border(0.5.dp, palette.glassBorder, RoundedCornerShape(18.dp))
-                                        }
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(palette.glassSurface.copy(alpha = if (palette.isDark) 0.65f else 0.85f))
+                                    .border(1.dp, palette.dividerColor, RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     text = if (modeSwitchedSinceLastScan) {
@@ -363,7 +355,7 @@ fun CleanScreen(
                                             hindi
                                         )
                                     },
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = if (modeSwitchedSinceLastScan) palette.textPrimary else palette.textMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -377,21 +369,21 @@ fun CleanScreen(
                                         .minimumInteractiveComponentSize()
                                         .clip(pillShape)
                                         .background(
-                                            if (modeSwitchedSinceLastScan) palette.primary else palette.primary.copy(alpha = 0.14f)
+                                            if (modeSwitchedSinceLastScan) palette.primaryContainer else Color.Transparent
                                         )
                                         .clickable(onClick = onStartScan)
-                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .padding(horizontal = if (modeSwitchedSinceLastScan) 12.dp else 6.dp, vertical = 6.dp)
                                         .testTag("clean_mode_switch_rescan_btn")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Refresh,
                                         contentDescription = null,
                                         tint = if (modeSwitchedSinceLastScan) palette.onPrimaryButton else palette.primary,
-                                        modifier = Modifier.size(15.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = FormatUtils.bilingual("Re-scan", "फिर से स्कैन", hindi),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        text = FormatUtils.bilingual("Scan again", "फिर से स्कैन", hindi),
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = if (modeSwitchedSinceLastScan) palette.onPrimaryButton else palette.primary,
                                         maxLines = 1,
                                         softWrap = false
@@ -557,7 +549,7 @@ fun CleanScreen(
                                             group.onOpenDetail()
                                         }
                                     }
-                                    .padding(start = 6.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+                                    .padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                                     .testTag("clean_checklist_${group.id}")
                             ) {
                                 GlassCheckbox(
@@ -568,54 +560,42 @@ fun CleanScreen(
                                     },
                                     testTagName = "clean_checkbox_${group.id}"
                                 )
-                                CleanChecklistIconBadge(
-                                    icon = group.icon,
-                                    useGlass = useGlass,
-                                    tint = palette.textPrimary
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = group.icon,
+                                    contentDescription = null,
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = group.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = palette.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (scanResult.hasCompletedScan && group.files.isNotEmpty()) {
-                                        Text(
-                                            text = "$selectedInGroup of ${group.files.size} selected",
-                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                            color = palette.textMuted,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (scanResult.hasCompletedScan) {
-                                        FormatUtils.formatBytes(totalBytes)
+                                    val subText = if (scanResult.hasCompletedScan) {
+                                        "${FormatUtils.formatBytes(totalBytes)} · ${group.files.size} ${FormatUtils.bilingual("files", "फ़ाइलें", hindi)}"
                                     } else {
                                         "—"
-                                    },
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = if (selectedInGroup > 0) palette.primary else palette.textMuted,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                if (group.files.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                        contentDescription = if (isExpanded) "Collapse ${group.title}" else "Expand ${group.title}",
-                                        tint = palette.textMuted,
-                                        modifier = Modifier.size(18.dp)
+                                    }
+                                    Text(
+                                        text = subText,
+                                        style = MonoMediumStyle,
+                                        color = palette.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = if (isExpanded) "Collapse ${group.title}" else "Expand ${group.title}",
+                                    tint = palette.textMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
 
                             AnimatedVisibility(visible = isExpanded && group.files.isNotEmpty()) {
@@ -683,7 +663,7 @@ fun CleanScreen(
                                 }
                             }
 
-                            NativeInsetDivider(startIndent = 56.dp)
+                            NativeInsetDivider()
                         }
 
                         // App cache (Guided — opens Android App Info)
@@ -696,41 +676,43 @@ fun CleanScreen(
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                                 .testTag("clean_checklist_app_cache")
                         ) {
-                            CleanChecklistIconBadge(
-                                icon = Icons.Outlined.Apps,
-                                useGlass = useGlass,
-                                tint = palette.textPrimary
+                            Icon(
+                                imageVector = Icons.Outlined.Apps,
+                                contentDescription = null,
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = "App cache",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = FormatUtils.bilingual("App cache", "ऐप कैश", hindi),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (totalAppCacheBytes > 0L) {
+                                        "Guided · ${FormatUtils.formatBytes(totalAppCacheBytes)}"
+                                    } else {
+                                        "Guided"
+                                    },
+                                    style = MonoMediumStyle,
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (totalAppCacheBytes > 0L) FormatUtils.formatBytes(totalAppCacheBytes) else "Guided",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = palette.textMuted,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = palette.textMuted.copy(alpha = 0.75f),
-                                modifier = Modifier.size(18.dp)
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        NativeInsetDivider(startIndent = 56.dp)
+                        NativeInsetDivider()
 
                         // Empty folders
                         Row(
@@ -744,43 +726,65 @@ fun CleanScreen(
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                                 .testTag("clean_checklist_empty_folders")
                         ) {
-                            CleanChecklistIconBadge(
-                                icon = Icons.Outlined.FolderOff,
-                                useGlass = useGlass,
-                                tint = palette.textPrimary
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = "Empty folders",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (scanResult.hasCompletedScan) "$emptyFoldersCount" else "—",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = palette.textMuted,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                imageVector = Icons.Outlined.FolderOff,
                                 contentDescription = null,
-                                tint = palette.textMuted.copy(alpha = 0.75f),
-                                modifier = Modifier.size(18.dp)
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(22.dp)
                             )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = FormatUtils.bilingual("Empty folders", "खाली फ़ोल्डर", hindi),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (scanResult.hasCompletedScan) {
+                                        "$emptyFoldersCount ${FormatUtils.bilingual("folders", "फ़ोल्डर", hindi)}"
+                                    } else {
+                                        "—"
+                                    },
+                                    style = MonoMediumStyle,
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            if (emptyFoldersCount > 0) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .clip(pillShape)
+                                        .background(palette.iconWellBg)
+                                        .border(1.dp, palette.dividerColor, pillShape)
+                                        .clickable(onClick = onCleanEmptyFolders)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = FormatUtils.bilingual("Sweep", "स्वीप", hindi),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = palette.primary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = palette.textMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
 
                         // Pre-Edit Backups (always REVIEW_FIRST — never auto-selected)
                         if (preEditBackups.isNotEmpty()) {
-                            NativeInsetDivider(startIndent = 56.dp)
+                            NativeInsetDivider()
                             val backupIds = remember(preEditBackups) { preEditBackups.map { it.file.id }.toSet() }
                             val selectedBackups = remember(backupIds, selectedFileIds) { backupIds.count { it in selectedFileIds } }
                             val totalBackupBytes = remember(preEditBackups) { preEditBackups.sumOf { it.file.sizeBytes } }
@@ -899,7 +903,7 @@ fun CleanScreen(
                             }
                         }
 
-                        NativeInsetDivider(startIndent = 56.dp)
+                        NativeInsetDivider()
 
                         // Demystify "Other" quick-entry row
                         val otherBytes = remember(scanResult.files) {
@@ -914,45 +918,84 @@ fun CleanScreen(
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                                 .testTag("clean_checklist_demystify_other")
                         ) {
-                            CleanChecklistIconBadge(
-                                icon = Icons.Outlined.FolderOpen,
-                                useGlass = useGlass,
-                                tint = palette.textPrimary
+                            Icon(
+                                imageVector = Icons.Outlined.FolderOpen,
+                                contentDescription = null,
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = FormatUtils.bilingual("Demystify \"Other\"", "\"अन्य\" स्टोरेज समझें", hindi),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = palette.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = FormatUtils.bilingual("Inspect true formats & why they exist", "वास्तविक फ़ॉर्मेट और कारण जांचें", hindi),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = if (scanResult.hasCompletedScan && otherBytes > 0L) {
+                                        "Inspect · ${FormatUtils.formatBytes(otherBytes)}"
+                                    } else {
+                                        FormatUtils.bilingual("Inspect true formats", "वास्तविक फ़ॉर्मेट जांचें", hindi)
+                                    },
+                                    style = MonoMediumStyle,
                                     color = palette.textMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (scanResult.hasCompletedScan && otherBytes > 0L) FormatUtils.formatBytes(otherBytes) else "Inspect",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = palette.textMuted,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
-                                tint = palette.textMuted.copy(alpha = 0.75f),
-                                modifier = Modifier.size(18.dp)
+                                tint = palette.textMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 4. Dry-Run Simulator Link Row (matching clean.html below checklist sheet)
+                if (scanResult.hasCompletedScan && selectedFiles.isNotEmpty()) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(pillShape)
+                                    .clickable { showDryRunSheet = true }
+                                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                                    .testTag("clean_dry_run_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Science,
+                                    contentDescription = null,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = FormatUtils.bilingual("Preview dry-run summary", "ड्राई-रन सारांश देखें", hindi),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = palette.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = "${selectedFiles.size} ${FormatUtils.bilingual("selected", "चयनित", hindi)}",
+                                style = MonoMediumStyle,
+                                color = palette.textMuted,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -960,7 +1003,7 @@ fun CleanScreen(
             }
         }
 
-        // Single Full-Width Primary CTA Pill Docked Cleanly Above Floating Bottom Bar
+        // Single Full-Width Cobalt Primary CTA Pill Docked Cleanly Above Floating Bottom Bar
         if (!scanProgress.isScanning && !cleanProgress.isCleaning && lastCleanResult == null) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -978,30 +1021,15 @@ fun CleanScreen(
                             )
                         }
                         selectedFiles.isNotEmpty() -> {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                GlassButton(
-                                    text = FormatUtils.bilingual("Dry Run", "ड्राई-रन", hindi),
-                                    icon = Icons.Rounded.Science,
-                                    contentColor = palette.primary,
-                                    height = 52.dp,
-                                    onClick = { showDryRunSheet = true },
-                                    testTagName = "clean_dry_run_btn"
-                                )
-                                GlassCTA(
-                                    text = "${FormatUtils.bilingual("Clean", "साफ़ करें", hindi)} · ${FormatUtils.formatBytes(selectedTotalBytes)}",
-                                    isDanger = !useSafeTrashVault,
-                                    onClick = {
-                                        if (confirmBeforeClean) showCleanConfirmDialog = true
-                                        else onCleanSelected()
-                                    },
-                                    testTagName = "clean_execute_smart_clean_btn",
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                            GlassCTA(
+                                text = "${FormatUtils.bilingual("Clean", "साफ़ करें", hindi)} ${FormatUtils.formatBytes(selectedTotalBytes)}",
+                                isDanger = !useSafeTrashVault,
+                                onClick = {
+                                    if (confirmBeforeClean) showCleanConfirmDialog = true
+                                    else onCleanSelected()
+                                },
+                                testTagName = "clean_execute_smart_clean_btn"
+                            )
                         }
                         else -> {
                             GlassCTA(

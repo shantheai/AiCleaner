@@ -75,11 +75,11 @@ import androidx.compose.runtime.setValue
 import com.example.ui.components.CircularGaugeMeter
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
+import com.example.ui.components.GlassIconWell
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.SegmentedStorageBar
 import com.example.ui.components.StorageBarSegment
-import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.liquidglass.GlassActionButton
 import com.example.ui.liquidglass.GlassActionState
@@ -87,8 +87,8 @@ import com.example.ui.liquidglass.GlassBadge
 import com.example.ui.liquidglass.GlassButton
 import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.BentoCoralBadge
-import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
+import com.example.ui.theme.MonoMediumStyle
 import com.example.utils.FormatUtils
 
 /**
@@ -183,14 +183,14 @@ fun HomeScreen(
     val barSegments = remember(mediaBytes, docsAndDownloadsBytes, otherUsedBytes, scanResult.hasCompletedScan, palette) {
         if (scanResult.hasCompletedScan && (mediaBytes > 0L || docsAndDownloadsBytes > 0L)) {
             listOf(
-                StorageBarSegment("Media", mediaBytes, palette.primary),
+                StorageBarSegment("Media", mediaBytes, palette.primaryContainer),
                 StorageBarSegment("Files", docsAndDownloadsBytes, palette.secondary),
-                StorageBarSegment("System", otherUsedBytes, Color.White.copy(alpha = if (palette.isDark) 0.24f else 0.35f))
+                StorageBarSegment("System", otherUsedBytes, Color(0xFF8D90A0).copy(alpha = if (palette.isDark) 0.50f else 0.45f))
             )
         } else {
             val used = storageSummary.usedBytes.coerceAtLeast(0L)
             if (used > 0L) {
-                listOf(StorageBarSegment("Used", used, palette.primary))
+                listOf(StorageBarSegment("Used", used, palette.primaryContainer))
             } else {
                 emptyList()
             }
@@ -235,7 +235,7 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 20.dp)
+                                .padding(20.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -245,46 +245,76 @@ fun HomeScreen(
                                 CircularGaugeMeter(
                                     title = FormatUtils.bilingual("Storage", "स्टोरेज", hindi),
                                     percent = storageSummary.usedPercent,
-                                    usedLabel = "${FormatUtils.formatBytes(storageSummary.usedBytes)} of ${FormatUtils.formatBytes(storageSummary.totalBytes)}",
+                                    usedLabel = "${FormatUtils.formatBytes(storageSummary.usedBytes)} / ${FormatUtils.formatBytes(storageSummary.totalBytes)}",
                                     secondaryLabel = "",
-                                    accentColor = palette.primary,
+                                    accentColor = palette.primaryContainer,
                                     onClick = onOpenStorage,
                                     testTagName = "home_storage_gauge",
-                                    ringSize = 108.dp,
+                                    ringSize = 112.dp,
                                     modifier = Modifier.weight(1f)
                                 )
 
                                 if (hasRamTelemetry) {
                                     VerticalDivider(
-                                        thickness = 0.5.dp,
-                                        color = if (palette.isDark) Color.White.copy(alpha = 0.10f) else palette.glassBorder,
+                                        thickness = 1.dp,
+                                        color = palette.dividerColor,
                                         modifier = Modifier
-                                            .height(116.dp)
+                                            .height(124.dp)
                                             .padding(horizontal = 4.dp)
                                     )
                                     CircularGaugeMeter(
                                         title = FormatUtils.bilingual("Memory", "मेमोरी", hindi),
                                         percent = ramUsedPercent,
-                                        usedLabel = "${FormatUtils.formatBytes(usedRamBytes)} of ${FormatUtils.formatBytes(deviceHealth.totalRamBytes)}",
+                                        usedLabel = "${FormatUtils.formatBytes(usedRamBytes)} / ${FormatUtils.formatBytes(deviceHealth.totalRamBytes)}",
                                         secondaryLabel = "",
                                         accentColor = palette.secondary,
                                         onClick = onOpenMemoryInspector,
                                         testTagName = "home_ram_row",
-                                        ringSize = 108.dp,
+                                        ringSize = 112.dp,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(18.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             SegmentedStorageBar(
                                 segments = barSegments,
                                 usedFraction = storageSummary.usedPercent / 100f,
-                                height = 8.dp
+                                height = 10.dp
                             )
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "${FormatUtils.bilingual("Media", "मीडिया", hindi)} ${FormatUtils.formatBytes(mediaBytes)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${FormatUtils.bilingual("Files", "फ़ाइलें", hindi)} ${FormatUtils.formatBytes(docsAndDownloadsBytes)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${FormatUtils.bilingual("System", "सिस्टम", hindi)} ${FormatUtils.formatBytes(otherUsedBytes)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             val ctaText = if (scanResult.hasCompletedScan && scanResult.potentiallyRecoverableBytes > 0L) {
                                 "${FormatUtils.bilingual("Clean", "क्लीन करें", hindi)} ${FormatUtils.formatBytes(scanResult.potentiallyRecoverableBytes)}"
@@ -297,7 +327,7 @@ fun HomeScreen(
                                 testTagName = "home_smart_clean_cta"
                             )
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
                             // Secondary Repeatable Scan for Cleanups Pill (users can tap as many times as they want)
                             RepeatableScanPillButton(
@@ -309,10 +339,10 @@ fun HomeScreen(
                             )
 
                             // Honest-Motivation Layer + Transparent Tagline
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
                             HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = if (palette.isDark) Color.White.copy(alpha = 0.08f) else palette.glassBorder
+                                thickness = 1.dp,
+                                color = palette.dividerColor
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Column(
@@ -435,9 +465,20 @@ fun HomeScreen(
                     }
                 }
 
-                // 2. Unified 2x2 Frosted Quick-Hub Grid below the Clean/Scan buttons (Screenshot 2 layout)
+                // 2. Unified 2x2 Frosted Quick-Hub Bento Grid (exact home.html layout)
                 item(key = "home_quick_hub_2x2") {
+                    val tipsSubtitle = if (recommendations.isNotEmpty()) {
+                        FormatUtils.bilingual(
+                            "${recommendations.size} smart insights",
+                            "${recommendations.size} स्मार्ट सुझाव",
+                            hindi
+                        )
+                    } else {
+                        FormatUtils.bilingual("Smart insights", "स्मार्ट सुझाव", hindi)
+                    }
                     HomeQuickHubQuadrantGrid(
+                        sleepSubtitle = FormatUtils.bilingual("Quiet background", "शांत बैकग्राउंड", hindi),
+                        tipsSubtitle = tipsSubtitle,
                         mediaSubtitle = if (scanResult.hasCompletedScan && mediaBytes > 0L) {
                             "+ ${FormatUtils.formatBytes(mediaBytes)}"
                         } else if (scanResult.hasCompletedScan) {
@@ -535,11 +576,14 @@ private fun RepeatableScanPillButton(
 }
 
 /**
- * 4 Separate Floating 2x2 Liquid Glass Bento Cards (Sleep Mode, Tips, Media + X GB, Apps + Y GB)
- * with 12dp breathing gaps and circular frosted icon orbs.
+ * 2x2 Frosted Liquid Glass Bento Cards matching home.html:
+ * 20dp glass-bezel surface, left-aligned vertical layout, 40dp circular GlassIconWell with periwinkle icon,
+ * titleMedium title, and bodySmall / Spline Sans Mono subtitle.
  */
 @Composable
 private fun HomeQuickHubQuadrantGrid(
+    sleepSubtitle: String,
+    tipsSubtitle: String,
     mediaSubtitle: String,
     appsSubtitle: String,
     hindi: Boolean,
@@ -548,6 +592,7 @@ private fun HomeQuickHubQuadrantGrid(
     onOpenMediaOverview: () -> Unit,
     onOpenAppsOverview: () -> Unit
 ) {
+    val palette = LocalGlassPalette.current
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
@@ -560,7 +605,9 @@ private fun HomeQuickHubQuadrantGrid(
         ) {
             HomeQuadrantTile(
                 title = FormatUtils.bilingual("Sleep Mode", "स्लीप मोड", hindi),
-                subtitle = null,
+                subtitle = sleepSubtitle,
+                isMonoSubtitle = false,
+                subtitleColor = palette.textMuted,
                 icon = Icons.Outlined.Speed,
                 testTag = "home_quadrant_sleep_mode",
                 onClick = onOpenSleepMode,
@@ -568,7 +615,9 @@ private fun HomeQuickHubQuadrantGrid(
             )
             HomeQuadrantTile(
                 title = FormatUtils.bilingual("Tips", "सुझाव", hindi),
-                subtitle = null,
+                subtitle = tipsSubtitle,
+                isMonoSubtitle = false,
+                subtitleColor = palette.textMuted,
                 icon = Icons.Outlined.Lightbulb,
                 testTag = "home_quadrant_tips",
                 onClick = onOpenTips,
@@ -583,6 +632,8 @@ private fun HomeQuickHubQuadrantGrid(
             HomeQuadrantTile(
                 title = FormatUtils.bilingual("Media", "मीडिया", hindi),
                 subtitle = mediaSubtitle,
+                isMonoSubtitle = true,
+                subtitleColor = palette.textMuted,
                 icon = Icons.Outlined.PhotoLibrary,
                 testTag = "home_quadrant_media",
                 onClick = onOpenMediaOverview,
@@ -591,6 +642,8 @@ private fun HomeQuickHubQuadrantGrid(
             HomeQuadrantTile(
                 title = FormatUtils.bilingual("Apps", "ऐप्स", hindi),
                 subtitle = appsSubtitle,
+                isMonoSubtitle = true,
+                subtitleColor = palette.textPrimary,
                 icon = Icons.Outlined.Layers,
                 testTag = "home_quadrant_apps",
                 onClick = onOpenAppsOverview,
@@ -604,74 +657,54 @@ private fun HomeQuickHubQuadrantGrid(
 private fun HomeQuadrantTile(
     title: String,
     subtitle: String?,
+    isMonoSubtitle: Boolean,
+    subtitleColor: Color,
     icon: ImageVector,
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val config = LocalGlassConfig.current
-    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-
-    val iconOrbModifier = if (useGlass) {
-        Modifier
-            .size(54.dp)
-            .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
-    } else {
-        Modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(palette.glassElevated)
-            .border(0.75.dp, palette.glassBorder, CircleShape)
-    }
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(if (subtitle != null) 146.dp else 136.dp)
-            .nativeSurfaceTile(cornerRadius = 28.dp)
+            .height(126.dp)
+            .nativeSurfaceTile(cornerRadius = 20.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .padding(16.dp)
             .testTag(testTag)
             .semantics(mergeDescendants = true) {
                 contentDescription = if (!subtitle.isNullOrBlank()) "$title, $subtitle" else title
             }
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = iconOrbModifier
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.textPrimary,
-                modifier = Modifier.size(25.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+        GlassIconWell(
+            icon = icon,
+            tint = palette.primary,
+            containerSize = 40.dp,
+            iconSize = 20.dp
         )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(3.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = palette.textMuted,
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Start
             )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = if (isMonoSubtitle) MonoMediumStyle else MaterialTheme.typography.bodySmall,
+                    color = subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Start
+                )
+            }
         }
     }
 }

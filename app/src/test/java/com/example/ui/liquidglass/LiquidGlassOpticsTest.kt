@@ -122,10 +122,10 @@ class LiquidGlassOpticsTest {
     }
 
     @Test
-    fun defaultThemeMode_isObsidianGlass() {
+    fun defaultThemeMode_isAuroraGlass() {
         val prefs = UserPreferences()
         assertEquals(AppThemeMode.LIQUID_GLASS, prefs.themeMode)
-        assertEquals("Obsidian Glass", prefs.themeMode.displayName)
+        assertEquals("Aurora Glass", prefs.themeMode.displayName)
     }
 
     @Test

@@ -79,18 +79,17 @@ import com.example.ui.liquidglass.GlassDialog
 import com.example.ui.liquidglass.GlassDialogAction
 import com.example.ui.liquidglass.GlassDialogActionVariant
 import com.example.ui.liquidglass.GlassInput
-import com.example.ui.theme.LocalGlassConfig
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.RestoreFromTrash
+import com.example.ui.theme.AmbientCobalt
+import com.example.ui.theme.AmbientViolet
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
 private data class ThemeSwatchOption(
     val mode: AppThemeMode,
     val title: String,
-    val tag: String,
-    val bgStart: Color,
-    val bgEnd: Color,
-    val accent: Color,
-    val isGlassPreview: Boolean
+    val fillColor: Color
 )
 
 /**
@@ -165,57 +164,33 @@ fun SettingsScreen(
         listOf(
             ThemeSwatchOption(
                 mode = AppThemeMode.LIQUID_GLASS,
-                title = "Obsidian Glass",
-                tag = "Default",
-                bgStart = Color(0xFF0B0C0E),
-                bgEnd = Color(0xFF8B2CE0),
-                accent = Color(0xFFFACC15),
-                isGlassPreview = true
+                title = "Aurora Glass",
+                fillColor = AmbientCobalt
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.AMOLED_BLACK,
                 title = "AMOLED Glass",
-                tag = "OLED",
-                bgStart = Color(0xFF000000),
-                bgEnd = Color(0xFF15181E),
-                accent = Color(0xFF60B6FF),
-                isGlassPreview = true
+                fillColor = Color(0xFF0C0E16)
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.OBSIDIAN_AURORA,
                 title = "Midnight Glass",
-                tag = "Glass",
-                bgStart = Color(0xFF0B0F17),
-                bgEnd = Color(0xFF2563EB),
-                accent = Color(0xFF38BDF8),
-                isGlassPreview = true
+                fillColor = AmbientViolet
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.OBSIDIAN_PURE,
-                title = "Soft Graphite",
-                tag = "Glass",
-                bgStart = Color(0xFF14171F),
-                bgEnd = Color(0xFF4F46E5),
-                accent = Color(0xFFA78BFA),
-                isGlassPreview = true
+                title = "Soft Slate",
+                fillColor = Color(0xFF32343D)
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.EMERALD_INTELLIGENCE,
                 title = "Emerald Glass",
-                tag = "Glass",
-                bgStart = Color(0xFF07110E),
-                bgEnd = Color(0xFF0F766E),
-                accent = Color(0xFF5EEAD4),
-                isGlassPreview = true
+                fillColor = Color(0xFF22C55E).copy(alpha = 0.45f)
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.CRYSTAL_LIGHT,
-                title = "Crystal Light",
-                tag = "Light Glass",
-                bgStart = Color(0xFFF3F5F9),
-                bgEnd = Color(0xFFDBEAFE),
-                accent = Color(0xFF10A85B),
-                isGlassPreview = true
+                title = "Crisp Light",
+                fillColor = Color(0xFFFAF8FF)
             )
         )
     }
@@ -236,32 +211,38 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. PERMISSIONS
+                // 1. PERMISSIONS (matching settings.html)
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NativeSectionHeader(FormatUtils.bilingual("Permissions", "अनुमतियां", hindi))
                         NativeGroupedSection {
                             NativeListRow(
                                 title = FormatUtils.bilingual("All files access", "ऑल फ़ाइल्स एक्सेस", hindi),
-                                icon = Icons.Outlined.Storage,
+                                icon = Icons.Outlined.FolderOpen,
                                 iconTint = palette.textPrimary,
                                 trailingText = when {
-                                    !com.example.utils.PermissionHelper.supportsAllFilesAccess() -> "Android 11+ (SAF)"
+                                    !com.example.utils.PermissionHelper.supportsAllFilesAccess() -> "SAF"
                                     preferences.safOnlyMode -> "SAF-only"
-                                    hasFullStorageAccess -> "Allowed"
-                                    else -> "Not granted"
+                                    hasFullStorageAccess -> FormatUtils.bilingual("Granted", "अनुमत", hindi)
+                                    else -> FormatUtils.bilingual("Not granted", "अनुमति नहीं", hindi)
                                 },
-                                trailingTextColor = if (hasFullStorageAccess && !preferences.safOnlyMode) palette.primary else palette.textMuted,
+                                trailingTextColor = if (hasFullStorageAccess && !preferences.safOnlyMode) palette.success else palette.textMuted,
+                                showChevron = false,
                                 onClick = onRequestFullStorageAccess,
                                 testTagName = "settings_full_storage_btn"
                             )
                             NativeInsetDivider()
                             NativeListRow(
-                                title = FormatUtils.bilingual("Linked folders (SAF)", "जुड़े फ़ोल्डर (SAF)", hindi),
-                                icon = Icons.Outlined.FolderOpen,
+                                title = FormatUtils.bilingual("Linked folders", "जुड़े फ़ोल्डर", hindi),
+                                icon = Icons.Outlined.Storage,
                                 iconTint = palette.textPrimary,
-                                trailingText = if (grantedFolders.isNotEmpty()) "${grantedFolders.size} linked" else "Add folder",
-                                trailingTextColor = if (grantedFolders.isNotEmpty()) palette.primary else palette.textMuted,
+                                trailingText = if (grantedFolders.isNotEmpty()) {
+                                    "${grantedFolders.size} ${FormatUtils.bilingual("folders", "फ़ोल्डर", hindi)}"
+                                } else {
+                                    FormatUtils.bilingual("Add folder", "फ़ोल्डर जोड़ें", hindi)
+                                },
+                                trailingTextColor = palette.textMuted,
+                                showChevron = false,
                                 onClick = onGrantFolder,
                                 testTagName = "settings_saf_folder_btn"
                             )
@@ -270,15 +251,20 @@ fun SettingsScreen(
                                 title = FormatUtils.bilingual("Usage access", "उपयोग एक्सेस", hindi),
                                 icon = Icons.Outlined.QueryStats,
                                 iconTint = palette.textPrimary,
-                                trailingText = if (hasUsageAccess) "Allowed" else "Optional",
-                                trailingTextColor = if (hasUsageAccess) palette.primary else palette.textMuted,
+                                trailingText = if (hasUsageAccess) {
+                                    FormatUtils.bilingual("Granted", "अनुमत", hindi)
+                                } else {
+                                    FormatUtils.bilingual("Optional", "वैकल्पिक", hindi)
+                                },
+                                trailingTextColor = if (hasUsageAccess) palette.success else palette.textMuted,
+                                showChevron = false,
                                 onClick = onRequestUsageAccess,
                                 testTagName = "settings_usage_access_btn"
                             )
                             NativeInsetDivider()
                             NativeListRow(
                                 title = FormatUtils.bilingual("Privacy & data", "गोपनीयता और डेटा", hindi),
-                                icon = Icons.Outlined.VerifiedUser,
+                                icon = Icons.Outlined.Shield,
                                 iconTint = palette.textPrimary,
                                 onClick = onOpenPrivacyCenter,
                                 testTagName = "settings_open_privacy_center"
@@ -287,35 +273,33 @@ fun SettingsScreen(
                     }
                 }
 
-                // 2. SAFETY
+                // 2. SAFETY (matching settings.html)
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NativeSectionHeader(FormatUtils.bilingual("Safety", "सुरक्षा", hindi))
                         NativeGroupedSection {
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Move to Safe Trash", "सेफ़ ट्रैश में ले जाएं", hindi),
+                                subtitle = FormatUtils.bilingual("Keep deleted files recoverable", "हटाई गई फ़ाइलें सुरक्षित रखें", hindi),
+                                icon = Icons.Outlined.RestoreFromTrash,
+                                iconTint = palette.textPrimary,
                                 checked = preferences.useSafeTrashVault,
                                 onCheckedChange = onToggleSafeTrashVault,
                                 testTagName = "toggle_safe_trash"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
-                            // Retention: recessed Liquid Glass 7d | 15d | 30d capsule pill
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            NativeInsetDivider()
+                            // Safe Trash retention: full-width 7d | 15d | 30d recessed pill
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .minimumInteractiveComponentSize()
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Text(
-                                    text = FormatUtils.bilingual("Retention", "अवधि", hindi),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = if (preferences.useSafeTrashVault) palette.textPrimary else palette.textMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = FormatUtils.bilingual("Safe Trash retention", "सेफ़ ट्रैश अवधि", hindi),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textMuted
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
                                 LiquidGlassSegmentedControl(
                                     options = listOf("7d", "15d", "30d"),
                                     selectedIndex = when (preferences.trashRetentionDays) {
@@ -324,30 +308,34 @@ fun SettingsScreen(
                                         else -> 2
                                     },
                                     enabled = preferences.useSafeTrashVault,
+                                    fullWidth = true,
                                     testTags = listOf("trash_retention_7d", "trash_retention_15d", "trash_retention_30d"),
                                     onSelect = { idx ->
                                         onSelectTrashRetentionDays(listOf(7, 15, 30)[idx])
                                     }
                                 )
                             }
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeListRow(
                                 title = FormatUtils.bilingual("Protected list", "सुरक्षित सूची", hindi),
-                                icon = Icons.Outlined.Shield,
+                                icon = Icons.Outlined.VerifiedUser,
                                 iconTint = palette.textPrimary,
-                                trailingText = if (whitelistCount > 0) "$whitelistCount" else null,
+                                trailingText = "$whitelistCount ${FormatUtils.bilingual("items", "आइटम", hindi)}",
                                 trailingTextColor = palette.textMuted,
+                                showChevron = false,
                                 onClick = onOpenWhitelist,
                                 testTagName = "settings_open_whitelist"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Confirm before clean", "क्लीन से पहले पुष्टि करें", hindi),
+                                icon = Icons.Outlined.CheckCircle,
+                                iconTint = palette.textPrimary,
                                 checked = preferences.confirmBeforeClean,
                                 onCheckedChange = onToggleConfirmBeforeClean,
                                 testTagName = "toggle_confirm_clean"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("App lock", "ऐप लॉक", hindi),
                                 icon = Icons.Outlined.Fingerprint,
@@ -361,16 +349,16 @@ fun SettingsScreen(
                     }
                 }
 
-                // 3. APPEARANCE (Curated 6-Theme Visual Swatch Gallery)
+                // 3. APPEARANCE (6-Theme Visual Swatch Strip, Language, About — NO Liquid Glass Lab)
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NativeSectionHeader(FormatUtils.bilingual("Appearance", "दिखावट", hindi))
                         NativeGroupedSection {
                             Column(
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 16.dp)
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -378,50 +366,45 @@ fun SettingsScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        text = FormatUtils.bilingual("Theme & surface style", "थीम और सरफेस स्टाइल", hindi),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                        text = FormatUtils.bilingual("Liquid Glass theme", "लिक्विड ग्लास थीम", hindi),
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = palette.textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = preferences.themeMode.displayName,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = palette.primary,
                                         maxLines = 1
                                     )
                                 }
 
-                                // 2 x 3 Swatch Grid: 1 Pure AMOLED Glass + 4 Frosted Glass + 1 Normal Light
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    themeSwatches.chunked(2).forEach { pair ->
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            pair.forEach { option ->
-                                                ThemeSwatchTile(
-                                                    option = option,
-                                                    isSelected = preferences.themeMode == option.mode,
-                                                    onClick = { onSelectTheme(option.mode) },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                            if (pair.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
-                                        }
+                                // 6-Column Visual Swatch Strip matching settings.html
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    themeSwatches.forEach { option ->
+                                        ThemeSwatchTile(
+                                            option = option,
+                                            isSelected = preferences.themeMode == option.mode,
+                                            onClick = { onSelectTheme(option.mode) },
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
                                 }
                             }
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeListRow(
                                 title = FormatUtils.bilingual("Language", "भाषा", hindi),
                                 icon = Icons.Outlined.Language,
                                 iconTint = palette.textPrimary,
                                 trailingText = preferences.appLanguage.nativeLabel,
                                 trailingTextColor = palette.textMuted,
+                                showChevron = false,
                                 onClick = { showLanguageDialog = true },
                                 testTagName = "settings_language_row"
                             )
@@ -430,8 +413,6 @@ fun SettingsScreen(
                                 title = "About Ai Cleaner",
                                 icon = Icons.Outlined.Info,
                                 iconTint = palette.textPrimary,
-                                trailingText = "v${BuildConfig.VERSION_NAME}",
-                                trailingTextColor = palette.textMuted,
                                 onClick = onOpenAbout,
                                 testTagName = "settings_open_about_btn"
                             )
@@ -451,7 +432,7 @@ fun SettingsScreen(
                                 onCheckedChange = onToggleReducedTransparency,
                                 testTagName = "toggle_reduced_transparency"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Reduced motion", "कम एनीमेशन", hindi),
                                 subtitle = FormatUtils.bilingual("Minimize orbital and wave animations", "एनीमेशन कम करें", hindi),
@@ -459,7 +440,7 @@ fun SettingsScreen(
                                 onCheckedChange = onToggleReducedMotion,
                                 testTagName = "toggle_reduced_motion"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("High contrast", "उच्च कंट्रास्ट", hindi),
                                 subtitle = FormatUtils.bilingual("Boost borders and label contrast", "बॉर्डर और टेक्स्ट कंट्रास्ट बढ़ाएं", hindi),
@@ -467,7 +448,7 @@ fun SettingsScreen(
                                 onCheckedChange = onToggleHighContrast,
                                 testTagName = "toggle_high_contrast"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Performance mode", "परफॉरमेंस मोड", hindi),
                                 subtitle = FormatUtils.bilingual("Simplify glass blur and glow effects", "ग्लास ब्लर प्रभाव सरल करें", hindi),
@@ -494,7 +475,7 @@ fun SettingsScreen(
                                     onClick = onRequestNotificationPermission,
                                     testTagName = "settings_request_notif_btn"
                                 )
-                                NativeInsetDivider(startIndent = 16.dp)
+                                NativeInsetDivider()
                             }
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Storage 85% alert", "स्टोरेज 85% अलर्ट", hindi),
@@ -502,21 +483,21 @@ fun SettingsScreen(
                                 onCheckedChange = onToggleAlert85,
                                 testTagName = "toggle_alert_85"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Storage 95% critical alert", "स्टोरेज 95% गंभीर अलर्ट", hindi),
                                 checked = preferences.alert95Enabled,
                                 onCheckedChange = onToggleAlert95,
                                 testTagName = "toggle_alert_95"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Weekly storage summary", "साप्ताहिक स्टोरेज सारांश", hindi),
                                 checked = preferences.weeklySummaryEnabled,
                                 onCheckedChange = onToggleWeeklySummary,
                                 testTagName = "toggle_weekly_summary"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("12h background monitor", "12 घंटे बैकग्राउंड मॉनिटर", hindi),
                                 subtitle = FormatUtils.bilingual("Records storage snapshots via JobScheduler", "स्टोरेज स्नैपशॉट रिकॉर्ड करता है", hindi),
@@ -524,7 +505,7 @@ fun SettingsScreen(
                                 onCheckedChange = onToggleScheduledMonitor,
                                 testTagName = "toggle_scheduled_monitor"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeSwitchRow(
                                 title = FormatUtils.bilingual("Duplicate Watch", "डुप्लीकेट वॉच", hindi),
                                 subtitle = FormatUtils.bilingual(
@@ -536,7 +517,7 @@ fun SettingsScreen(
                                 onCheckedChange = onToggleDuplicateWatch,
                                 testTagName = "toggle_duplicate_watch"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeListRow(
                                 title = FormatUtils.bilingual("Check storage alerts now", "अभी स्टोरेज अलर्ट जांचें", hindi),
                                 icon = Icons.Outlined.Tune,
@@ -567,7 +548,7 @@ fun SettingsScreen(
                                 },
                                 testTagName = "settings_export_backup_btn"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeListRow(
                                 title = FormatUtils.bilingual("Import encrypted backup", "एन्क्रिप्टेड बैकअप इम्पोर्ट करें", hindi),
                                 subtitle = FormatUtils.bilingual("Restore from a local .enc backup file", "लोकल .enc फ़ाइल से रीस्टोर करें", hindi),
@@ -580,7 +561,7 @@ fun SettingsScreen(
                                 },
                                 testTagName = "settings_import_backup_btn"
                             )
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                             NativeListRow(
                                 title = FormatUtils.bilingual("Offline AI model update", "ऑफलाइन एआई मॉडल अपडेट", hindi),
                                 subtitle = activeAiModelLabel.ifBlank { "Bundled MobileNet V1 (Quantized)" },
@@ -600,7 +581,7 @@ fun SettingsScreen(
                                 )
                             }
                             if (offlineUpdateState.hasAnyCustomPack) {
-                                NativeInsetDivider(startIndent = 16.dp)
+                                NativeInsetDivider()
                                 NativeListRow(
                                     title = FormatUtils.bilingual("Reset offline updates to bundled", "ऑफलाइन अपडेट रीसेट करें", hindi),
                                     icon = Icons.Outlined.Restore,
@@ -725,96 +706,24 @@ private fun ThemeSwatchTile(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val config = LocalGlassConfig.current
-    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val tileShape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
 
-    val tileModifier = if (useGlass) {
-        modifier.deepLiquidGlassSurface(
-            shape = tileShape,
-            elevated = isSelected,
-            accentBorder = if (isSelected) palette.primary else null,
-            borderWidth = if (isSelected) 1.5.dp else 0.75.dp
-        )
-    } else {
-        modifier
-            .clip(tileShape)
-            .background(if (isSelected) palette.primaryContainer.copy(alpha = 0.55f) else palette.glassElevated)
-            .border(
-                width = if (isSelected) 1.5.dp else 1.dp,
-                color = if (isSelected) palette.primary else palette.glassBorder,
-                shape = tileShape
-            )
-    }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = tileModifier
+    Box(
+        modifier = modifier
             .minimumInteractiveComponentSize()
+            .height(40.dp)
+            .clip(shape)
+            .background(option.fillColor)
+            .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) palette.primary else palette.dividerColor,
+                shape = shape
+            )
             .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp)
             .testTag("theme_${option.mode.id}")
-            .semantics(mergeDescendants = true) {
+            .semantics {
                 selected = isSelected
-                contentDescription = "${option.title}, ${option.tag} theme"
+                contentDescription = option.title
             }
-    ) {
-        // Mini live gradient + frosted lens preview chip
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(option.bgStart, option.bgEnd)
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    color = if (option.isGlassPreview) Color.White.copy(alpha = 0.35f) else Color(0xFFCBD5E1),
-                    shape = CircleShape
-                )
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(option.accent)
-                    .border(
-                        width = 0.75.dp,
-                        color = Color.White.copy(alpha = if (option.isGlassPreview) 0.7f else 0.4f),
-                        shape = CircleShape
-                    )
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = option.title,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                ),
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = option.tag,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isSelected) palette.primary else palette.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (isSelected) {
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = "Selected",
-                tint = palette.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
+    )
 }

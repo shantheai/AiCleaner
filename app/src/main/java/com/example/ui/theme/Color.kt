@@ -3,56 +3,80 @@ package com.example.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Crystal Light Frosted Glass Theme
-val CrystalBg = Color(0xFFF3F5F9)             // Crisp cool neutral light canvas
-val CrystalBgDeep = Color(0xFFEAEEF5)
-val CrystalGlass = Color(0xFFFFFFFF)          // Pure airy frosted glass surface
-val CrystalGlassElevated = Color(0xFFEDF1F7)  // Subtle track / chip / search surface
-val CrystalBorder = Color(0xFFDCE3EE)         // Crisp hairline divider & card border
-val CrystalPrimary = Color(0xFF10A85B)        // Vibrant emerald green primary CTA
-val CrystalPrimaryContainer = Color(0xFFE6F7EE)
-val CrystalOnPrimaryContainer = Color(0xFF0A5C32)
-val CrystalSecondary = Color(0xFF2563EB)      // Clean royal-blue for storage gauges & charts
-val CrystalText = Color(0xFF111827)           // Deep charcoal primary ink
-val CrystalMuted = Color(0xFF5A6577)          // Readable neutral secondary ink
-val CrystalSuccess = Color(0xFF10A85B)        // Semantic emerald success
-val CrystalWarning = Color(0xFFD97706)        // Clean accessible amber warning
-val CrystalDanger = Color(0xFFDC2626)         // Crisp destructive red
+// Light Theme Tokens (from design specification)
+val CrystalBg = Color(0xFFFAF8FF)             // light-background
+val CrystalBgDeep = Color(0xFFF3F3FE)         // light-surface-container-low
+val CrystalGlass = Color(0xFFFFFFFF)          // light-surface-container-lowest
+val CrystalGlassElevated = Color(0xFFEDEDF9)  // light-surface-container
+val CrystalBorder = Color(0xFFC3C6D7)         // light-outline-variant
+val CrystalPrimary = Color(0xFF004AC6)        // light-primary
+val CrystalPrimaryContainer = Color(0xFF2563EB) // light-primary-container
+val CrystalOnPrimaryContainer = Color(0xFFEEEFFF) // light-on-primary-container
+val CrystalSecondary = Color(0xFF495C95)      // light-secondary
+val CrystalText = Color(0xFF191B23)           // light-on-surface
+val CrystalMuted = Color(0xFF434655)          // light-on-surface-variant
+val CrystalSuccess = Color(0xFF22C55E)        // success
+val CrystalWarning = Color(0xFFF59E0B)        // warning
+val CrystalDanger = Color(0xFFBA1A1A)         // light-error
 
-// Obsidian Liquid Glass Accent & Surface Tokens (matched directly to liquidglass.onemorethink.dev)
-val ObsidianCanvas = Color(0xFF0B0C0E)           // Iconic pitch-obsidian dark canvas
-val ObsidianCanvasDeep = Color(0xFF08090B)       // Subtle lower obsidian depth
-val ObsidianSmokeGlass = Color(0xFF191B20)       // Neutral smoked-charcoal frosted veil (zero muddy blue)
-val ObsidianSmokeElevated = Color(0xFF23262E)    // Elevated neutral charcoal glass track/surface
-val ObsidianPillYellow = Color(0xFFFACC15)       // Vivid golden yellow refractive pill
-val ObsidianPillViolet = Color(0xFF8B2CE0)       // Vivid electric violet refractive pill
-val ObsidianPillBlue = Color(0xFF1D6FF2)         // Vivid royal blue refractive pill
-val ObsidianPillOrange = Color(0xFFC44916)       // Warm burnt terracotta refractive pill
+// Aurora Liquid Glass Tokens (exact match to design specification)
+val AuroraDarkCanvas = Color(0xFF11131B)           // dark-background / dark-surface
+val AuroraDarkCanvasLowest = Color(0xFF0C0E16)     // dark-surface-container-lowest
+val AuroraDarkContainerLow = Color(0xFF191B23)     // dark-surface-container-low
+val AuroraDarkContainer = Color(0xFF1D1F27)        // dark-surface-container
+val AuroraDarkContainerHigh = Color(0xFF282A32)    // dark-surface-container-high
+val AuroraDarkContainerHighest = Color(0xFF32343D) // dark-surface-container-highest
+val AuroraOutlineVariant = Color(0xFF434655)       // dark-outline-variant
+val AuroraOutline = Color(0xFF8D90A0)              // dark-outline
 
-val LiquidSkyPrimary = Color(0xFF60B6FF)         // Luminous sky-blue CTA, storage ring & ON switches
-val LiquidSkyPrimaryEnd = Color(0xFF3B9BF6)      // Deeper sky-blue bottom refraction edge
-val LiquidSkyContainer = Color(0x2A60B6FF)
-val LiquidSkyOnContainer = Color(0xFFEAF5FF)
-val LiquidMintSecondary = Color(0xFF5EEAD4)      // Luminous mint-cyan memory ring & bar segment
-val LiquidIceMuted = Color(0xFFA1A7B3)           // Crisp neutral silver-gray secondary labels
-val LiquidFrostText = Color(0xFFFAFAFC)          // Crisp high-contrast pure-white ink
-val LiquidOnSkyButton = Color(0xFF061320)        // High-contrast ink on luminous sky-blue CTA
+// Ambient Refraction Orbs (exact design tokens)
+val AmbientGold = Color(0xFFEAB308)                // ambient-gold
+val AmbientViolet = Color(0xFF6E329B)              // ambient-violet
+val AmbientCobalt = Color(0xFF1B55B9)              // ambient-cobalt
+val AmbientAmber = Color(0xFF9A431B)               // ambient-amber
 
-val StatusSuccess = Color(0xFF4ADE80)            // Accessible emerald mint on dark
-val StatusWarning = Color(0xFFFBBF24)            // Accessible amber on dark
-val StatusDanger = Color(0xFFF87171)             // Accessible coral red on dark
+// Backwards-compatible aliases kept for any internal references
+val ObsidianCanvas = AuroraDarkCanvas
+val ObsidianCanvasDeep = AuroraDarkCanvasLowest
+val ObsidianSmokeGlass = AuroraDarkContainer
+val ObsidianSmokeElevated = AuroraDarkContainerHigh
+val ObsidianPillYellow = AmbientGold
+val ObsidianPillViolet = AmbientViolet
+val ObsidianPillBlue = AmbientCobalt
+val ObsidianPillOrange = AmbientAmber
+
+val AuroraPrimaryPeriwinkle = Color(0xFFB4C5FF)    // dark-primary / dark-secondary (icons, links, memory ring)
+val AuroraPrimaryCobalt = Color(0xFF2563EB)        // dark-primary-container (CTAs, switches, checkboxes, storage ring)
+val AuroraPrimaryCobaltDeep = Color(0xFF1D4ED8)    // glass-cta-bezel bottom gradient stop
+val AuroraOnPrimaryContainer = Color(0xFFEEEFFF)   // dark-on-primary-container
+val AuroraTertiaryPeach = Color(0xFFFFB596)        // dark-tertiary
+val AuroraTextPrimary = Color(0xFFE1E2ED)          // dark-on-surface
+val AuroraTextMuted = Color(0xFFC3C6D7)            // dark-on-surface-variant
+
+val LiquidSkyPrimary = AuroraPrimaryPeriwinkle
+val LiquidSkyPrimaryEnd = AuroraPrimaryCobaltDeep
+val LiquidSkyContainer = AuroraPrimaryCobalt
+val LiquidSkyOnContainer = AuroraOnPrimaryContainer
+val LiquidMintSecondary = AuroraPrimaryPeriwinkle
+val LiquidIceMuted = AuroraTextMuted
+val LiquidFrostText = AuroraTextPrimary
+val LiquidOnSkyButton = AuroraOnPrimaryContainer
+
+val StatusSuccess = Color(0xFF22C55E)              // success
+val StatusWarning = Color(0xFFF59E0B)              // warning
+val StatusDanger = Color(0xFFFFB4AB)               // dark-error
 
 // Distinct semantic chart accents harmonized for dark glass & light themes
-val ChartVioletDark = Color(0xFFA78BFA)          // Luminous frosted violet for Videos slice (dark)
-val ChartVioletLight = Color(0xFF7C3AED)         // High-contrast violet for Videos slice (light)
+val ChartVioletDark = Color(0xFFA78BFA)
+val ChartVioletLight = Color(0xFF7C3AED)
 
 // Apps Overview vibrant bento accents (layered inside Liquid Glass shells)
-val BentoEmeraldSurface = Color(0xFF43C884)      // Vibrant emerald Installed card & Grant Access CTA
-val BentoEmeraldOnSurface = Color(0xFF071A11)    // High-contrast dark ink on vibrant emerald
-val BentoAmberSurface = Color(0xFFF5A623)        // Warm vibrant amber-gold App Storage % card
-val BentoAmberOnSurface = Color(0xFF1F1302)      // High-contrast dark ink on vibrant amber
-val BentoCoralBadge = Color(0xFFF05568)          // Crisp coral metric badge & high-usage bar peak
-val BentoCoralOnBadge = Color(0xFFFFFFFF)        // High-contrast white ink on coral badge
+val BentoEmeraldSurface = Color(0xFF22C55E)
+val BentoEmeraldOnSurface = Color(0xFF071A11)
+val BentoAmberSurface = Color(0xFFF59E0B)
+val BentoAmberOnSurface = Color(0xFF1F1302)
+val BentoCoralBadge = Color(0xFFF05568)
+val BentoCoralOnBadge = Color(0xFFFFFFFF)
 
 @Immutable
 data class GlassPalette(
@@ -79,12 +103,17 @@ data class GlassPalette(
     val textPrimary: Color,
     val textMuted: Color,
     val onPrimaryButton: Color,
-    val navBarSurface: Color
+    val navBarSurface: Color,
+    val dividerColor: Color = Color(0x66434655),
+    val iconWellBg: Color = Color(0xCC282A32),
+    val ctaStart: Color = Color(0xE62563EB),
+    val ctaEnd: Color = Color(0xDB1D4ED8),
+    val ctaBorder: Color = Color(0xA6B4C5FF)
 )
 
 /**
- * 1. Crystal Light Liquid Glass Theme:
- * Crisp light canvas (#F3F5F9) with soft luminous pastel drifting pills and shadow-lifted clear glass.
+ * 1. Crisp Light Liquid Glass Theme (Swatch 6):
+ * Airy #FAF8FF canvas with soft translucent pastel orbs, crisp white frosted cards, and Cobalt Blue primary CTAs.
  */
 val CrystalLightPalette = GlassPalette(
     isDark = false,
@@ -92,7 +121,7 @@ val CrystalLightPalette = GlassPalette(
     bgTop = CrystalBg,
     bgBottom = CrystalBgDeep,
     auroraPrimary = Color(0xFF60A5FA),
-    auroraSecondary = Color(0xFF34D399),
+    auroraSecondary = Color(0xFFA78BFA),
     backdropPills = listOf(
         Color(0xFFFDE047),
         Color(0xFFC084FC),
@@ -104,24 +133,28 @@ val CrystalLightPalette = GlassPalette(
     glassBorder = CrystalBorder,
     glassHighlight = Color(0xFFFFFFFF),
     primary = CrystalPrimary,
-    primaryEnd = CrystalPrimary,
+    primaryEnd = Color(0xFF1D4ED8),
     primaryContainer = CrystalPrimaryContainer,
     onPrimaryContainer = CrystalOnPrimaryContainer,
     secondary = CrystalSecondary,
-    accentMagenta = Color(0xFF8B5CF6),
+    accentMagenta = Color(0xFF943700),
     success = CrystalSuccess,
     warning = CrystalWarning,
     danger = CrystalDanger,
     textPrimary = CrystalText,
     textMuted = CrystalMuted,
     onPrimaryButton = Color.White,
-    navBarSurface = Color(0xEBFFFFFF)
+    navBarSurface = Color(0xEBFFFFFF),
+    dividerColor = Color(0x80C3C6D7),
+    iconWellBg = Color(0xFFE7E7F3),
+    ctaStart = Color(0xF02563EB),
+    ctaEnd = Color(0xE6004AC6),
+    ctaBorder = Color(0x8093C5FD)
 )
 
 /**
- * 2. Pure AMOLED Frosted Liquid Glass:
- * True #000000 OLED black canvas for maximum contrast & zero background pixel draw, paired with
- * crisp smoked obsidian glass cards and razor-sharp silver-white specular rims.
+ * 2. AMOLED Glass (Swatch 2):
+ * Pure #000000 OLED black canvas with high-contrast smoked glass bezels and cobalt-blue CTAs.
  */
 val AmoledBlackPalette = GlassPalette(
     isDark = true,
@@ -131,167 +164,191 @@ val AmoledBlackPalette = GlassPalette(
     auroraPrimary = Color(0xFF000000),
     auroraSecondary = Color(0xFF000000),
     backdropPills = emptyList(),
-    glassSurface = Color(0xFF121418),
-    glassElevated = Color(0xFF1C1F26),
-    glassBorder = Color(0x38FFFFFF),
-    glassHighlight = Color(0x66FFFFFF),
-    primary = LiquidSkyPrimary,
-    primaryEnd = LiquidSkyPrimaryEnd,
-    primaryContainer = LiquidSkyContainer,
-    onPrimaryContainer = LiquidSkyOnContainer,
-    secondary = LiquidMintSecondary,
-    accentMagenta = Color(0xFFA78BFA),
+    glassSurface = Color(0xFF12141B),
+    glassElevated = Color(0xFF1D202A),
+    glassBorder = Color(0x45FFFFFF),
+    glassHighlight = Color(0x75FFFFFF),
+    primary = AuroraPrimaryPeriwinkle,
+    primaryEnd = AuroraPrimaryCobaltDeep,
+    primaryContainer = AuroraPrimaryCobalt,
+    onPrimaryContainer = AuroraOnPrimaryContainer,
+    secondary = AuroraPrimaryPeriwinkle,
+    accentMagenta = AuroraTertiaryPeach,
     success = StatusSuccess,
     warning = StatusWarning,
     danger = StatusDanger,
-    textPrimary = LiquidFrostText,
-    textMuted = LiquidIceMuted,
-    onPrimaryButton = LiquidOnSkyButton,
-    navBarSurface = Color(0xE80A0C0F)
+    textPrimary = AuroraTextPrimary,
+    textMuted = AuroraTextMuted,
+    onPrimaryButton = AuroraOnPrimaryContainer,
+    navBarSurface = Color(0xEA080A0F),
+    dividerColor = Color(0x66434655),
+    iconWellBg = Color(0xCC1E2029),
+    ctaStart = Color(0xE62563EB),
+    ctaEnd = Color(0xDB1D4ED8),
+    ctaBorder = Color(0xA6B4C5FF)
 )
 
 /**
- * 3. Obsidian Liquid Glass (Default — matched strictly to liquidglass.onemorethink.dev):
- * Deep #0B0C0E obsidian canvas with vivid Golden Yellow, Electric Violet, Royal Blue, and
- * Burnt Terracotta drifting pills that visibly blur inside neutral smoked-charcoal glass
- * cards and refract/stretch along every curved bezel rim.
+ * 3. Aurora Glass (Default — Swatch 1, exact match to the user's 7 HTML design files):
+ * Midnight slate #11131B canvas with Cobalt, Violet, Amber, and Gold blurred ambient orbs,
+ * diagonal frosted `.glass-bezel` panes, `#2563EB` Cobalt CTAs/switches/gauges, and `#B4C5FF` periwinkle icons.
  */
 val LiquidGlassPalette = GlassPalette(
     isDark = true,
     isLiquidGlass = true,
-    bgTop = ObsidianCanvas,
-    bgBottom = ObsidianCanvasDeep,
-    auroraPrimary = ObsidianPillBlue,
-    auroraSecondary = ObsidianPillViolet,
+    bgTop = AuroraDarkCanvas,
+    bgBottom = AuroraDarkCanvasLowest,
+    auroraPrimary = AmbientCobalt,
+    auroraSecondary = AmbientViolet,
     backdropPills = listOf(
-        ObsidianPillYellow,
-        ObsidianPillViolet,
-        ObsidianPillBlue,
-        ObsidianPillOrange
+        AmbientGold,
+        AmbientViolet,
+        AmbientCobalt,
+        AmbientAmber
     ),
-    glassSurface = ObsidianSmokeGlass,
-    glassElevated = ObsidianSmokeElevated,
-    glassBorder = Color(0x42FFFFFF),
-    glassHighlight = Color(0x78FFFFFF),
-    primary = LiquidSkyPrimary,
-    primaryEnd = LiquidSkyPrimaryEnd,
-    primaryContainer = LiquidSkyContainer,
-    onPrimaryContainer = LiquidSkyOnContainer,
-    secondary = LiquidMintSecondary,
-    accentMagenta = Color(0xFFA78BFA),
+    glassSurface = AuroraDarkContainer,
+    glassElevated = AuroraDarkContainerHigh,
+    glassBorder = Color(0x47FFFFFF),      // rgba(255, 255, 255, 0.28)
+    glassHighlight = Color(0x75FFFFFF),   // rgba(255, 255, 255, 0.46)
+    primary = AuroraPrimaryPeriwinkle,
+    primaryEnd = AuroraPrimaryCobaltDeep,
+    primaryContainer = AuroraPrimaryCobalt,
+    onPrimaryContainer = AuroraOnPrimaryContainer,
+    secondary = AuroraPrimaryPeriwinkle,
+    accentMagenta = AuroraTertiaryPeach,
     success = StatusSuccess,
     warning = StatusWarning,
     danger = StatusDanger,
-    textPrimary = LiquidFrostText,
-    textMuted = LiquidIceMuted,
-    onPrimaryButton = LiquidOnSkyButton,
-    navBarSurface = Color(0xD814161B)
+    textPrimary = AuroraTextPrimary,
+    textMuted = AuroraTextMuted,
+    onPrimaryButton = AuroraOnPrimaryContainer,
+    navBarSurface = Color(0xCC141620),
+    dividerColor = Color(0x66434655),     // dark-outline-variant/40
+    iconWellBg = Color(0xCC282A32),       // dark-surface-container-high/80
+    ctaStart = Color(0xE62563EB),         // rgba(37, 99, 235, 0.90)
+    ctaEnd = Color(0xDB1D4ED8),           // rgba(29, 78, 216, 0.86)
+    ctaBorder = Color(0xA6B4C5FF)         // rgba(180, 197, 255, 0.65)
 )
 
 /**
- * 4. Midnight Slate Liquid Glass:
- * Deep slate-obsidian (#0B0F17) with vivid cobalt, sky-blue, indigo, and cyan refracting pills.
+ * 4. Midnight Glass (Swatch 3):
+ * Deep violet-tinted midnight slate with luminous violet, indigo, cobalt, and lavender refraction orbs.
  */
 val ObsidianAuroraPalette = GlassPalette(
     isDark = true,
     isLiquidGlass = true,
-    bgTop = Color(0xFF0B0F17),
-    bgBottom = Color(0xFF080C13),
-    auroraPrimary = Color(0xFF2563EB),
-    auroraSecondary = Color(0xFF38BDF8),
+    bgTop = Color(0xFF0E101A),
+    bgBottom = Color(0xFF090B14),
+    auroraPrimary = Color(0xFF6E329B),
+    auroraSecondary = Color(0xFF4F46E5),
     backdropPills = listOf(
-        Color(0xFF38BDF8),
-        Color(0xFF6366F1),
+        Color(0xFF8B5CF6),
+        Color(0xFF6E329B),
         Color(0xFF2563EB),
-        Color(0xFF0EA5E9)
+        Color(0xFF4338CA)
     ),
-    glassSurface = Color(0xFF151923),
-    glassElevated = Color(0xFF1F2533),
-    glassBorder = Color(0x3DFFFFFF),
-    glassHighlight = Color(0x6EFFFFFF),
-    primary = LiquidSkyPrimary,
-    primaryEnd = LiquidSkyPrimaryEnd,
-    primaryContainer = LiquidSkyContainer,
-    onPrimaryContainer = LiquidSkyOnContainer,
-    secondary = LiquidMintSecondary,
-    accentMagenta = Color(0xFF818CF8),
+    glassSurface = Color(0xFF1A1B29),
+    glassElevated = Color(0xFF25273A),
+    glassBorder = Color(0x47FFFFFF),
+    glassHighlight = Color(0x73FFFFFF),
+    primary = Color(0xFFC4B5FD),
+    primaryEnd = Color(0xFF5B21B6),
+    primaryContainer = Color(0xFF6D28D9),
+    onPrimaryContainer = Color(0xFFF5F3FF),
+    secondary = AuroraPrimaryPeriwinkle,
+    accentMagenta = AuroraTertiaryPeach,
     success = StatusSuccess,
     warning = StatusWarning,
     danger = StatusDanger,
-    textPrimary = LiquidFrostText,
-    textMuted = Color(0xFFA0AEC0),
-    onPrimaryButton = LiquidOnSkyButton,
-    navBarSurface = Color(0xDE10141E)
+    textPrimary = AuroraTextPrimary,
+    textMuted = AuroraTextMuted,
+    onPrimaryButton = Color(0xFFF5F3FF),
+    navBarSurface = Color(0xD4121320),
+    dividerColor = Color(0x664A4B63),
+    iconWellBg = Color(0xCC25273A),
+    ctaStart = Color(0xE67C3AED),
+    ctaEnd = Color(0xDB5B21B6),
+    ctaBorder = Color(0xA6C4B5FD)
 )
 
 /**
- * 5. Soft Graphite Liquid Glass:
- * Airier charcoal-graphite canvas (#14171F) with luminous periwinkle, sky, lavender & teal pills.
+ * 5. Soft Slate (Swatch 4):
+ * Airier neutral graphite-slate (#181B24) with understated cool slate, cobalt, and silver ambient glow.
  */
 val ObsidianPurePalette = GlassPalette(
     isDark = true,
     isLiquidGlass = true,
-    bgTop = Color(0xFF14171F),
-    bgBottom = Color(0xFF10131A),
-    auroraPrimary = Color(0xFF818CF8),
-    auroraSecondary = Color(0xFF60A5FA),
+    bgTop = Color(0xFF181B24),
+    bgBottom = Color(0xFF13161E),
+    auroraPrimary = Color(0xFF475569),
+    auroraSecondary = Color(0xFF3B82F6),
     backdropPills = listOf(
-        Color(0xFF93C5FD),
-        Color(0xFFA78BFA),
-        Color(0xFF60A5FA),
-        Color(0xFF5EEAD4)
+        Color(0xFF64748B),
+        Color(0xFF4F46E5),
+        Color(0xFF3B82F6),
+        Color(0xFF475569)
     ),
-    glassSurface = Color(0xFF212531),
-    glassElevated = Color(0xFF2B303F),
-    glassBorder = Color(0x45FFFFFF),
-    glassHighlight = Color(0x75FFFFFF),
-    primary = Color(0xFF7CC4FF),
-    primaryEnd = Color(0xFF60A5FA),
-    primaryContainer = LiquidSkyContainer,
-    onPrimaryContainer = LiquidSkyOnContainer,
-    secondary = LiquidMintSecondary,
-    accentMagenta = Color(0xFFA5B4FC),
+    glassSurface = Color(0xFF232734),
+    glassElevated = Color(0xFF2E3343),
+    glassBorder = Color(0x4CFFFFFF),
+    glassHighlight = Color(0x78FFFFFF),
+    primary = AuroraPrimaryPeriwinkle,
+    primaryEnd = AuroraPrimaryCobaltDeep,
+    primaryContainer = AuroraPrimaryCobalt,
+    onPrimaryContainer = AuroraOnPrimaryContainer,
+    secondary = Color(0xFFCBD5E1),
+    accentMagenta = AuroraTertiaryPeach,
     success = StatusSuccess,
     warning = StatusWarning,
     danger = StatusDanger,
-    textPrimary = Color(0xFFFFFFFF),
-    textMuted = Color(0xFFB4BDCB),
-    onPrimaryButton = LiquidOnSkyButton,
-    navBarSurface = Color(0xE01A1E28)
+    textPrimary = Color(0xFFF1F5F9),
+    textMuted = Color(0xFFCBD5E1),
+    onPrimaryButton = AuroraOnPrimaryContainer,
+    navBarSurface = Color(0xDC1C202B),
+    dividerColor = Color(0x6652586B),
+    iconWellBg = Color(0xCC2E3343),
+    ctaStart = Color(0xE62563EB),
+    ctaEnd = Color(0xDB1D4ED8),
+    ctaBorder = Color(0xA6B4C5FF)
 )
 
 /**
- * 6. Emerald Obsidian Liquid Glass:
- * Deep pine-obsidian (#07110E) with luminous emerald, cyan, warm amber, and mint pills.
+ * 6. Emerald Glass (Swatch 5):
+ * Deep pine-slate (#0B1412) with emerald, teal, cobalt, and warm gold ambient refraction orbs.
  */
 val EmeraldIntelligencePalette = GlassPalette(
     isDark = true,
     isLiquidGlass = true,
-    bgTop = Color(0xFF07110E),
-    bgBottom = Color(0xFF050D0B),
+    bgTop = Color(0xFF0B1412),
+    bgBottom = Color(0xFF070E0D),
     auroraPrimary = Color(0xFF10B981),
-    auroraSecondary = Color(0xFF06B6D4),
+    auroraSecondary = Color(0xFF0D9488),
     backdropPills = listOf(
-        Color(0xFFF59E0B),
+        Color(0xFFEAB308),
         Color(0xFF10B981),
-        Color(0xFF06B6D4),
+        Color(0xFF0284C7),
         Color(0xFF059669)
     ),
-    glassSurface = Color(0xFF121D19),
-    glassElevated = Color(0xFF1A2A24),
-    glassBorder = Color(0x3DFFFFFF),
-    glassHighlight = Color(0x6EFFFFFF),
-    primary = LiquidMintSecondary,
-    primaryEnd = Color(0xFF34D399),
-    primaryContainer = Color(0x2A5EEAD4),
-    onPrimaryContainer = Color(0xFFD8FFF7),
-    secondary = LiquidSkyPrimary,
-    accentMagenta = Color(0xFF6EE7B7),
+    glassSurface = Color(0xFF14211D),
+    glassElevated = Color(0xFF1E2F2A),
+    glassBorder = Color(0x45FFFFFF),
+    glassHighlight = Color(0x70FFFFFF),
+    primary = Color(0xFF6EE7B7),
+    primaryEnd = Color(0xFF047857),
+    primaryContainer = Color(0xFF059669),
+    onPrimaryContainer = Color(0xFFECFDF5),
+    secondary = Color(0xFF93C5FD),
+    accentMagenta = AuroraTertiaryPeach,
     success = StatusSuccess,
     warning = StatusWarning,
     danger = StatusDanger,
-    textPrimary = LiquidFrostText,
-    textMuted = Color(0xFF9EBDB3),
-    onPrimaryButton = Color(0xFF042016),
-    navBarSurface = Color(0xDE0C1714)
+    textPrimary = Color(0xFFE6F4EF),
+    textMuted = Color(0xFFA7C4BA),
+    onPrimaryButton = Color(0xFFECFDF5),
+    navBarSurface = Color(0xD80D1815),
+    dividerColor = Color(0x66345248),
+    iconWellBg = Color(0xCC1E2F2A),
+    ctaStart = Color(0xE610B981),
+    ctaEnd = Color(0xDB059669),
+    ctaBorder = Color(0xA66EE7B7)
 )

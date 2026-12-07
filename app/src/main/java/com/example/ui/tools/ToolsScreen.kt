@@ -101,7 +101,8 @@ fun ToolsScreen(
                             NativeListRow(
                                 title = FormatUtils.bilingual("Speed test", "स्पीड टेस्ट", hindi),
                                 icon = Icons.Outlined.Speed,
-                                iconTint = palette.textPrimary,
+                                iconTint = palette.primary,
+                                useIconWell = true,
                                 onClick = onOpenDeviceHealth,
                                 testTagName = "tools_device_health"
                             )
@@ -109,7 +110,8 @@ fun ToolsScreen(
                             NativeListRow(
                                 title = FormatUtils.bilingual("Battery & charging", "बैटरी और चार्जिंग", hindi),
                                 icon = Icons.Outlined.BatteryChargingFull,
-                                iconTint = palette.textPrimary,
+                                iconTint = palette.primary,
+                                useIconWell = true,
                                 onClick = onOpenChargingStudio,
                                 testTagName = "tools_charging_studio"
                             )
@@ -125,7 +127,8 @@ fun ToolsScreen(
                             NativeListRow(
                                 title = FormatUtils.bilingual("Permission & EXIF audit", "अनुमति और EXIF ऑडिट", hindi),
                                 icon = Icons.Outlined.VerifiedUser,
-                                iconTint = palette.textPrimary,
+                                iconTint = palette.primary,
+                                useIconWell = true,
                                 onClick = onOpenSecurityAudit,
                                 testTagName = "tools_security_audit"
                             )
@@ -133,7 +136,8 @@ fun ToolsScreen(
                             NativeListRow(
                                 title = FormatUtils.bilingual("APK & link check", "APK और लिंक जाँच", hindi),
                                 icon = Icons.Outlined.Security,
-                                iconTint = palette.textPrimary,
+                                iconTint = palette.primary,
+                                useIconWell = true,
                                 onClick = onOpenThreatLab,
                                 testTagName = "tools_threat_lab"
                             )
@@ -141,7 +145,8 @@ fun ToolsScreen(
                             NativeListRow(
                                 title = FormatUtils.bilingual("Private vault", "निजी वॉल्ट", hindi),
                                 icon = Icons.Outlined.Lock,
-                                iconTint = palette.textPrimary,
+                                iconTint = palette.primary,
+                                useIconWell = true,
                                 trailingText = if (vaultItemCount > 0) "$vaultItemCount" else null,
                                 trailingTextColor = palette.textMuted,
                                 onClick = onOpenPrivateVault,
@@ -159,17 +164,21 @@ fun ToolsScreen(
                             NativeListRow(
                                 title = FormatUtils.bilingual("Scheduled clean", "शेड्यूल्ड क्लीन", hindi),
                                 icon = Icons.Outlined.AutoMode,
-                                iconTint = palette.textPrimary,
-                                trailingText = if (automationRuleCount > 0) "$automationRuleCount" else null,
+                                iconTint = palette.primary,
+                                useIconWell = true,
+                                trailingText = if (automationRuleCount > 0) {
+                                    "$automationRuleCount ${FormatUtils.bilingual("rules", "नियम", hindi)}"
+                                } else null,
                                 trailingTextColor = palette.textMuted,
                                 onClick = onOpenAutomationCenter,
                                 testTagName = "tools_automation_center"
                             )
                             NativeInsetDivider()
                             NativeListRow(
-                                title = FormatUtils.bilingual("History & reports", "हिस्ट्री और रिपोर्ट्स", hindi),
+                                title = FormatUtils.bilingual("Cleaning history", "सफाई इतिहास", hindi),
                                 icon = Icons.Outlined.History,
-                                iconTint = palette.textPrimary,
+                                iconTint = palette.primary,
+                                useIconWell = true,
                                 onClick = onOpenCleaningHistory,
                                 testTagName = "tools_cleaning_history"
                             )

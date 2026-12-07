@@ -162,7 +162,7 @@ fun LiquidGlassBackground(
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 24.dp,
     elevated: Boolean = false,
     accentBorder: Color? = null,
     onClick: (() -> Unit)? = null,
@@ -173,9 +173,9 @@ fun LiquidGlassCard(
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     val effectiveRadius = if (useGlass) {
-        if (cornerRadius < 28.dp) 28.dp else cornerRadius
+        cornerRadius.coerceIn(16.dp, 28.dp)
     } else {
-        if (cornerRadius > 16.dp) 16.dp else cornerRadius
+        cornerRadius.coerceAtMost(20.dp)
     }
     val shape = RoundedCornerShape(effectiveRadius)
 
@@ -229,7 +229,7 @@ fun GlassHeroCard(
 ) {
     LiquidGlassCard(
         modifier = modifier,
-        cornerRadius = 34.dp,
+        cornerRadius = 24.dp,
         elevated = false,
         accentBorder = null,
         onClick = onClick,
@@ -299,7 +299,38 @@ fun GlassMetricCard(
 }
 
 /**
- * Clean native icon slot — plain crisp vector icon without heavy tinted squircle boxes.
+ * Circular frosted icon well matching the HTML designs (`w-10 h-10` or `w-9 h-9` rounded-full
+ * `bg-dark-surface-container-high/80 border border-dark-outline-variant/50`).
+ */
+@Composable
+fun GlassIconWell(
+    icon: ImageVector,
+    tint: Color? = null,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier,
+    containerSize: Dp = 40.dp,
+    iconSize: Dp = 20.dp
+) {
+    val palette = LocalGlassPalette.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(containerSize)
+            .clip(CircleShape)
+            .background(palette.iconWellBg)
+            .border(1.dp, palette.dividerColor, CircleShape)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint ?: palette.primary,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+/**
+ * Clean icon slot backed by [GlassIconWell] for consistent circular icon framing across secondary screens.
  */
 @Composable
 fun Glass3DIcon(
@@ -307,20 +338,17 @@ fun Glass3DIcon(
     tint: Color,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    containerSize: Dp = 32.dp,
-    iconSize: Dp = 24.dp
+    containerSize: Dp = 36.dp,
+    iconSize: Dp = 20.dp
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier.size(containerSize)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(iconSize)
-        )
-    }
+    GlassIconWell(
+        icon = icon,
+        tint = tint,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        containerSize = containerSize,
+        iconSize = iconSize
+    )
 }
 
 /**
@@ -458,11 +486,11 @@ fun GlassCTA(
     val baseColor = when {
         !enabled -> palette.glassElevated
         isDanger -> palette.danger
-        else -> palette.primary
+        else -> palette.primaryContainer
     }
     val textColor = when {
         !enabled -> palette.textMuted
-        isDanger -> Color.White
+        isDanger -> Color(0xFF690005)
         else -> palette.onPrimaryButton
     }
     GlassButton(
@@ -473,7 +501,7 @@ fun GlassCTA(
         contentColor = textColor,
         icon = icon,
         enabled = enabled,
-        height = 54.dp,
+        height = 52.dp,
         testTagName = testTagName,
         modifier = modifier.fillMaxWidth()
     )
@@ -501,8 +529,8 @@ fun GlassIconButton(
             modifier = modifier
                 .minimumInteractiveComponentSize()
                 .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
-                .size(44.dp)
-                .deepLiquidGlassSurface(shape = CircleShape, elevated = true, cornerRadius = 22.dp)
+                .size(40.dp)
+                .deepLiquidGlassSurface(shape = CircleShape, elevated = true, cornerRadius = 20.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = androidx.compose.material3.ripple(color = Color.White, bounded = true),
@@ -514,7 +542,7 @@ fun GlassIconButton(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = tint ?: palette.textPrimary,
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     } else {

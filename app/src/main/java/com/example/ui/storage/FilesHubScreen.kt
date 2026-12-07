@@ -48,14 +48,13 @@ import com.example.domain.model.DeviceStorageSummary
 import com.example.domain.model.FileCategory
 import com.example.domain.model.InstalledAppInfo
 import com.example.domain.model.ScanResultSummary
-import androidx.compose.foundation.shape.CircleShape
 import com.example.ui.components.FileDistributionDonutCard
 import com.example.ui.components.GlassIconButton
+import com.example.ui.components.GlassIconWell
 import com.example.ui.components.NativeTopBar
-import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.components.nativeSurfaceTile
-import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
+import com.example.ui.theme.MonoMediumStyle
 import com.example.utils.FormatUtils
 
 private data class FilesCategoryTileData(
@@ -200,20 +199,6 @@ fun FilesHubScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 0. Interactive File Distribution Donut Chart (Images, Videos, Documents, Other)
-                item(key = "files_distribution_donut") {
-                    FileDistributionDonutCard(
-                        scanResult = scanResult,
-                        hindi = hindi,
-                        onOpenCategory = onOpenCategory,
-                        onOpenVideoCleaner = onOpenVideoCleaner,
-                        onOpenFolderExplorer = onOpenFolderExplorer,
-                        onRunSmartScan = onRunSmartScan,
-                        cachedDistribution = cachedDistribution,
-                        isBackgroundRefreshing = isBackgroundRefreshing
-                    )
-                }
-
                 // 1. Full-Width Frosted Search Capsule
                 item(key = "files_search_capsule") {
                     Row(
@@ -243,15 +228,19 @@ fun FilesHubScreen(
                     }
                 }
 
-                // 2. 2-Up Compact Frosted Media Cards (Photo triage + Compress video)
-                item {
+                // 2. 2-Up Compact Frosted Media Action Cards (Photo triage + Compress video)
+                item(key = "files_media_actions") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         FilesCompactMediaCard(
                             title = FormatUtils.bilingual("Photo triage", "फ़ोटो ट्राइएज", hindi),
-                            subtitle = if (burstCount > 0) "$burstCount burst groups" else "Swipe photos",
+                            subtitle = if (burstCount > 0) {
+                                "$burstCount burst groups"
+                            } else {
+                                FormatUtils.bilingual("3-way swipe review", "3-वे स्वाइप रिव्यू", hindi)
+                            },
                             icon = Icons.Outlined.PhotoLibrary,
                             testTag = "files_open_swipe_studio_btn",
                             onClick = onOpenSwipeReview,
@@ -259,7 +248,7 @@ fun FilesHubScreen(
                         )
                         FilesCompactMediaCard(
                             title = FormatUtils.bilingual("Compress video", "वीडियो कंप्रेस", hindi),
-                            subtitle = "Shrink large clips",
+                            subtitle = FormatUtils.bilingual("Save space on device", "डिवाइस पर जगह बचाएं", hindi),
                             icon = Icons.Outlined.Videocam,
                             testTag = "files_open_video_compressor_btn",
                             onClick = onOpenCompressor,
@@ -268,7 +257,7 @@ fun FilesHubScreen(
                     }
                 }
 
-                // 3. 2x3 Uniform Frosted Category Grid (6 Tiles, Monochrome Icons)
+                // 3. Uniform 2x3 Frosted Category Grid (6 Tiles, 36dp GlassIconWell, Mono metrics)
                 items(categoryTiles.chunked(2)) { pair ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -285,6 +274,20 @@ fun FilesHubScreen(
                         }
                     }
                 }
+
+                // 4. Interactive File Distribution Donut Chart below the 2x3 Bento Grid
+                item(key = "files_distribution_donut") {
+                    FileDistributionDonutCard(
+                        scanResult = scanResult,
+                        hindi = hindi,
+                        onOpenCategory = onOpenCategory,
+                        onOpenVideoCleaner = onOpenVideoCleaner,
+                        onOpenFolderExplorer = onOpenFolderExplorer,
+                        onRunSmartScan = onRunSmartScan,
+                        cachedDistribution = cachedDistribution,
+                        isBackgroundRefreshing = isBackgroundRefreshing
+                    )
+                }
             }
         }
     }
@@ -300,54 +303,38 @@ private fun FilesCompactMediaCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val config = LocalGlassConfig.current
-    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Column(
+        verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .nativeSurfaceTile(cornerRadius = 26.dp)
+            .height(124.dp)
+            .nativeSurfaceTile(cornerRadius = 20.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(16.dp)
             .testTag(testTag)
     ) {
-        if (useGlass) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.textPrimary,
-                modifier = Modifier.size(24.dp)
+        GlassIconWell(
+            icon = icon,
+            tint = palette.primary,
+            containerSize = 40.dp,
+            iconSize = 20.dp
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            color = palette.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -357,53 +344,37 @@ private fun FilesCategoryTile(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val config = LocalGlassConfig.current
-    val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     Column(
+        verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .nativeSurfaceTile(cornerRadius = 26.dp)
+            .height(118.dp)
+            .nativeSurfaceTile(cornerRadius = 20.dp)
             .clickable(onClick = tile.onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(16.dp)
             .testTag(tile.testTag)
     ) {
-        if (useGlass) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
-            ) {
-                Icon(
-                    imageVector = tile.icon,
-                    contentDescription = null,
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-        } else {
-            Icon(
-                imageVector = tile.icon,
-                contentDescription = null,
-                tint = palette.textPrimary,
-                modifier = Modifier.size(24.dp)
+        GlassIconWell(
+            icon = tile.icon,
+            tint = palette.primary,
+            containerSize = 36.dp,
+            iconSize = 18.dp
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = tile.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = tile.metric,
+                style = MonoMediumStyle,
+                color = palette.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = tile.title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = tile.metric,
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            color = palette.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

@@ -12,12 +12,12 @@ import androidx.core.net.toUri
  * - 1 Normal non-glass theme (Crisp Emerald Light)
  */
 enum class AppThemeMode(val id: String, val displayName: String, val subtitle: String) {
-    CRYSTAL_LIGHT("crystal_light", "Crystal Light", "Crisp light canvas with frosted liquid glass"),
-    LIQUID_GLASS("liquid_glass", "Obsidian Glass", "Deep obsidian canvas with vivid refracting color pills (Default)"),
-    OBSIDIAN_AURORA("obsidian_aurora", "Midnight Glass", "Deep midnight slate with cobalt refracting pills"),
-    AMOLED_BLACK("amoled_black", "AMOLED Glass", "Pure OLED black with high-specular glass rims"),
-    OBSIDIAN_PURE("obsidian_pure", "Soft Graphite", "Airier graphite canvas with lavender-blue glass"),
-    EMERALD_INTELLIGENCE("emerald_intelligence", "Emerald Glass", "Deep pine obsidian with emerald & amber pills"),
+    CRYSTAL_LIGHT("crystal_light", "Crisp Light", "Airy lavender-white canvas with clear frosted glass"),
+    LIQUID_GLASS("liquid_glass", "Aurora Glass", "Midnight slate with cobalt, violet, amber & gold refraction (Default)"),
+    OBSIDIAN_AURORA("obsidian_aurora", "Midnight Glass", "Deep violet-indigo slate with luminous glass"),
+    AMOLED_BLACK("amoled_black", "AMOLED Glass", "Pure OLED black with crisp specular rims"),
+    OBSIDIAN_PURE("obsidian_pure", "Soft Slate", "Elevated neutral graphite with cool frosted panes"),
+    EMERALD_INTELLIGENCE("emerald_intelligence", "Emerald Glass", "Deep forest slate with emerald refraction"),
     SYSTEM_DYNAMIC("system_dynamic", "Follow System", "Matches Android system theme & dynamic colors")
 }
 

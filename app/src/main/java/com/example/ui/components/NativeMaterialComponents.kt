@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
+import com.example.ui.theme.MonoMediumStyle
 import com.example.utils.FormatUtils
 
 /**
@@ -103,9 +104,7 @@ fun NativeTopBar(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.SemiBold
-                        ),
+                        style = MaterialTheme.typography.headlineMedium,
                         color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -113,9 +112,7 @@ fun NativeTopBar(
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFeatureSettings = "tnum"
-                            ),
+                            style = MonoMediumStyle,
                             color = palette.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -149,24 +146,16 @@ fun NativeSectionHeader(
     val palette = LocalGlassPalette.current
     Text(
         text = title.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = androidx.compose.ui.unit.TextUnit(
-                if (palette.isLiquidGlass) 1.1f else 0.8f,
-                androidx.compose.ui.unit.TextUnitType.Sp
-            )
-        ),
+        style = MaterialTheme.typography.labelSmall,
         color = palette.textMuted,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.padding(start = 6.dp, top = 8.dp, bottom = 4.dp)
+        modifier = modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
     )
 }
 
 /**
- * Grouped Surface Sheet:
- * - Frosted Liquid Glass themes: 30dp squircle pillowy glass container with specular bevel rim.
- * - Normal Emerald Light / Reduced Transparency: Flat Material 3 card with 1dp hairline border.
+ * Grouped Surface Sheet (`rounded-xl` = 24dp `.glass-bezel` container).
  */
 @Composable
 fun NativeGroupedSection(
@@ -176,12 +165,12 @@ fun NativeGroupedSection(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val shape = RoundedCornerShape(if (useGlass) 32.dp else 16.dp)
+    val shape = RoundedCornerShape(if (useGlass) 24.dp else 16.dp)
 
     val sectionModifier = if (useGlass) {
         modifier
             .fillMaxWidth()
-            .deepLiquidGlassSurface(shape = shape, cornerRadius = 32.dp)
+            .deepLiquidGlassSurface(shape = shape, cornerRadius = 24.dp)
     } else {
         modifier
             .fillMaxWidth()
@@ -197,18 +186,17 @@ fun NativeGroupedSection(
 }
 
 /**
- * Unified surface modifier for hub tiles, category cards, and search pills so every
- * card honors both clean Material 3 hairlines and iOS 26/27 Frosted Liquid Glass depth.
+ * Unified surface modifier for 2-column bento tiles (`rounded-lg` = 20dp `.glass-bezel`).
  */
 @Composable
 fun Modifier.nativeSurfaceTile(
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 20.dp,
     accentBorder: Color? = null
 ): Modifier {
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val effectiveRadius = if (useGlass && cornerRadius < 28.dp) 28.dp else cornerRadius
+    val effectiveRadius = if (useGlass) cornerRadius.coerceIn(16.dp, 24.dp) else cornerRadius.coerceAtMost(16.dp)
     val shape = RoundedCornerShape(effectiveRadius)
     return if (useGlass) {
         this.deepLiquidGlassSurface(
@@ -263,22 +251,19 @@ fun HonestStatusPill(
  */
 @Composable
 fun NativeInsetDivider(
-    startIndent: Dp = 56.dp,
+    startIndent: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
     HorizontalDivider(
-        thickness = 0.5.dp,
-        color = if (palette.isDark) Color.White.copy(alpha = 0.10f) else palette.glassBorder,
+        thickness = 1.dp,
+        color = palette.dividerColor,
         modifier = modifier.padding(start = startIndent)
     )
 }
 
 /**
- * Native Material 3 list row:
- * - Plain 24dp icon (zero squircle container boxes)
- * - Generous full-width text area (no truncation on standard phones)
- * - Optional compact trailing label/badge and chevron
+ * Unified frosted list row supporting optional circular [GlassIconWell] (Tools) and mono trailing/subtitle metrics.
  */
 @Composable
 fun NativeListRow(
@@ -286,6 +271,8 @@ fun NativeListRow(
     subtitle: String? = null,
     icon: ImageVector? = null,
     iconTint: Color? = null,
+    useIconWell: Boolean = false,
+    monoSubtitle: Boolean = false,
     trailingText: String? = null,
     trailingTextColor: Color? = null,
     badgeLabel: String? = null,
@@ -309,16 +296,25 @@ fun NativeListRow(
                     Modifier
                 }
             )
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint ?: palette.textMuted,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(16.dp))
+            if (useIconWell) {
+                GlassIconWell(
+                    icon = icon,
+                    tint = iconTint ?: palette.primary,
+                    containerSize = 36.dp,
+                    iconSize = 18.dp
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint ?: palette.textPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Row(
@@ -327,7 +323,7 @@ fun NativeListRow(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.titleMedium,
                     color = palette.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -343,7 +339,7 @@ fun NativeListRow(
                     ) {
                         Text(
                             text = badgeLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelSmall,
                             color = bColor,
                             maxLines = 1
                         )
@@ -354,7 +350,7 @@ fun NativeListRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = if (monoSubtitle) MonoMediumStyle else MaterialTheme.typography.bodySmall,
                     color = palette.textMuted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -362,24 +358,21 @@ fun NativeListRow(
             }
         }
         if (!trailingText.isNullOrBlank()) {
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = trailingText,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = trailingTextColor ?: palette.textPrimary,
+                style = MonoMediumStyle,
+                color = trailingTextColor ?: palette.textMuted,
                 maxLines = 1,
                 softWrap = false
             )
         }
         if (showChevron && onClick != null) {
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = palette.textMuted.copy(alpha = 0.75f),
+                tint = palette.textMuted,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -540,7 +533,7 @@ fun CircularGaugeMeter(
     onClick: () -> Unit,
     testTagName: String,
     modifier: Modifier = Modifier,
-    ringSize: Dp = 104.dp
+    ringSize: Dp = 112.dp
 ) {
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
@@ -558,7 +551,7 @@ fun CircularGaugeMeter(
         clampedPercent >= 80 -> palette.warning
         else -> accentColor
     }
-    val trackColor = palette.glassElevated
+    val trackColor = if (palette.isDark) Color(0x9932343D) else palette.glassElevated
     val cardShape = RoundedCornerShape(18.dp)
 
     Column(
@@ -567,7 +560,7 @@ fun CircularGaugeMeter(
             .minimumInteractiveComponentSize()
             .clip(cardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
             .testTag(testTagName)
             .semantics(mergeDescendants = true) {
                 contentDescription = "$title: $clampedPercent percent used, $usedLabel, $secondaryLabel"
@@ -578,14 +571,14 @@ fun CircularGaugeMeter(
             modifier = Modifier.size(ringSize)
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
-                val strokePx = if (palette.isLiquidGlass) 7.5.dp.toPx() else 6.dp.toPx()
-                val inset = strokePx / 2f + 3.dp.toPx()
+                val strokePx = 8.dp.toPx()
+                val inset = strokePx / 2f + 4.dp.toPx()
                 val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                 val topLeft = Offset(inset, inset)
 
-                // Recessed translucent circular ring track
+                // Recessed circular ring track
                 drawArc(
-                    color = if (palette.isDark) Color.White.copy(alpha = 0.11f) else trackColor,
+                    color = trackColor,
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -594,8 +587,34 @@ fun CircularGaugeMeter(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
 
+                // Signature inner hairline guide ring from HTML SVG (r=34 vs r=42)
+                val innerInset = inset + strokePx + 3.dp.toPx()
+                val innerSize = Size(
+                    (size.width - innerInset * 2f).coerceAtLeast(1f),
+                    (size.height - innerInset * 2f).coerceAtLeast(1f)
+                )
+                drawArc(
+                    color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else palette.dividerColor,
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(innerInset, innerInset),
+                    size = innerSize,
+                    style = Stroke(width = 0.85.dp.toPx())
+                )
+
                 val sweep = (animatedFraction * 360f).coerceAtLeast(if (clampedPercent > 0) 6f else 0f)
                 if (sweep > 0f) {
+                    // Subtle luminous glow behind active arc
+                    drawArc(
+                        color = activeColor.copy(alpha = 0.28f),
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx + 5.dp.toPx(), cap = StrokeCap.Round)
+                    )
                     drawArc(
                         color = activeColor,
                         startAngle = -90f,
@@ -610,7 +629,7 @@ fun CircularGaugeMeter(
 
             Text(
                 text = "$clampedPercent%",
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displayMedium,
                 color = palette.textPrimary,
                 maxLines = 1
             )
@@ -619,7 +638,7 @@ fun CircularGaugeMeter(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.titleMedium,
             color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -627,7 +646,7 @@ fun CircularGaugeMeter(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = usedLabel,
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            style = MonoMediumStyle,
             color = palette.textMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -636,10 +655,7 @@ fun CircularGaugeMeter(
         if (secondaryLabel.isNotBlank()) {
             Text(
                 text = secondaryLabel,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MonoMediumStyle,
                 color = palette.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -718,8 +734,8 @@ fun StickyCleanBottomBar(
                 text = if (selectedCount > 0) "Finish Cleaning" else "Clean",
                 onClick = onCleanClick,
                 material = GlassMaterial.TINTED,
-                tintColor = if (useSafeTrash) palette.primary else palette.danger,
-                contentColor = if (useSafeTrash) palette.onPrimaryButton else Color.White,
+                tintColor = if (useSafeTrash) palette.primaryContainer else palette.danger,
+                contentColor = if (useSafeTrash) palette.onPrimaryButton else Color(0xFF690005),
                 enabled = enabled,
                 height = 48.dp,
                 testTagName = "clean_execute_smart_clean_btn"

@@ -95,7 +95,7 @@ import kotlinx.coroutines.delay
 fun GlassCard(
     modifier: Modifier = Modifier,
     material: GlassMaterial = GlassMaterial.CLEAR,
-    cornerRadius: Dp = 30.dp,
+    cornerRadius: Dp = 24.dp,
     tintColor: Color? = null,
     accentRimColor: Color? = null,
     optics: GlassOptics? = null,
@@ -193,7 +193,7 @@ fun GlassButton(
     val shape = RoundedCornerShape(100.dp)
     val resolvedTint = when {
         !enabled -> palette.glassElevated.copy(alpha = 0.55f)
-        material == GlassMaterial.TINTED -> tintColor ?: palette.primary
+        material == GlassMaterial.TINTED -> tintColor ?: palette.primaryContainer
         else -> tintColor
     }
     val resolvedContentColor = when {
@@ -221,7 +221,9 @@ fun GlassButton(
                 cornerRadiusDp = height / 2,
                 optics = optics,
                 tintColor = resolvedTint,
-                accentRimColor = if (material == GlassMaterial.TINTED) resolvedTint else null,
+                accentRimColor = if (material == GlassMaterial.TINTED) {
+                    if (tintColor == null || tintColor == palette.primaryContainer) palette.ctaBorder else resolvedTint
+                } else null,
                 pressProgress = pressProgress,
                 elevation = if (isPressed) 16.dp else 10.dp
             )

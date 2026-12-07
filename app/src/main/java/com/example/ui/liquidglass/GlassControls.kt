@@ -227,21 +227,34 @@ fun GlassLens(
 ) {
     val palette = LocalGlassPalette.current
     val resolvedOptics = optics ?: GlassOptics.forLens(isDark = palette.isDark, material = GlassMaterial.CLEAR)
+    val shape = RoundedCornerShape(cornerRadius)
     val lensTint = if (palette.isDark) {
-        Color.White.copy(alpha = 0.22f)
+        Color.White.copy(alpha = 0.14f)
     } else {
         Color.White.copy(alpha = 0.94f)
     }
     Box(
-        modifier = modifier.liquidGlassLens(
-            shape = RoundedCornerShape(cornerRadius),
-            cornerRadiusDp = cornerRadius,
-            optics = resolvedOptics,
-            tintColor = lensTint,
-            accentRimColor = accentRimColor ?: palette.primary.copy(alpha = 0.55f),
-            pressProgress = 0.35f,
-            elevation = 8.dp
-        )
+        modifier = modifier
+            .liquidGlassLens(
+                shape = shape,
+                cornerRadiusDp = cornerRadius,
+                optics = resolvedOptics,
+                tintColor = lensTint,
+                accentRimColor = accentRimColor ?: Color.White.copy(alpha = if (palette.isDark) 0.65f else 0.85f),
+                pressProgress = 0.42f,
+                elevation = 10.dp
+            )
+            .border(
+                width = 1.25.dp,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        if (palette.isDark) Color(0x888CD2FF) else Color.White,
+                        Color.White.copy(alpha = if (palette.isDark) 0.72f else 0.92f),
+                        if (palette.isDark) Color(0x78FFC88C) else Color.White
+                    )
+                ),
+                shape = shape
+            )
     )
 }
 
@@ -279,34 +292,48 @@ fun GlassLensNavDock(
     }
 
     Box(
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.BottomCenter,
         modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        palette.bgTop.copy(alpha = 0.78f),
+                        palette.bgTop.copy(alpha = 0.96f)
+                    )
+                )
+            )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(68.dp)
+                .height(64.dp)
                 .liquidGlassLens(
                     shape = capsuleShape,
-                    cornerRadiusDp = 34.dp,
+                    cornerRadiusDp = 32.dp,
                     optics = dockOptics,
                     tintColor = palette.navBarSurface,
-                    elevation = 18.dp
+                    elevation = 20.dp
                 )
-                .padding(horizontal = 6.dp, vertical = 5.dp)
+                .padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
             val count = destinations.size.coerceAtLeast(1)
             val slotWidth = maxWidth / count
 
+            // Signature raised glass-lens-droplet pill matching HTML (-my-1 scale-105)
             GlassLens(
                 cornerRadius = 28.dp,
                 modifier = Modifier
                     .offset(x = slotWidth * animatedIndex)
                     .width(slotWidth)
                     .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleX = 1.03f
+                        scaleY = 1.08f
+                    }
             )
 
             Row(
@@ -346,14 +373,14 @@ fun GlassLensNavDock(
                             Icon(
                                 imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
                                 contentDescription = null,
-                                tint = if (isSelected) palette.primary else palette.textMuted,
-                                modifier = Modifier.size(22.dp)
+                                tint = if (isSelected) palette.textPrimary else palette.textMuted,
+                                modifier = Modifier.size(21.dp)
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold
                                 ),
                                 color = if (isSelected) palette.textPrimary else palette.textMuted,
                                 maxLines = 1,
@@ -891,8 +918,8 @@ fun GlassSwitch(
     val trackColor by animateColorAsState(
         targetValue = when {
             !enabled -> palette.glassElevated.copy(alpha = 0.45f)
-            animatedFraction > 0.5f -> palette.primary
-            else -> if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFCBD5E1)
+            animatedFraction > 0.5f -> palette.primaryContainer
+            else -> if (palette.isDark) Color(0xCC32343D) else Color(0xFFCBD5E1)
         },
         animationSpec = if (config.effectiveReducedMotion) tween(0) else tween(180),
         label = "glass_switch_track"
@@ -1066,14 +1093,14 @@ fun GlassCheckbox(
                     shape = shape,
                     cornerRadiusDp = 8.dp,
                     optics = optics,
-                    tintColor = if (checked) palette.primary else null,
-                    accentRimColor = if (checked) palette.primary else null,
-                    elevation = if (checked) 6.dp else 3.dp
+                    tintColor = if (checked) palette.primaryContainer else Color(0xB332343D),
+                    accentRimColor = if (checked) palette.primary.copy(alpha = 0.65f) else palette.dividerColor,
+                    elevation = if (checked) 6.dp else 2.dp
                 )
         ) {
             SelfDrawingCheckmark(
                 progress = checkProgress,
-                color = palette.onPrimaryButton,
+                color = palette.onPrimaryContainer,
                 strokeWidth = 2.2.dp,
                 modifier = Modifier.size(16.dp)
             )

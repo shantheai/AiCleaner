@@ -266,7 +266,7 @@ internal fun ChargingLabSection(
                         }
                     }
                     if (idx < minOf(sessions.lastIndex, 14)) {
-                        NativeInsetDivider(startIndent = 16.dp)
+                        NativeInsetDivider()
                     }
                 }
             }
@@ -426,7 +426,7 @@ internal fun BatteryHealthLabSection(
                     }
                 }
                 if (idx < availabilityRows.lastIndex) {
-                    NativeInsetDivider(startIndent = 16.dp)
+                    NativeInsetDivider()
                 }
             }
         }
@@ -582,7 +582,7 @@ internal fun UsageAnalyticsSection(
                             )
                         }
                         if (idx < topApps.lastIndex) {
-                            NativeInsetDivider(startIndent = 16.dp)
+                            NativeInsetDivider()
                         }
                     }
                 }
@@ -725,7 +725,7 @@ internal fun ThermalMonitorSection(
                     accentColor = palette.warning
                 )
             }
-            NativeInsetDivider(startIndent = 16.dp)
+            NativeInsetDivider()
             AlertToggleRow(
                 title = "Temperature recovery notice",
                 subtitle = "Confirm once battery cools 3°C below threshold",
@@ -733,7 +733,7 @@ internal fun ThermalMonitorSection(
                 onCheckedChange = onToggleTempRecoveryAlert,
                 testTag = "battery_alert_temp_recovery_switch"
             )
-            NativeInsetDivider(startIndent = 16.dp)
+            NativeInsetDivider()
             AlertToggleRow(
                 title = "Charge target reminder (${prefs.batteryChargeTargetPercent}%)",
                 subtitle = "Notification-only reminder to unplug on target",
@@ -741,7 +741,7 @@ internal fun ThermalMonitorSection(
                 onCheckedChange = onToggleChargeReminder,
                 testTag = "battery_alert_charge_target_switch"
             )
-            NativeInsetDivider(startIndent = 16.dp)
+            NativeInsetDivider()
             AlertToggleRow(
                 title = "Low battery alert (${prefs.batteryLowThresholdPercent}%)",
                 subtitle = "Remind before hitting critical battery level",
@@ -775,7 +775,7 @@ internal fun ThermalMonitorSection(
                     }
                 }
             }
-            NativeInsetDivider(startIndent = 16.dp)
+            NativeInsetDivider()
             AlertToggleRow(
                 title = "Slow charging notice",
                 subtitle = "Warn when AC charging stays unusually slow below 85%",
@@ -783,7 +783,7 @@ internal fun ThermalMonitorSection(
                 onCheckedChange = onToggleSlowChargingAlert,
                 testTag = "battery_alert_slow_charge_switch"
             )
-            NativeInsetDivider(startIndent = 16.dp)
+            NativeInsetDivider()
             AlertToggleRow(
                 title = "Unusual drain watch",
                 subtitle = "Flag elevated discharge rates in Battery Advisor",

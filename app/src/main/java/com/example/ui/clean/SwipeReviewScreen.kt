@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -71,6 +72,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.minimumInteractiveComponentSize
 import com.example.domain.model.FileCategory
 import com.example.domain.model.ScannedFile
 import com.example.domain.model.SwipeSessionSnapshot
@@ -78,6 +84,7 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.deepLiquidGlassSurface
 import com.example.ui.liquidglass.GlassButton
 import com.example.ui.liquidglass.GlassCheckbox
 import com.example.ui.liquidglass.GlassChip
@@ -86,6 +93,7 @@ import com.example.ui.liquidglass.GlassDialogAction
 import com.example.ui.liquidglass.GlassDialogActionVariant
 import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
+import com.example.ui.theme.MonoMediumStyle
 import com.example.utils.FormatUtils
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -312,7 +320,11 @@ fun SwipeReviewScreen(
     }
 
     val queuedBytes = queuedForTrash.sumOf { it.sizeBytes }
-    val totalInCurrentFilter = reviewDeck.size + reviewedIds.size
+    val reviewedBytes = remember(allPhotoCandidates, reviewedIds) {
+        allPhotoCandidates.filter { it.id in reviewedIds }.sumOf { it.sizeBytes }
+    }
+    val totalInCurrentFilter = (reviewDeck.size + reviewedIds.size).coerceAtLeast(1)
+    val pillShape = RoundedCornerShape(100.dp)
 
     Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()) {
         Column(
@@ -321,44 +333,71 @@ fun SwipeReviewScreen(
                 .widthIn(max = 640.dp)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            // Top Bar
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                GlassIconButton(
-                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
-                    onClick = onBack,
-                    testTagName = "swipe_back_btn"
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+            // Contextual Header: Back + Photo triage + mono progress + Undo frosted pill
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack,
+                        testTagName = "swipe_back_btn"
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = FormatUtils.bilingual("Photo triage", "फ़ोटो ट्राइएज", hindi),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${reviewedIds.size} of $totalInCurrentFilter · ${FormatUtils.bilingual("Resume saved", "प्रगति सुरक्षित", hindi)}",
+                            style = MonoMediumStyle,
+                            color = palette.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(40.dp)
+                        .deepLiquidGlassSurface(shape = pillShape, elevated = false)
+                        .clickable { undoLast() }
+                        .padding(horizontal = 14.dp)
+                        .testTag("swipe_undo_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = "Undo last swipe",
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Text(
-                        text = FormatUtils.bilingual("Swipe-to-Clean Studio", "स्वाइप-टू-क्लीन स्टूडियो", hindi),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        text = FormatUtils.bilingual("Undo", "पूर्ववत", hindi),
+                        style = MaterialTheme.typography.labelLarge,
                         color = palette.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = FormatUtils.bilingual(
-                            "Left = Trash • Up = Vault • Right = Keep",
-                            "बाएं = ट्रैश • ऊपर = वॉल्ट • दाएं = रखें",
-                            hindi
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.primary
+                        softWrap = false
                     )
                 }
-                GlassIconButton(
-                    icon = Icons.AutoMirrored.Rounded.Undo,
-                    contentDescription = "Undo last swipe",
-                    onClick = { undoLast() },
-                    testTagName = "swipe_undo_btn"
-                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Deck Category Filter Bar
             LazyRow(
@@ -413,7 +452,7 @@ fun SwipeReviewScreen(
                 }
             }
 
-            // Live Session HUD Pill + Persistent Resume / Start Fresh Control
+            // Progress & Queued Savings Frosted Pill (matching photo_swiper.html)
             if (reviewDeck.isNotEmpty() || queuedForTrash.isNotEmpty() || reviewedIds.isNotEmpty() || vaultedCount > 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -421,47 +460,41 @@ fun SwipeReviewScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.glassElevated.copy(alpha = 0.8f))
-                        .border(1.dp, palette.glassBorder, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .deepLiquidGlassSurface(shape = pillShape, elevated = false)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                         .testTag("swipe_session_hud")
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${FormatUtils.formatBytes(reviewedBytes)} ${FormatUtils.bilingual("reviewed", "समीक्षित", hindi)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text = if (reviewDeck.isNotEmpty()) {
-                                "${reviewDeck.size} remaining • ${reviewedIds.size} reviewed" +
-                                    if (vaultedCount > 0) " • $vaultedCount vaulted" else ""
-                            } else {
-                                "Reviewed $totalInCurrentFilter photos" +
-                                    if (vaultedCount > 0) " • $vaultedCount vaulted" else ""
-                            },
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = palette.textPrimary,
+                            text = "${FormatUtils.formatBytes(queuedBytes)} ${FormatUtils.bilingual("queued", "कतारबद्ध", hindi)}",
+                            style = MonoMediumStyle,
+                            color = palette.primary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
-                        Text(
-                            text = "${queuedForTrash.size} queued • ${FormatUtils.formatBytes(queuedBytes)} to free",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = if (queuedForTrash.isNotEmpty()) palette.danger else palette.textMuted
-                        )
-                    }
-                    if (reviewedIds.isNotEmpty() || queuedForTrash.isNotEmpty() || vaultedCount > 0) {
-                        GlassButton(
-                            text = FormatUtils.bilingual("Fresh", "नया सत्र", hindi),
-                            icon = Icons.Rounded.RestartAlt,
-                            contentColor = palette.primary,
-                            height = 40.dp,
-                            onClick = { resetSessionProgress() },
-                            testTagName = "swipe_reset_session_btn"
-                        )
+                        if (reviewedIds.isNotEmpty() || queuedForTrash.isNotEmpty() || vaultedCount > 0) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = FormatUtils.bilingual("Start fresh", "नया सत्र", hindi),
+                                tint = palette.textMuted,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clickable { resetSessionProgress() }
+                                    .testTag("swipe_reset_session_btn")
+                            )
+                        }
                     }
                 }
             }
@@ -559,8 +592,8 @@ fun SwipeReviewScreen(
                     if (nextPhoto != null) {
                         val peekScale = (0.94f + 0.05f * stampAlpha).coerceAtMost(0.99f)
                         LiquidGlassCard(
-                            cornerRadius = 28.dp,
-                            contentPadding = 14.dp,
+                            cornerRadius = 24.dp,
+                            contentPadding = 8.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .offset(y = 10.dp)
@@ -569,7 +602,7 @@ fun SwipeReviewScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(276.dp)
+                                    .height(340.dp)
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(palette.glassElevated)
                             ) {
@@ -587,20 +620,19 @@ fun SwipeReviewScreen(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
-                            Spacer(modifier = Modifier.height(52.dp))
                         }
                     }
 
                     LiquidGlassCard(
-                        cornerRadius = 28.dp,
+                        cornerRadius = 24.dp,
                         elevated = true,
                         accentBorder = when {
-                            isSwipingUp -> palette.secondary
+                            isSwipingUp -> palette.primary
                             isSwipingRight -> palette.success
                             isSwipingLeft -> palette.danger
-                            else -> palette.primary
+                            else -> null
                         },
-                        contentPadding = 14.dp,
+                        contentPadding = 8.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .offset {
@@ -638,7 +670,7 @@ fun SwipeReviewScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(276.dp)
+                                .height(340.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(palette.glassElevated)
                         ) {
@@ -656,13 +688,48 @@ fun SwipeReviewScreen(
                                 modifier = Modifier.fillMaxSize()
                             )
 
+                            // Top-right Quality / AI Classification Frosted Pill
+                            val qualityPillText = when {
+                                !activePhoto.aiLabel.isNullOrBlank() -> activePhoto.aiLabel
+                                activePhoto.isBlurryCandidate -> "Blurry candidate"
+                                activePhoto.isDarkOrOverexposed -> "Low light"
+                                activePhoto.isScreenshot -> "Screenshot"
+                                else -> "Sharp"
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(12.dp)
+                                    .clip(pillShape)
+                                    .background(Color(0xFF0C0E16).copy(alpha = 0.80f))
+                                    .border(1.dp, palette.dividerColor, pillShape)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    .testTag("swipe_ai_classification_badge")
+                            ) {
+                                if (activePhoto.aiLabel.isNullOrBlank() && aiModelReady) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(11.dp),
+                                        strokeWidth = 1.6.dp,
+                                        color = palette.primary
+                                    )
+                                }
+                                Text(
+                                    text = qualityPillText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFE1E2ED),
+                                    maxLines = 1
+                                )
+                            }
+
+                            // Swipe Direction Stamps
                             if (isSwipingUp) {
                                 Box(
                                     modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(16.dp)
+                                        .align(Alignment.Center)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(palette.secondary.copy(alpha = 0.90f * stampAlpha))
+                                        .background(palette.primaryContainer.copy(alpha = 0.90f * stampAlpha))
                                         .border(2.dp, Color.White, RoundedCornerShape(10.dp))
                                         .padding(horizontal = 16.dp, vertical = 6.dp)
                                 ) {
@@ -683,7 +750,7 @@ fun SwipeReviewScreen(
                             } else if (isSwipingLeft) {
                                 Box(
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
+                                        .align(Alignment.TopStart)
                                         .padding(16.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(palette.danger.copy(alpha = 0.88f * stampAlpha))
@@ -693,133 +760,86 @@ fun SwipeReviewScreen(
                                     Text("TRASH", color = Color.White, fontWeight = FontWeight.ExtraBold)
                                 }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = activePhoto.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = FormatUtils.formatBytes(activePhoto.sizeBytes),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = palette.primary
-                            )
-                        }
-                        Text(
-                            text = buildString {
-                                append(activePhoto.folderLabel)
-                                if (activePhoto.lastModifiedMs > 0L) {
-                                    append(" • ")
-                                    append(monthFormatter.format(Date(activePhoto.lastModifiedMs)))
+                            // Bottom Overlaid Frosted Metadata Pill (matching photo_swiper.html)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .padding(12.dp)
+                                    .deepLiquidGlassSurface(shape = RoundedCornerShape(20.dp), elevated = true)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = activePhoto.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(FormatUtils.formatBytes(activePhoto.sizeBytes))
+                                            append(" · ")
+                                            append(activePhoto.folderLabel)
+                                        },
+                                        style = MonoMediumStyle,
+                                        color = palette.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(palette.secondary.copy(alpha = 0.14f))
-                                .border(1.dp, palette.secondary.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                                .testTag("swipe_ai_classification_badge")
-                        ) {
-                            if (activePhoto.aiLabel.isNullOrBlank()) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(13.dp),
-                                    strokeWidth = 1.8.dp,
-                                    color = palette.primary
-                                )
-                                Text(
-                                    text = if (aiModelReady) "On-device AI classifying..." else "Analyzing photo locally...",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            } else {
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = "AI classification",
-                                    tint = palette.secondary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                val tagLine = buildString {
-                                    append("AI: ")
-                                    append(activePhoto.aiCategory ?: activePhoto.aiLabel)
-                                    if (!activePhoto.aiLabel.isNullOrBlank() && activePhoto.aiLabel != activePhoto.aiCategory) {
-                                        append(" • ${activePhoto.aiLabel}")
-                                    }
-                                    activePhoto.aiConfidencePercent?.let { append(" ($it%)") }
-                                }
-                                Text(
-                                    text = tagLine,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.secondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = palette.textMuted,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // 3-Way Accessible Action Bar (Trash / Vault / Keep)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    GlassButton(
-                        text = "Trash",
-                        icon = Icons.Rounded.DeleteOutline,
-                        material = GlassMaterial.TINTED,
-                        tintColor = palette.danger,
-                        contentColor = palette.danger,
-                        height = 52.dp,
+                // 3-Way Frosted Glass Action Dock: Left = Trash, Up = Vault, Right = Keep (matching photo_swiper.html)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PhotoTriageDockButton(
+                        icon = Icons.Outlined.DeleteOutline,
+                        iconTint = palette.danger,
+                        label = FormatUtils.bilingual("Trash", "ट्रैश", hindi),
+                        hint = FormatUtils.bilingual("Swipe left", "बाएं स्वाइप", hindi),
+                        elevated = true,
                         onClick = { decide(SwipeOutcome.TRASH) },
-                        modifier = Modifier.weight(1f),
-                        testTagName = "swipe_trash_btn"
+                        testTagName = "swipe_trash_btn",
+                        modifier = Modifier.weight(1f)
                     )
-                    GlassButton(
-                        text = "Vault",
-                        icon = Icons.Rounded.Lock,
-                        material = GlassMaterial.TINTED,
-                        tintColor = palette.secondary,
-                        contentColor = palette.secondary,
-                        height = 52.dp,
+                    PhotoTriageDockButton(
+                        icon = Icons.Outlined.Lock,
+                        iconTint = palette.primary,
+                        label = FormatUtils.bilingual("Vault", "वॉल्ट", hindi),
+                        hint = FormatUtils.bilingual("Swipe up", "ऊपर स्वाइप", hindi),
+                        elevated = false,
                         onClick = { decide(SwipeOutcome.VAULT) },
-                        modifier = Modifier.weight(1f),
-                        testTagName = "swipe_vault_btn"
+                        testTagName = "swipe_vault_btn",
+                        modifier = Modifier.weight(1f)
                     )
-                    GlassButton(
-                        text = "Keep",
-                        icon = Icons.Rounded.Check,
-                        material = GlassMaterial.TINTED,
-                        tintColor = palette.success,
-                        contentColor = palette.success,
-                        height = 52.dp,
+                    PhotoTriageDockButton(
+                        icon = Icons.Outlined.CheckCircle,
+                        iconTint = palette.success,
+                        label = FormatUtils.bilingual("Keep", "रखें", hindi),
+                        hint = FormatUtils.bilingual("Swipe right", "दाएं स्वाइप", hindi),
+                        elevated = true,
                         onClick = { decide(SwipeOutcome.KEEP) },
-                        modifier = Modifier.weight(1f),
-                        testTagName = "swipe_keep_btn"
+                        testTagName = "swipe_keep_btn",
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -958,3 +978,52 @@ fun SwipeReviewScreen(
         )
     }
 }
+
+@Composable
+private fun PhotoTriageDockButton(
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    hint: String,
+    elevated: Boolean,
+    onClick: () -> Unit,
+    testTagName: String,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier
+            .deepLiquidGlassSurface(shape = shape, elevated = elevated)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = 8.dp, vertical = 12.dp)
+            .testTag(testTagName)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = iconTint,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+

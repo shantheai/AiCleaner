@@ -88,7 +88,7 @@ data class LiquidBackdropState(
     val enabled: Boolean = false,
     val viewportWidth: Float = 1080f,
     val viewportHeight: Float = 2400f,
-    val canvasColor: Color = Color(0xFF0B0C0E),
+    val canvasColor: Color = Color(0xFF11131B),
     val pills: List<LiquidBackdropPill> = emptyList()
 )
 
@@ -593,8 +593,8 @@ private fun Color.toAndroidArgb(): Int = android.graphics.Color.argb(
  *   blurred backdrop pills inside the card, smoked frost, bezel rim reflection, and specular edge.
  */
 fun Modifier.liquidGlassLens(
-    shape: Shape = RoundedCornerShape(28.dp),
-    cornerRadiusDp: Dp = 28.dp,
+    shape: Shape = RoundedCornerShape(24.dp),
+    cornerRadiusDp: Dp = 24.dp,
     optics: GlassOptics? = null,
     tintColor: Color? = null,
     accentRimColor: Color? = null,
@@ -931,32 +931,29 @@ fun LiquidAuroraBackdrop(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    val pillAlpha = if (palette.isDark) 0.94f else 0.42f
                     pills.forEach { pill ->
                         val cx = pill.cxNorm * w
                         val cy = pill.cyNorm * h
-                        val hw = pill.halfWNorm * w
-                        val hh = pill.halfHNorm * h
-                        val r = minOf(hw, hh)
-                        // Subtle ambient halo behind crisp vivid pill
-                        drawCircle(
+                        val hw = pill.halfWNorm * w * 1.45f
+                        val hh = pill.halfHNorm * h * 1.85f
+                        val baseR = maxOf(hw, hh).coerceAtLeast(96f)
+                        val peakAlpha = if (palette.isDark) 0.56f else 0.26f
+                        val midAlpha = if (palette.isDark) 0.28f else 0.12f
+
+                        // Soft wide atmospheric orb (matching Tailwind blur-2xl rounded-full ambient glow)
+                        drawOval(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    pill.color.copy(alpha = if (palette.isDark) 0.24f else 0.14f),
+                                    pill.color.copy(alpha = peakAlpha),
+                                    pill.color.copy(alpha = midAlpha),
+                                    pill.color.copy(alpha = midAlpha * 0.35f),
                                     Color.Transparent
                                 ),
                                 center = Offset(cx, cy),
-                                radius = maxOf(hw, hh) * 1.45f
+                                radius = baseR * 1.15f
                             ),
-                            radius = maxOf(hw, hh) * 1.45f,
-                            center = Offset(cx, cy)
-                        )
-                        // Vivid rounded-capsule shape peeking crisply from behind glass cards
-                        drawRoundRect(
-                            color = pill.color.copy(alpha = pillAlpha),
-                            topLeft = Offset(cx - hw, cy - hh),
-                            size = Size(hw * 2f, hh * 2f),
-                            cornerRadius = CornerRadius(r, r)
+                            topLeft = Offset(cx - hw * 1.35f, cy - hh * 1.35f),
+                            size = Size(hw * 2.7f, hh * 2.7f)
                         )
                     }
                 }

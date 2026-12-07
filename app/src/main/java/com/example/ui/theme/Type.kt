@@ -9,99 +9,111 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 /**
- * Liquid Glass System Typography:
- * - Locally bundled Outfit (Light/Normal/Medium) for sleek, thin geometric display numbers & hero readouts
- *   matching liquidglass.onemorethink.dev's crisp numeral hierarchy.
- * - Locally bundled Plus Jakarta Sans for clean section headings and screen titles.
- * - Locally bundled Inter for crisp body copy, list rows, and dense metadata.
- * - Tabular numerals ("tnum") for aligned storage MB/GB columns and percentages.
+ * Ai Cleaner Liquid Glass Typography System (matched strictly to the user's design tokens):
+ * - Afacad Flux: Display numerals & screen headlines (display-lg, display-lg-mobile, headline-lg-mobile)
+ * - Instrument Sans: Titles, body copy, button labels & uppercase section headers
+ * - Spline Sans Mono: Tabular technical readouts (storage GB/MB, counts, RAM ratios, dimensions)
  */
 val DisplayNumeralFontFamily = FontFamily(
-    Font(R.font.outfit, FontWeight.ExtraLight),
-    Font(R.font.outfit, FontWeight.Light),
-    Font(R.font.outfit, FontWeight.Normal),
-    Font(R.font.outfit, FontWeight.Medium),
-    Font(R.font.outfit, FontWeight.SemiBold)
+    Font(R.font.afacad_flux, FontWeight.Normal),
+    Font(R.font.afacad_flux, FontWeight.Medium),
+    Font(R.font.afacad_flux, FontWeight.SemiBold),
+    Font(R.font.afacad_flux, FontWeight.Bold)
 )
 
-val HeadingFontFamily = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.Medium),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
-)
+val HeadingFontFamily = DisplayNumeralFontFamily
 
 val BodyFontFamily = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold),
-    Font(R.font.inter, FontWeight.Bold)
+    Font(R.font.instrument_sans, FontWeight.Normal),
+    Font(R.font.instrument_sans, FontWeight.Medium),
+    Font(R.font.instrument_sans, FontWeight.SemiBold),
+    Font(R.font.instrument_sans, FontWeight.Bold)
 )
 
 val EditorialSansFamily = BodyFontFamily
-val EditorialMonoFamily = FontFamily.Monospace
+
+val EditorialMonoFamily = FontFamily(
+    Font(R.font.spline_sans_mono, FontWeight.Normal),
+    Font(R.font.spline_sans_mono, FontWeight.Medium),
+    Font(R.font.spline_sans_mono, FontWeight.SemiBold)
+)
+
+/**
+ * Exact `mono-md` token (13sp / 18sp line-height, Medium 500, tabular numerals)
+ * used for all storage sizes, counts, RAM ratios, and technical badges.
+ */
+val MonoMediumStyle = TextStyle(
+    fontFamily = EditorialMonoFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
+    letterSpacing = 0.sp,
+    fontFeatureSettings = "tnum"
+)
 
 val Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = DisplayNumeralFontFamily,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.Bold,
         fontSize = 44.sp,
-        lineHeight = 50.sp,
-        letterSpacing = (-1.2).sp,
+        lineHeight = 48.sp,
+        letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum"
     ),
     displayMedium = TextStyle(
         fontFamily = DisplayNumeralFontFamily,
-        fontWeight = FontWeight.Light,
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.8).sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum"
     ),
     displaySmall = TextStyle(
         fontFamily = DisplayNumeralFontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp,
+        letterSpacing = (-0.2).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineLarge = TextStyle(
-        fontFamily = DisplayNumeralFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.35).sp,
+        fontFamily = HeadingFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
         fontFamily = HeadingFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.2).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineSmall = TextStyle(
-        fontFamily = DisplayNumeralFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.25).sp,
+        fontFamily = HeadingFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.15).sp,
         fontFeatureSettings = "tnum"
     ),
     titleLarge = TextStyle(
-        fontFamily = HeadingFontFamily,
+        fontFamily = BodyFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum"
     ),
     titleMedium = TextStyle(
         fontFamily = BodyFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.5.sp,
-        lineHeight = 21.sp,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum"
     ),
     titleSmall = TextStyle(
@@ -109,6 +121,7 @@ val Typography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
+        letterSpacing = 0.sp,
         fontFeatureSettings = "tnum"
     ),
     bodyLarge = TextStyle(
@@ -121,36 +134,38 @@ val Typography = Typography(
         fontFamily = BodyFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
-        lineHeight = 20.sp
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp
     ),
     bodySmall = TextStyle(
         fontFamily = BodyFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 17.5.sp
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.1.sp
     ),
     labelLarge = TextStyle(
         fontFamily = BodyFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.1.sp,
         fontFeatureSettings = "tnum"
     ),
     labelMedium = TextStyle(
         fontFamily = BodyFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.25.sp,
         fontFeatureSettings = "tnum"
     ),
     labelSmall = TextStyle(
         fontFamily = BodyFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.1.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.5.sp,
         fontFeatureSettings = "tnum"
     )
 )
