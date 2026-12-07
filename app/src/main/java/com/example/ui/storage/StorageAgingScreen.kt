@@ -30,10 +30,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +57,9 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.liquidGlass
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -264,21 +265,20 @@ fun StorageAgingScreen(
 
                         if (forgottenHeavy.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Auto-Select ${forgottenHeavy.size} Forgotten Heavy Files",
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onSelectForgottenIds(
                                         forgottenHeavy.filter { it.canDeleteDirectly }.map { it.id }.toSet()
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth().testTag("aging_select_forgotten_btn")
-                            ) {
-                                Text(
-                                    text = "Auto-Select ${forgottenHeavy.size} Forgotten Heavy Files",
-                                    color = Color(0xFFFFB84D),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                                material = GlassMaterial.CLEAR,
+                                contentColor = Color(0xFFFFB84D),
+                                height = 48.dp,
+                                testTagName = "aging_select_forgotten_btn",
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -352,16 +352,16 @@ fun StorageAgingScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                     ) {
-                        FilterChip(
+                        GlassChip(
+                            label = "Forgotten >5MB (${forgottenHeavy.size})",
                             selected = activeBucketKey == "heavy_90d",
-                            onClick = { activeBucketKey = "heavy_90d" },
-                            label = { Text("Forgotten >5MB (${forgottenHeavy.size})") }
+                            onClick = { activeBucketKey = "heavy_90d" }
                         )
                         ageBuckets.forEach { bucket ->
-                            FilterChip(
+                            GlassChip(
+                                label = "${bucket.label} (${bucket.fileCount})",
                                 selected = activeBucketKey == bucket.key,
-                                onClick = { activeBucketKey = bucket.key },
-                                label = { Text("${bucket.label} (${bucket.fileCount})") }
+                                onClick = { activeBucketKey = bucket.key }
                             )
                         }
                     }

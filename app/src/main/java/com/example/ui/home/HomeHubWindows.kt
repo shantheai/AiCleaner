@@ -38,14 +38,14 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.liquidglass.GlassBadge
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassMaterial
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -209,37 +209,40 @@ fun SleepModeScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(
+                                    GlassButton(
+                                        text = FormatUtils.bilingual("Open App Info", "ऐप इन्फो खोलें", hindi),
                                         onClick = { onOpenAppInfo(current.packageName) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = BentoEmeraldSurface,
-                                            contentColor = BentoEmeraldOnSurface
-                                        ),
+                                        material = GlassMaterial.TINTED,
+                                        tintColor = BentoEmeraldSurface,
+                                        contentColor = BentoEmeraldOnSurface,
+                                        height = 48.dp,
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(FormatUtils.bilingual("Open App Info", "ऐप इन्फो खोलें", hindi))
-                                    }
-                                    OutlinedButton(
+                                    )
+                                    GlassButton(
+                                        text = if (queueIndex + 1 < activeQueue.size) {
+                                            FormatUtils.bilingual("Next App", "अगला ऐप", hindi)
+                                        } else {
+                                            FormatUtils.bilingual("Done", "पूर्ण", hindi)
+                                        },
                                         onClick = {
                                             queueIndex = if (queueIndex + 1 < activeQueue.size) queueIndex + 1 else -1
                                         },
+                                        material = GlassMaterial.CLEAR,
+                                        height = 48.dp,
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            if (queueIndex + 1 < activeQueue.size) {
-                                                FormatUtils.bilingual("Next App", "अगला ऐप", hindi)
-                                            } else {
-                                                FormatUtils.bilingual("Done", "पूर्ण", hindi)
-                                            }
-                                        )
-                                    }
+                                    )
                                 }
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
+                            GlassButton(
+                                text = FormatUtils.bilingual(
+                                    "Hibernate (${activeQueue.size})",
+                                    "हाइबरनेट (${activeQueue.size})",
+                                    hindi
+                                ),
                                 onClick = {
                                     if (activeQueue.isNotEmpty()) {
                                         queueIndex = 0
@@ -247,44 +250,21 @@ fun SleepModeScreen(
                                     }
                                 },
                                 enabled = activeQueue.isNotEmpty(),
-                                shape = RoundedCornerShape(100.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = BentoEmeraldSurface,
-                                    contentColor = BentoEmeraldOnSurface
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("sleep_mode_start_queue_btn")
-                            ) {
-                                Text(
-                                    text = FormatUtils.bilingual(
-                                        "Hibernate (${activeQueue.size})",
-                                        "हाइबरनेट (${activeQueue.size})",
-                                        hindi
-                                    ),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    maxLines = 1
-                                )
-                            }
-                            OutlinedButton(
+                                material = GlassMaterial.TINTED,
+                                tintColor = BentoEmeraldSurface,
+                                contentColor = BentoEmeraldOnSurface,
+                                height = 48.dp,
+                                testTagName = "sleep_mode_start_queue_btn",
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassButton(
+                                text = FormatUtils.bilingual("Battery Saver", "बैटरी सेवर", hindi),
                                 onClick = onOpenBatterySaver,
-                                shape = RoundedCornerShape(100.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("sleep_mode_battery_saver_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.BatterySaver,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = FormatUtils.bilingual("Battery Saver", "बैटरी सेवर", hindi),
-                                    maxLines = 1
-                                )
-                            }
+                                material = GlassMaterial.CLEAR,
+                                icon = Icons.Outlined.BatterySaver,
+                                height = 48.dp,
+                                testTagName = "sleep_mode_battery_saver_btn"
+                            )
                         }
                     }
                 }
@@ -368,7 +348,7 @@ fun SleepModeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Checkbox(
+                            GlassCheckbox(
                                 checked = checked,
                                 onCheckedChange = { isChecked ->
                                     selectedPackages = if (isChecked) {
@@ -522,29 +502,17 @@ fun SmartTipsScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(14.dp))
-                        Button(
+                        GlassButton(
+                            text = FormatUtils.bilingual("Scan for cleanups", "क्लीनअप के लिए स्कैन करें", hindi),
                             onClick = onRunSmartScan,
-                            shape = RoundedCornerShape(100.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.primary,
-                                contentColor = palette.onPrimaryButton
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("tips_scan_again_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = FormatUtils.bilingual("Scan for cleanups", "क्लीनअप के लिए स्कैन करें", hindi),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                            )
-                        }
+                            material = GlassMaterial.TINTED,
+                            tintColor = palette.primary,
+                            contentColor = palette.onPrimaryButton,
+                            icon = Icons.Outlined.Refresh,
+                            height = 50.dp,
+                            testTagName = "tips_scan_again_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
@@ -823,21 +791,14 @@ fun MediaOverviewScreen(
                                     color = palette.textMuted
                                 )
                             }
-                            OutlinedButton(
+                            GlassButton(
+                                text = FormatUtils.bilingual("Scan", "स्कैन", hindi),
                                 onClick = onRunSmartScan,
-                                shape = RoundedCornerShape(100.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 44.dp)
-                                    .testTag("media_overview_rescan_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(FormatUtils.bilingual("Scan", "स्कैन", hindi))
-                            }
+                                material = GlassMaterial.CLEAR,
+                                icon = Icons.Outlined.Refresh,
+                                height = 48.dp,
+                                testTagName = "media_overview_rescan_btn"
+                            )
                         }
 
                         if (totalMediaBytes > 0L) {

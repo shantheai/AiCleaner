@@ -34,21 +34,15 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Swipe
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +78,13 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import java.text.SimpleDateFormat
@@ -366,14 +367,14 @@ fun SwipeReviewScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(SwipeDeckFilter.entries) { filter ->
-                    FilterChip(
+                    GlassChip(
+                        label = filter.label,
                         selected = activeFilter == filter,
                         onClick = {
                             activeFilter = filter
                             persistProgress(nextFilter = filter)
                         },
-                        label = { Text(filter.label, style = MaterialTheme.typography.labelMedium) },
-                        modifier = Modifier.testTag("swipe_filter_${filter.name.lowercase()}")
+                        testTagName = "swipe_filter_${filter.name.lowercase()}"
                     )
                 }
             }
@@ -382,33 +383,31 @@ fun SwipeReviewScreen(
             if (availableMonths.size > 1) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 2.dp),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     item {
-                        FilterChip(
+                        GlassChip(
+                            label = "All Months",
                             selected = selectedMonth == null,
+                            icon = Icons.Rounded.CalendarMonth,
                             onClick = {
                                 selectedMonth = null
                                 persistProgress(nextMonth = null)
                             },
-                            leadingIcon = {
-                                Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(14.dp))
-                            },
-                            label = { Text("All Months", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.testTag("swipe_month_all")
+                            testTagName = "swipe_month_all"
                         )
                     }
                     items(availableMonths) { month ->
-                        FilterChip(
+                        GlassChip(
+                            label = month,
                             selected = selectedMonth == month,
                             onClick = {
                                 val next = if (selectedMonth == month) null else month
                                 selectedMonth = next
                                 persistProgress(nextMonth = next)
                             },
-                            label = { Text(month, style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.testTag("swipe_month_${month.replace(" ", "_")}")
+                            testTagName = "swipe_month_${month.replace(" ", "_")}"
                         )
                     }
                 }
@@ -455,25 +454,14 @@ fun SwipeReviewScreen(
                         )
                     }
                     if (reviewedIds.isNotEmpty() || queuedForTrash.isNotEmpty() || vaultedCount > 0) {
-                        TextButton(
+                        GlassButton(
+                            text = FormatUtils.bilingual("Fresh", "नया सत्र", hindi),
+                            icon = Icons.Rounded.RestartAlt,
+                            contentColor = palette.primary,
+                            height = 40.dp,
                             onClick = { resetSessionProgress() },
-                            modifier = Modifier.testTag("swipe_reset_session_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.RestartAlt,
-                                contentDescription = "Reset swipe progress",
-                                tint = palette.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = FormatUtils.bilingual("Fresh", "नया सत्र", hindi),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.primary,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                            testTagName = "swipe_reset_session_btn"
+                        )
                     }
                 }
             }
@@ -534,12 +522,13 @@ fun SwipeReviewScreen(
                             color = palette.textPrimary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
+                        GlassButton(
+                            text = "Review Deck Again",
+                            contentColor = palette.primary,
+                            height = 48.dp,
                             onClick = { resetSessionProgress() },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        ) {
-                            Text("Review Deck Again", color = palette.primary, fontWeight = FontWeight.SemiBold)
-                        }
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             } else {
@@ -799,39 +788,39 @@ fun SwipeReviewScreen(
 
                 // 3-Way Accessible Action Bar (Trash / Vault / Keep)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Trash",
+                        icon = Icons.Rounded.DeleteOutline,
+                        material = GlassMaterial.TINTED,
+                        tintColor = palette.danger,
+                        contentColor = palette.danger,
+                        height = 52.dp,
                         onClick = { decide(SwipeOutcome.TRASH) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                            .testTag("swipe_trash_btn")
-                    ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.danger, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Trash", color = palette.danger, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
-                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        testTagName = "swipe_trash_btn"
+                    )
+                    GlassButton(
+                        text = "Vault",
+                        icon = Icons.Rounded.Lock,
+                        material = GlassMaterial.TINTED,
+                        tintColor = palette.secondary,
+                        contentColor = palette.secondary,
+                        height = 52.dp,
                         onClick = { decide(SwipeOutcome.VAULT) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                            .testTag("swipe_vault_btn")
-                    ) {
-                        Icon(Icons.Rounded.Lock, contentDescription = "Move to Private Vault", tint = palette.secondary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Vault", color = palette.secondary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
-                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        testTagName = "swipe_vault_btn"
+                    )
+                    GlassButton(
+                        text = "Keep",
+                        icon = Icons.Rounded.Check,
+                        material = GlassMaterial.TINTED,
+                        tintColor = palette.success,
+                        contentColor = palette.success,
+                        height = 52.dp,
                         onClick = { decide(SwipeOutcome.KEEP) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                            .testTag("swipe_keep_btn")
-                    ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.success, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Keep", color = palette.success, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
+                        modifier = Modifier.weight(1f),
+                        testTagName = "swipe_keep_btn"
+                    )
                 }
             }
 
@@ -849,45 +838,30 @@ fun SwipeReviewScreen(
     }
 
     if (showVaultSetupPrompt) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showVaultSetupPrompt = false },
-            title = {
-                Text(
-                    text = FormatUtils.bilingual("Set Up Private Vault First", "पहले प्राइवेट वॉल्ट सेट करें", hindi),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.textPrimary
+            title = FormatUtils.bilingual("Set Up Private Vault First", "पहले प्राइवेट वॉल्ट सेट करें", hindi),
+            description = FormatUtils.bilingual(
+                "Create a Primary Vault PIN to encrypt photos directly into your AES-256-GCM Private Vault on Swipe-Up. Your current photo stays right here.",
+                "स्वाइप-अप पर फ़ोटो को AES-256-GCM प्राइवेट वॉल्ट में सुरक्षित करने के लिए पहले प्राइमरी पिन बनाएं। आपकी वर्तमान फ़ोटो सुरक्षित रहेगी।",
+                hindi
+            ),
+            icon = Icons.Rounded.Lock,
+            iconTint = palette.secondary,
+            actions = {
+                GlassDialogAction(
+                    text = FormatUtils.bilingual("Cancel", "रद्द करें", hindi),
+                    onClick = { showVaultSetupPrompt = false }
                 )
-            },
-            text = {
-                Text(
-                    text = FormatUtils.bilingual(
-                        "Create a Primary Vault PIN to encrypt photos directly into your AES-256-GCM Private Vault on Swipe-Up. Your current photo stays right here.",
-                        "स्वाइप-अप पर फ़ोटो को AES-256-GCM प्राइवेट वॉल्ट में सुरक्षित करने के लिए पहले प्राइमरी पिन बनाएं। आपकी वर्तमान फ़ोटो सुरक्षित रहेगी।",
-                        hindi
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textMuted
-                )
-            },
-            confirmButton = {
-                TextButton(
+                GlassDialogAction(
+                    text = FormatUtils.bilingual("Open Vault Setup", "वॉल्ट सेटअप खोलें", hindi),
+                    variant = GlassDialogActionVariant.SOLID,
                     onClick = {
                         showVaultSetupPrompt = false
                         onOpenPrivateVaultSetup()
                     },
-                    modifier = Modifier.testTag("swipe_setup_vault_confirm_btn")
-                ) {
-                    Text(
-                        text = FormatUtils.bilingual("Open Vault Setup", "वॉल्ट सेटअप खोलें", hindi),
-                        color = palette.secondary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showVaultSetupPrompt = false }) {
-                    Text(FormatUtils.bilingual("Cancel", "रद्द करें", hindi), color = palette.textMuted)
-                }
+                    testTagName = "swipe_setup_vault_confirm_btn"
+                )
             }
         )
     }
@@ -895,16 +869,11 @@ fun SwipeReviewScreen(
     // Safe Batch Review Confirmation Dialog before moving to Trash Vault
     if (showReviewSheet && queuedForTrash.isNotEmpty()) {
         val reviewBytes = queuedForTrash.sumOf { it.sizeBytes }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showReviewSheet = false },
-            title = {
-                Text(
-                    text = "Review ${queuedForTrash.size} Staged Photo(s)",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
+            title = "Review ${queuedForTrash.size} Staged Photo(s)",
+            alert = true,
+            content = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Uncheck any photo to keep it safe. Confirmed items move to your recoverable Trash Vault (${FormatUtils.formatBytes(reviewBytes)}).",
@@ -954,7 +923,7 @@ fun SwipeReviewScreen(
                                         color = palette.textMuted
                                     )
                                 }
-                                Checkbox(
+                                GlassCheckbox(
                                     checked = true,
                                     onCheckedChange = { checked ->
                                         if (!checked) {
@@ -968,8 +937,14 @@ fun SwipeReviewScreen(
                     }
                 }
             },
-            confirmButton = {
-                TextButton(
+            actions = {
+                GlassDialogAction(
+                    text = "Keep Swiping",
+                    onClick = { showReviewSheet = false }
+                )
+                GlassDialogAction(
+                    text = "Trash (${FormatUtils.formatBytes(reviewBytes)})",
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
                     onClick = {
                         val idsToClean = queuedForTrash.map { it.id }.toSet()
                         showReviewSheet = false
@@ -977,21 +952,8 @@ fun SwipeReviewScreen(
                         persistProgress()
                         onCommitTrashQueue(idsToClean)
                     },
-                    modifier = Modifier.testTag("swipe_confirm_review_clean_btn")
-                ) {
-                    Text(
-                        text = "Move to Trash (${FormatUtils.formatBytes(reviewBytes)})",
-                        color = palette.danger,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showReviewSheet = false }) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Keep Swiping", color = palette.textMuted)
-                }
+                    testTagName = "swipe_confirm_review_clean_btn"
+                )
             }
         )
     }

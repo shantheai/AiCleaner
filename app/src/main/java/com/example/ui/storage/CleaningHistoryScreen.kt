@@ -21,13 +21,8 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.database.CleanHistoryEntity
@@ -44,6 +38,12 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
+import com.example.ui.liquidglass.GlassTabs
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import java.text.SimpleDateFormat
@@ -174,41 +174,31 @@ fun CleaningHistoryScreen(
 
                     if (cleanHistory.isNotEmpty() || scanHistory.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        GlassButton(
+                            text = "Clear Local History",
                             onClick = { showClearConfirm = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("history_clear_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteSweep,
-                                contentDescription = null,
-                                tint = palette.danger,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Clear Local History", color = palette.danger)
-                        }
+                            material = GlassMaterial.CLEAR,
+                            icon = Icons.Rounded.DeleteSweep,
+                            contentColor = palette.danger,
+                            height = 48.dp,
+                            testTagName = "history_clear_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
 
             // Tab Switcher
             item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    HistoryTab.entries.forEach { tab ->
+                GlassTabs(
+                    options = HistoryTab.entries.map { tab ->
                         val count = if (tab == HistoryTab.CLEANUPS) cleanHistory.size else scanHistory.size
-                        FilterChip(
-                            selected = activeTab == tab,
-                            onClick = { activeTab = tab },
-                            label = { Text("${tab.label} ($count)") },
-                            modifier = Modifier.testTag("history_tab_${tab.name.lowercase()}")
-                        )
-                    }
-                }
+                        "${tab.label} ($count)"
+                    },
+                    selectedIndex = HistoryTab.entries.indexOf(activeTab),
+                    onSelect = { idx -> activeTab = HistoryTab.entries[idx] },
+                    testTags = HistoryTab.entries.map { "history_tab_${it.name.lowercase()}" }
+                )
             }
 
             if (activeTab == HistoryTab.CLEANUPS) {
@@ -326,27 +316,28 @@ fun CleaningHistoryScreen(
     }
 
     if (showClearConfirm) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Clear Local History?") },
-            text = {
-                Text("This clears your local scan and cleanup logs from AI Cleaner's database. Your files, whitelist rules, and Private Vault remain untouched.")
-            },
-            confirmButton = {
-                TextButton(
+            title = "Clear Local History?",
+            description = "This clears your local scan and cleanup logs from AI Cleaner's database. Your files, whitelist rules, and Private Vault remain untouched.",
+            icon = Icons.Rounded.DeleteSweep,
+            iconTint = palette.danger,
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { showClearConfirm = false },
+                    variant = GlassDialogActionVariant.DEFAULT
+                )
+                GlassDialogAction(
+                    text = "Clear History",
                     onClick = {
                         showClearConfirm = false
                         onClearLocalHistory()
                     },
-                    modifier = Modifier.testTag("history_clear_confirm_btn")
-                ) {
-                    Text("Clear History", color = palette.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) {
-                    Text("Cancel")
-                }
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
+                    testTagName = "history_clear_confirm_btn"
+                )
             }
         )
     }

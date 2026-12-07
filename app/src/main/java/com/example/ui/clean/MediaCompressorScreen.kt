@@ -1,6 +1,5 @@
 package com.example.ui.clean
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,15 +30,9 @@ import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,6 +62,12 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassMaterial
+import com.example.ui.liquidglass.GlassRadio
+import com.example.ui.liquidglass.GlassSlider
+import com.example.ui.liquidglass.GlassSwitch
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -158,33 +157,33 @@ fun MediaCompressorScreen(
             // Mode Tabs
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilterChip(
+                    GlassChip(
+                        label = "Photos (${photoCandidates.size})",
                         selected = modeTab == 0,
+                        icon = Icons.Rounded.Image,
                         onClick = { modeTab = 0 },
-                        label = { Text("Photos (${photoCandidates.size})") },
-                        leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier.testTag("compressor_tab_photos")
+                        testTagName = "compressor_tab_photos"
                     )
-                    FilterChip(
+                    GlassChip(
+                        label = "Video (${videoCandidates.size})",
                         selected = modeTab == 1,
+                        icon = Icons.Rounded.VideoLibrary,
                         onClick = { modeTab = 1 },
-                        label = { Text("Video Compressor (${videoCandidates.size})") },
-                        leadingIcon = { Icon(Icons.Rounded.VideoLibrary, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier.testTag("compressor_tab_videos")
+                        testTagName = "compressor_tab_videos"
                     )
                 }
             }
 
             // Controls card
             item {
-                LiquidGlassCard(cornerRadius = 24.dp, elevated = true, accentBorder = palette.primary) {
+                LiquidGlassCard(cornerRadius = 28.dp, elevated = true, accentBorder = palette.primary) {
                     if (modeTab == 0) {
                         Text(
                             text = "Photo Compression Quality: ${quality.toInt()}%",
                             style = MaterialTheme.typography.titleSmall,
                             color = palette.textPrimary
                         )
-                        Slider(
+                        GlassSlider(
                             value = quality,
                             onValueChange = { quality = it },
                             valueRange = 40f..95f
@@ -194,7 +193,7 @@ fun MediaCompressorScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = palette.textPrimary
                         )
-                        Slider(
+                        GlassSlider(
                             value = scaleFactor,
                             onValueChange = { scaleFactor = it },
                             valueRange = 0.4f..1.0f
@@ -210,22 +209,16 @@ fun MediaCompressorScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 PhotoCompressionFormat.entries.forEach { fmt ->
-                                    FilterChip(
+                                    GlassChip(
+                                        label = if (fmt == PhotoCompressionFormat.AVIF && !hasAv1Encoder) {
+                                            "AVIF (Auto)"
+                                        } else {
+                                            fmt.label
+                                        },
                                         selected = selectedFormat == fmt,
                                         onClick = { selectedFormat = fmt },
-                                        label = {
-                                            Text(
-                                                text = if (fmt == PhotoCompressionFormat.AVIF && !hasAv1Encoder) {
-                                                    "AVIF (Auto)"
-                                                } else {
-                                                    fmt.label
-                                                },
-                                                maxLines = 1
-                                            )
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("format_tier_${fmt.name.lowercase()}")
+                                        modifier = Modifier.weight(1f),
+                                        testTagName = "format_tier_${fmt.name.lowercase()}"
                                     )
                                 }
                             }
@@ -315,8 +308,9 @@ fun MediaCompressorScreen(
                                         .padding(horizontal = 10.dp, vertical = 8.dp)
                                         .testTag("video_preset_${preset.id}")
                                 ) {
-                                    RadioButton(
+                                    GlassRadio(
                                         selected = selected,
+                                        enabled = !isRunning,
                                         onClick = { if (!isRunning) selectedVideoPreset = preset }
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -346,7 +340,7 @@ fun MediaCompressorScreen(
                                 Text("Mute Audio Track", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                                 Text("Removes audio stream for silent screen recordings or B-roll", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                             }
-                            Switch(checked = stripVideoAudio, onCheckedChange = { stripVideoAudio = it })
+                            GlassSwitch(checked = stripVideoAudio, onCheckedChange = { stripVideoAudio = it })
                         }
                     }
 
@@ -360,7 +354,7 @@ fun MediaCompressorScreen(
                             Text("Move original to Safe Trash after save", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                             Text("Reversible via Trash Vault — off by default", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                         }
-                        Switch(checked = replaceOriginalViaTrash, onCheckedChange = { replaceOriginalViaTrash = it })
+                        GlassSwitch(checked = replaceOriginalViaTrash, onCheckedChange = { replaceOriginalViaTrash = it })
                     }
                 }
             }
@@ -406,19 +400,17 @@ fun MediaCompressorScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         GlassProgress(progress = (videoTranscodeProgress.progressPercent / 100f).coerceIn(0.03f, 1f))
                         Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
+                        GlassButton(
+                            text = "Cancel Video Compression",
+                            icon = Icons.Rounded.Close,
+                            material = GlassMaterial.TINTED,
+                            tintColor = palette.danger,
+                            contentColor = palette.danger,
+                            height = 48.dp,
                             onClick = onCancelVideoTranscode,
-                            border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.65f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.danger),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("video_transcode_cancel_btn")
-                        ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Cancel compression", modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Cancel Video Compression", fontWeight = FontWeight.SemiBold)
-                        }
+                            modifier = Modifier.fillMaxWidth(),
+                            testTagName = "video_transcode_cancel_btn"
+                        )
                     }
                 }
             } else if (isRunning) {
@@ -458,9 +450,13 @@ fun MediaCompressorScreen(
                             color = palette.textPrimary
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(onClick = onClearResult, modifier = Modifier.fillMaxWidth()) {
-                            Text("Dismiss Summary", color = palette.primary)
-                        }
+                        GlassButton(
+                            text = "Dismiss Summary",
+                            contentColor = palette.primary,
+                            height = 46.dp,
+                            onClick = onClearResult,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             } else if (lastResult != null) {
@@ -526,9 +522,13 @@ fun MediaCompressorScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(onClick = onClearResult, modifier = Modifier.fillMaxWidth()) {
-                            Text("Dismiss Summary", color = palette.primary)
-                        }
+                        GlassButton(
+                            text = "Dismiss Summary",
+                            contentColor = palette.primary,
+                            height = 46.dp,
+                            onClick = onClearResult,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -594,8 +594,11 @@ fun MediaCompressorScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            OutlinedButton(
+                            GlassButton(
+                                text = if (modeTab == 0) "Shrink" else if (selectedVideoPreset.isLosslessRemux) "Remux" else "Compress",
+                                contentColor = palette.primary,
                                 enabled = !isRunning,
+                                height = 46.dp,
                                 onClick = {
                                     if (modeTab == 0) {
                                         onCompressPhoto(file, quality.toInt(), scaleFactor, selectedFormat, replaceOriginalViaTrash)
@@ -605,16 +608,8 @@ fun MediaCompressorScreen(
                                         onTranscodeVideo(file, selectedVideoPreset, stripVideoAudio, replaceOriginalViaTrash)
                                     }
                                 },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("compress_item_${file.id.hashCode()}")
-                            ) {
-                                Text(
-                                    text = if (modeTab == 0) "Shrink" else if (selectedVideoPreset.isLosslessRemux) "Remux" else "Compress",
-                                    color = palette.primary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                                testTagName = "compress_item_${file.id.hashCode()}"
+                            )
                         }
                     }
                 }

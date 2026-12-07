@@ -24,29 +24,17 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Preview
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Timeline
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +61,14 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassBottomSheet
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassInput
+import com.example.ui.liquidglass.GlassMaterial
+import com.example.ui.liquidglass.GlassSwitch
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -127,7 +123,6 @@ private val ACTION_PRESETS = listOf(
  * - Combines Predictive 14-Day Storage Forecast chart, WorkManager 12-Hour periodic background rules,
  *   and Safe Dry-Run Previews (moves matched files to Safe Trash Vault only — never auto-shreds).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutomationCenterScreen(
     rules: List<AutomationRuleEntity>,
@@ -149,7 +144,6 @@ fun AutomationCenterScreen(
 
     var showCreateSheet by remember { mutableStateOf(false) }
     var previewTarget by remember { mutableStateOf<SmartRulesEngine.RuleEvaluationPreview?>(null) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var ruleName by remember { mutableStateOf("Auto Trash Purge (90%+)") }
     var selectedTrigger by remember { mutableStateOf(TRIGGER_PRESETS.first()) }
@@ -162,17 +156,17 @@ fun AutomationCenterScreen(
     Scaffold(
         containerColor = Color.Transparent,
         floatingActionButton = {
-            FloatingActionButton(
+            GlassButton(
+                text = "New Rule",
+                icon = Icons.Rounded.Add,
+                material = GlassMaterial.TINTED,
+                tintColor = palette.primary,
+                contentColor = palette.primary,
+                height = 52.dp,
                 onClick = { showCreateSheet = true },
-                containerColor = palette.primary,
-                contentColor = palette.onPrimaryButton,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .navigationBarsPadding()
-                    .testTag("automation_add_rule_fab")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Create Automation Rule")
-            }
+                modifier = Modifier.navigationBarsPadding(),
+                testTagName = "automation_add_rule_fab"
+            )
         }
     ) { innerPadding ->
         Box(
@@ -285,23 +279,19 @@ fun AutomationCenterScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
+                            GlassButton(
+                                text = if (automationRunning) "Running..." else "Run Enabled Now",
+                                icon = Icons.Rounded.PlayArrow,
+                                contentColor = palette.primary,
+                                enabled = !automationRunning && enabledCount > 0,
+                                height = 48.dp,
                                 onClick = {
                                     AutomationWorker.schedulePeriodic(context)
                                     onRunEnabledNow()
                                 },
-                                enabled = !automationRunning && enabledCount > 0,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("automation_run_now_btn")
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (automationRunning) "Running..." else "Run Enabled Now",
-                                    color = palette.primary
-                                )
-                            }
+                                modifier = Modifier.weight(1f),
+                                testTagName = "automation_run_now_btn"
+                            )
                         }
                     }
                 }
@@ -329,17 +319,17 @@ fun AutomationCenterScreen(
                                 testTagName = "automation_empty_create_btn"
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Add Nightly Rescue Preset (>85%)",
+                                contentColor = palette.primary,
+                                height = 46.dp,
                                 onClick = {
                                     onCreateRule(SmartRulesEngine.defaultNightlyRule())
                                     AutomationWorker.schedulePeriodic(context)
                                 },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("automation_add_default_btn")
-                            ) {
-                                Text("Add Nightly Rescue Preset (>85%)", color = palette.primary)
-                            }
+                                modifier = Modifier.fillMaxWidth(),
+                                testTagName = "automation_add_default_btn"
+                            )
                         }
                     }
                 } else {
@@ -394,13 +384,13 @@ fun AutomationCenterScreen(
                                         color = palette.textMuted
                                     )
                                 }
-                                Switch(
+                                GlassSwitch(
                                     checked = rule.isEnabled,
                                     onCheckedChange = { enabled ->
                                         onToggleRule(rule.id, enabled)
                                         if (enabled) AutomationWorker.schedulePeriodic(context)
                                     },
-                                    modifier = Modifier.testTag("automation_toggle_${rule.id}")
+                                    testTagName = "automation_toggle_${rule.id}"
                                 )
                             }
 
@@ -426,37 +416,34 @@ fun AutomationCenterScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Preview",
+                                    icon = Icons.Rounded.Preview,
+                                    contentColor = palette.primary,
+                                    height = 44.dp,
                                     onClick = { previewTarget = eval },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("automation_preview_${rule.id}")
-                                ) {
-                                    Icon(Icons.Rounded.Preview, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Preview", color = palette.primary)
-                                }
-                                OutlinedButton(
-                                    onClick = { onRunRuleToTrash(eval) },
+                                    modifier = Modifier.weight(1f),
+                                    testTagName = "automation_preview_${rule.id}"
+                                )
+                                GlassButton(
+                                    text = "Run Safe",
+                                    icon = Icons.Rounded.PlayArrow,
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = palette.success,
+                                    contentColor = palette.success,
                                     enabled = eval.matchedFiles.isNotEmpty() || eval.matchedEmptyFolders.isNotEmpty(),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("automation_run_safe_${rule.id}")
-                                ) {
-                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Run Safe", color = palette.success)
-                                }
-                                IconButton(
+                                    height = 44.dp,
+                                    onClick = { onRunRuleToTrash(eval) },
+                                    modifier = Modifier.weight(1f),
+                                    testTagName = "automation_run_safe_${rule.id}"
+                                )
+                                GlassIconButton(
+                                    icon = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Delete Rule",
+                                    tint = palette.danger,
                                     onClick = { onDeleteRule(rule.id) },
-                                    modifier = Modifier.testTag("automation_delete_${rule.id}")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "Delete Rule",
-                                        tint = palette.danger
-                                    )
-                                }
+                                    testTagName = "automation_delete_${rule.id}"
+                                )
                             }
                         }
                     }
@@ -466,44 +453,56 @@ fun AutomationCenterScreen(
     }
 
     previewTarget?.let { eval ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { previewTarget = null },
-            title = { Text("Dry-Run Preview: ${eval.rule.name}") },
-            text = {
+            title = "Dry-Run Preview: ${eval.rule.name}",
+            icon = Icons.Rounded.Preview,
+            iconTint = palette.primary,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "Matched ${eval.matchedFiles.size} file(s) (${FormatUtils.formatBytes(eval.estimatedReclaimBytes)}) and ${eval.matchedEmptyFolders.size} empty folder(s). All files move to Safe Trash Vault only (never shredded) and /DCIM/Camera, /Pictures, /Documents are always skipped.",
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
                     )
                     eval.matchedFiles.take(8).forEach { f ->
-                        Text("• ${f.name} (${FormatUtils.formatBytes(f.sizeBytes)})", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "• ${f.name} (${FormatUtils.formatBytes(f.sizeBytes)})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textPrimary
+                        )
                     }
                     if (eval.matchedFiles.size > 8) {
-                        Text("+ ${eval.matchedFiles.size - 8} more file(s)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "+ ${eval.matchedFiles.size - 8} more file(s)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.primary
+                        )
                     }
                 }
             },
-            confirmButton = {
-                TextButton(
+            actions = {
+                GlassDialogAction(
+                    text = "Close",
+                    onClick = { previewTarget = null }
+                )
+                GlassDialogAction(
+                    text = "Move to Trash Vault",
+                    variant = GlassDialogActionVariant.SOLID,
                     enabled = eval.matchedFiles.isNotEmpty() || eval.matchedEmptyFolders.isNotEmpty(),
                     onClick = {
                         onRunRuleToTrash(eval)
                         previewTarget = null
                     }
-                ) { Text("Move to Trash Vault", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { previewTarget = null }) { Text("Close") }
+                )
             }
         )
     }
 
     if (showCreateSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showCreateSheet = false },
-            sheetState = sheetState,
-            containerColor = palette.glassElevated,
-            contentColor = palette.textPrimary
+        GlassBottomSheet(
+            onDismissRequest = { showCreateSheet = false }
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -524,74 +523,77 @@ fun AutomationCenterScreen(
                     color = palette.textMuted
                 )
 
-                OutlinedTextField(
+                GlassInput(
                     value = ruleName,
                     onValueChange = { ruleName = it },
-                    label = { Text("Rule Name") },
+                    placeholder = "Rule Name",
                     singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("automation_rule_name_input")
+                    modifier = Modifier.fillMaxWidth(),
+                    testTagName = "automation_rule_name_input"
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = triggerExpanded,
-                    onExpandedChange = { triggerExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedTrigger.label,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Trigger Condition") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = triggerExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                            .testTag("automation_trigger_dropdown")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Trigger Condition",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textMuted
                     )
-                    ExposedDropdownMenu(
-                        expanded = triggerExpanded,
-                        onDismissRequest = { triggerExpanded = false }
-                    ) {
-                        TRIGGER_PRESETS.forEach { preset ->
-                            DropdownMenuItem(
-                                text = { Text(preset.label) },
-                                onClick = {
-                                    selectedTrigger = preset
-                                    triggerExpanded = false
-                                }
-                            )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        GlassButton(
+                            text = selectedTrigger.label,
+                            icon = Icons.Rounded.KeyboardArrowDown,
+                            contentColor = palette.textPrimary,
+                            height = 48.dp,
+                            onClick = { triggerExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            testTagName = "automation_trigger_dropdown"
+                        )
+                        DropdownMenu(
+                            expanded = triggerExpanded,
+                            onDismissRequest = { triggerExpanded = false }
+                        ) {
+                            TRIGGER_PRESETS.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.label) },
+                                    onClick = {
+                                        selectedTrigger = preset
+                                        triggerExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
 
-                ExposedDropdownMenuBox(
-                    expanded = actionExpanded,
-                    onExpandedChange = { actionExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = selectedAction.label,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Cleaning Action") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = actionExpanded) },
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth()
-                            .testTag("automation_action_dropdown")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Cleaning Action",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textMuted
                     )
-                    ExposedDropdownMenu(
-                        expanded = actionExpanded,
-                        onDismissRequest = { actionExpanded = false }
-                    ) {
-                        ACTION_PRESETS.forEach { preset ->
-                            DropdownMenuItem(
-                                text = { Text(preset.label) },
-                                onClick = {
-                                    selectedAction = preset
-                                    actionExpanded = false
-                                }
-                            )
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        GlassButton(
+                            text = selectedAction.label,
+                            icon = Icons.Rounded.KeyboardArrowDown,
+                            contentColor = palette.textPrimary,
+                            height = 48.dp,
+                            onClick = { actionExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            testTagName = "automation_action_dropdown"
+                        )
+                        DropdownMenu(
+                            expanded = actionExpanded,
+                            onDismissRequest = { actionExpanded = false }
+                        ) {
+                            ACTION_PRESETS.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.label) },
+                                    onClick = {
+                                        selectedAction = preset
+                                        actionExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

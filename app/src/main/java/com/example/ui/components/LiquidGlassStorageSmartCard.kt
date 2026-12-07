@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.AppThemeMode
+import com.example.ui.liquidglass.GlassBadge
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.AiCleanerTheme
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
@@ -232,7 +234,7 @@ private fun LiquidGlassStorageSmartCardContent(
     )
 
     val sharePercent = (clampedShare * 100f).roundToInt()
-    val cornerRadius = if (useLiquidGlass) 20.dp else 16.dp
+    val cornerRadius = if (useLiquidGlass) 28.dp else 20.dp
     val shape = RoundedCornerShape(cornerRadius)
 
     val spokenDescription = buildString {
@@ -260,7 +262,8 @@ private fun LiquidGlassStorageSmartCardContent(
         Modifier.deepLiquidGlassSurface(
             shape = shape,
             elevated = false,
-            borderWidth = 0.5.dp
+            borderWidth = 0.5.dp,
+            cornerRadius = cornerRadius
         )
     } else {
         Modifier
@@ -358,8 +361,8 @@ private fun CompactGridBody(
 
         Text(
             text = data.sizeLabel.ifBlank { "—" },
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Normal,
                 fontFeatureSettings = "tnum"
             ),
             color = if (data.hasScanData) scheme.onSurface else scheme.onSurfaceVariant,
@@ -496,25 +499,11 @@ private fun ReclaimablePillBadge(
     label: String,
     tokens: ResolvedAccentTokens
 ) {
-    val shape = RoundedCornerShape(100.dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(tokens.container)
-            .border(1.dp, tokens.accent.copy(alpha = 0.24f), shape)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = tokens.onContainer,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    GlassBadge(
+        text = label,
+        material = GlassMaterial.TINTED,
+        accentColor = tokens.accent
+    )
 }
 
 @Composable

@@ -106,13 +106,15 @@ fun Modifier.deepLiquidGlassSurface(
     shape: Shape,
     elevated: Boolean = false,
     accentBorder: Color? = null,
-    borderWidth: Dp = 1.dp
+    borderWidth: Dp = 1.dp,
+    cornerRadius: Dp = 28.dp
 ): Modifier {
     val optics = if (elevated) {
         GlassOptics(
             material = GlassMaterial.CLEAR,
             tint = 0.56f,
             blurDp = 4.dp,
+            refraction = 0.34f,
             rimIntensity = 0.92f,
             rimShine = 0.80f,
             dispersion = 0.24f,
@@ -124,16 +126,17 @@ fun Modifier.deepLiquidGlassSurface(
             material = GlassMaterial.CLEAR,
             tint = 0.62f,
             blurDp = 3.dp,
-            rimIntensity = 0.84f,
-            rimShine = 0.70f,
-            dispersion = 0.20f,
+            refraction = 0.30f,
+            rimIntensity = 0.88f,
+            rimShine = 0.72f,
+            dispersion = 0.22f,
             borderAlpha = 0.45f,
             outlineAlpha = 0.42f
         )
     }
     return this.liquidGlassLens(
         shape = shape,
-        cornerRadiusDp = 26.dp,
+        cornerRadiusDp = cornerRadius,
         optics = optics,
         accentRimColor = accentBorder,
         elevation = if (elevated) 14.dp else 10.dp
@@ -170,7 +173,7 @@ fun LiquidGlassCard(
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
     val effectiveRadius = if (useGlass) {
-        if (cornerRadius < 26.dp) 26.dp else cornerRadius
+        if (cornerRadius < 28.dp) 28.dp else cornerRadius
     } else {
         if (cornerRadius > 16.dp) 16.dp else cornerRadius
     }
@@ -180,7 +183,8 @@ fun LiquidGlassCard(
         modifier.deepLiquidGlassSurface(
             shape = shape,
             elevated = elevated,
-            accentBorder = accentBorder
+            accentBorder = accentBorder,
+            cornerRadius = effectiveRadius
         )
     } else {
         val fillColor = if (elevated) palette.glassElevated else palette.glassSurface
@@ -225,11 +229,11 @@ fun GlassHeroCard(
 ) {
     LiquidGlassCard(
         modifier = modifier,
-        cornerRadius = 16.dp,
+        cornerRadius = 34.dp,
         elevated = false,
         accentBorder = null,
         onClick = onClick,
-        contentPadding = 18.dp,
+        contentPadding = 20.dp,
         content = content
     )
 }
@@ -498,7 +502,7 @@ fun GlassIconButton(
                 .minimumInteractiveComponentSize()
                 .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
                 .size(44.dp)
-                .deepLiquidGlassSurface(shape = CircleShape, elevated = true)
+                .deepLiquidGlassSurface(shape = CircleShape, elevated = true, cornerRadius = 22.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = androidx.compose.material3.ripple(color = Color.White, bounded = true),
@@ -910,7 +914,7 @@ fun StorageRingChart(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = "$usedPercent%",
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.displayMedium,
                 color = palette.textPrimary
             )
             Text(

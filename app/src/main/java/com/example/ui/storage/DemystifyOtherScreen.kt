@@ -26,16 +26,10 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +50,13 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.NativeTopBar
+import com.example.ui.liquidglass.GlassBadge
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import com.example.utils.HonestMotivationFormatter
@@ -157,7 +158,12 @@ fun DemystifyOtherScreen(
                                 )
                             }
                             if (summary.removableItems.isNotEmpty()) {
-                                TextButton(
+                                GlassButton(
+                                    text = if (selectedIds.isNotEmpty()) {
+                                        FormatUtils.bilingual("Clear", "साफ़", hindi)
+                                    } else {
+                                        FormatUtils.bilingual("Select safe", "सुरक्षित चुनें", hindi)
+                                    },
                                     onClick = {
                                         selectedIds = if (selectedIds.size == summary.removableItems.size) {
                                             emptySet()
@@ -168,18 +174,11 @@ fun DemystifyOtherScreen(
                                                 .toSet()
                                         }
                                     },
-                                    modifier = Modifier.testTag("demystify_select_safe_btn")
-                                ) {
-                                    Text(
-                                        text = if (selectedIds.isNotEmpty()) {
-                                            FormatUtils.bilingual("Clear", "साफ़", hindi)
-                                        } else {
-                                            FormatUtils.bilingual("Select safe", "सुरक्षित चुनें", hindi)
-                                        },
-                                        color = palette.primary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
+                                    material = GlassMaterial.CLEAR,
+                                    contentColor = palette.primary,
+                                    height = 48.dp,
+                                    testTagName = "demystify_select_safe_btn"
+                                )
                             }
                         }
 
@@ -331,19 +330,17 @@ fun DemystifyOtherScreen(
     }
 
     if (showConfirmDialog && selectedItems.isNotEmpty()) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showConfirmDialog = false },
-            title = {
-                Text(
-                    text = if (useSafeTrashVault) {
-                        FormatUtils.bilingual("Move selected \"Other\" files to Safe Trash?", "चुनी गई \"अन्य\" फ़ाइलें सेफ़ ट्रैश में भेजें?", hindi)
-                    } else {
-                        FormatUtils.bilingual("Delete selected \"Other\" files?", "चुनी गई \"अन्य\" फ़ाइलें हटाएं?", hindi)
-                    },
-                    style = MaterialTheme.typography.titleLarge
-                )
+            title = if (useSafeTrashVault) {
+                FormatUtils.bilingual("Move selected \"Other\" files to Safe Trash?", "चुनी गई \"अन्य\" फ़ाइलें सेफ़ ट्रैश में भेजें?", hindi)
+            } else {
+                FormatUtils.bilingual("Delete selected \"Other\" files?", "चुनी गई \"अन्य\" फ़ाइलें हटाएं?", hindi)
             },
-            text = {
+            icon = Icons.Rounded.DeleteOutline,
+            iconTint = if (useSafeTrashVault) palette.primary else palette.danger,
+            alert = !useSafeTrashVault,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (hindi) HonestMotivationFormatter.TAGLINE_HI else HonestMotivationFormatter.TAGLINE_EN,
@@ -377,31 +374,27 @@ fun DemystifyOtherScreen(
                     )
                 }
             },
-            confirmButton = {
-                TextButton(
+            actions = {
+                GlassDialogAction(
+                    text = FormatUtils.bilingual("Cancel", "रद्द करें", hindi),
+                    onClick = { showConfirmDialog = false },
+                    variant = GlassDialogActionVariant.DEFAULT
+                )
+                GlassDialogAction(
+                    text = if (useSafeTrashVault) {
+                        FormatUtils.bilingual("Move to Safe Trash", "सेफ़ ट्रैश में भेजें", hindi)
+                    } else {
+                        FormatUtils.bilingual("Delete", "हटाएं", hindi)
+                    },
                     onClick = {
                         val ids = selectedItems.map { it.file.id }.toSet()
                         showConfirmDialog = false
                         selectedIds = emptySet()
                         onCleanSelectedIds(ids)
                     },
-                    modifier = Modifier.testTag("demystify_confirm_clean_btn")
-                ) {
-                    Text(
-                        text = if (useSafeTrashVault) {
-                            FormatUtils.bilingual("Move to Safe Trash", "सेफ़ ट्रैश में भेजें", hindi)
-                        } else {
-                            FormatUtils.bilingual("Delete", "हटाएं", hindi)
-                        },
-                        color = if (useSafeTrashVault) palette.primary else palette.danger,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }) {
-                    Text(FormatUtils.bilingual("Cancel", "रद्द करें", hindi))
-                }
+                    variant = if (useSafeTrashVault) GlassDialogActionVariant.SOLID else GlassDialogActionVariant.DESTRUCTIVE,
+                    testTagName = "demystify_confirm_clean_btn"
+                )
             }
         )
     }
@@ -435,14 +428,10 @@ private fun DemystifyOtherRow(
             verticalAlignment = Alignment.Top,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Checkbox(
+            GlassCheckbox(
                 checked = selected,
                 enabled = item.file.canDeleteDirectly,
-                onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(
-                    checkedColor = palette.primary,
-                    checkmarkColor = palette.onPrimaryButton
-                )
+                onCheckedChange = { onToggle() }
             )
             Spacer(modifier = Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -478,35 +467,16 @@ private fun DemystifyOtherRow(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(palette.primary.copy(alpha = 0.14f))
-                            .border(0.5.dp, palette.primary.copy(alpha = 0.35f), RoundedCornerShape(100.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = item.formatBadge,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(100.dp))
-                            .background(hintColor.copy(alpha = 0.14f))
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = if (hindi) item.safetyHint.labelHi else item.safetyHint.labelEn,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = hintColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    GlassBadge(
+                        text = item.formatBadge,
+                        material = GlassMaterial.TINTED,
+                        accentColor = palette.primary
+                    )
+                    GlassBadge(
+                        text = if (hindi) item.safetyHint.labelHi else item.safetyHint.labelEn,
+                        material = GlassMaterial.TINTED,
+                        accentColor = hintColor
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -532,19 +502,13 @@ private fun DemystifyOtherRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(
+                    GlassIconButton(
+                        icon = Icons.Outlined.Shield,
+                        contentDescription = FormatUtils.bilingual("Protect file in Whitelist", "फ़ाइल को सुरक्षित सूची में जोड़ें", hindi),
                         onClick = onProtect,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("demystify_protect_${item.file.id.hashCode()}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Shield,
-                            contentDescription = FormatUtils.bilingual("Protect file in Whitelist", "फ़ाइल को सुरक्षित सूची में जोड़ें", hindi),
-                            tint = palette.textMuted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                        tint = palette.textMuted,
+                        testTagName = "demystify_protect_${item.file.id.hashCode()}"
+                    )
                 }
             }
         }

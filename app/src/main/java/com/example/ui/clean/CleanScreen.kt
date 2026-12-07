@@ -39,15 +39,10 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -90,12 +85,14 @@ import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.deepLiquidGlassSurface
+import com.example.ui.liquidglass.GlassButton
 import com.example.ui.liquidglass.GlassButtonGroup
 import com.example.ui.liquidglass.GlassCheckbox
 import com.example.ui.liquidglass.GlassDialog
 import com.example.ui.liquidglass.GlassDialogAction
 import com.example.ui.liquidglass.GlassDialogActionVariant
 import com.example.ui.liquidglass.GlassGroupAction
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.liquidglass.GlassSlideToConfirm
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
@@ -455,28 +452,20 @@ fun CleanScreen(
                             )
                             if (scanResult.files.isEmpty()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = FormatUtils.bilingual("Select Folder (SAF)", "फ़ोल्डर चुनें (SAF)", hindi),
+                                        contentColor = palette.primary,
+                                        height = 44.dp,
                                         onClick = onGrantFolder,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.testTag("clean_notice_grant_saf_btn")
-                                    ) {
-                                        Text(
-                                            text = FormatUtils.bilingual("Select Folder (SAF)", "फ़ोल्डर चुनें (SAF)", hindi),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = palette.primary
-                                        )
-                                    }
-                                    OutlinedButton(
+                                        testTagName = "clean_notice_grant_saf_btn"
+                                    )
+                                    GlassButton(
+                                        text = FormatUtils.bilingual("Pick Photos", "फ़ोटो चुनें", hindi),
+                                        contentColor = palette.textPrimary,
+                                        height = 44.dp,
                                         onClick = onPickPhotos,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.testTag("clean_notice_pick_photos_btn")
-                                    ) {
-                                        Text(
-                                            text = FormatUtils.bilingual("Pick Photos", "फ़ोटो चुनें", hindi),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = palette.textPrimary
-                                        )
-                                    }
+                                        testTagName = "clean_notice_pick_photos_btn"
+                                    )
                                 }
                             }
                         }
@@ -681,16 +670,14 @@ fun CleanScreen(
                                             horizontalArrangement = Arrangement.End,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(end = 12.dp, bottom = 4.dp)
+                                                .padding(end = 12.dp, bottom = 6.dp)
                                         ) {
-                                            TextButton(onClick = group.onOpenDetail) {
-                                                Text(
-                                                    text = "View all ${group.files.size}",
-                                                    color = palette.primary,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
+                                            GlassButton(
+                                                text = "View all ${group.files.size}",
+                                                contentColor = palette.primary,
+                                                height = 40.dp,
+                                                onClick = group.onOpenDetail
+                                            )
                                         }
                                     }
                                 }
@@ -996,28 +983,14 @@ fun CleanScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                GlassButton(
+                                    text = FormatUtils.bilingual("Dry Run", "ड्राई-रन", hindi),
+                                    icon = Icons.Rounded.Science,
+                                    contentColor = palette.primary,
+                                    height = 52.dp,
                                     onClick = { showDryRunSheet = true },
-                                    shape = RoundedCornerShape(100.dp),
-                                    modifier = Modifier
-                                        .height(52.dp)
-                                        .testTag("clean_dry_run_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Science,
-                                        contentDescription = FormatUtils.bilingual("Simulate clean", "ड्राई-रन देखें", hindi),
-                                        tint = palette.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = FormatUtils.bilingual("Dry Run", "ड्राई-रन", hindi),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.primary,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                                    testTagName = "clean_dry_run_btn"
+                                )
                                 GlassCTA(
                                     text = "${FormatUtils.bilingual("Clean", "साफ़ करें", hindi)} · ${FormatUtils.formatBytes(selectedTotalBytes)}",
                                     isDanger = !useSafeTrashVault,
@@ -1243,35 +1216,34 @@ private fun CleanupReportPanel(
             modifier = Modifier.fillMaxWidth()
         ) {
             if (result.movedToTrashCount > 0) {
-                OutlinedButton(
+                GlassButton(
+                    text = "Safe Trash",
+                    contentColor = palette.textPrimary,
+                    height = 46.dp,
                     onClick = onOpenTrash,
-                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Safe Trash", color = palette.textPrimary, maxLines = 1, softWrap = false)
-                }
+                )
             } else {
-                OutlinedButton(
+                GlassButton(
+                    text = "Report",
+                    icon = Icons.Rounded.PictureAsPdf,
+                    contentColor = palette.primary,
+                    height = 46.dp,
                     onClick = onExportPdf,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("clean_export_pdf_btn")
-                ) {
-                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Report", color = palette.primary, maxLines = 1, softWrap = false)
-                }
+                    modifier = Modifier.weight(1f),
+                    testTagName = "clean_export_pdf_btn"
+                )
             }
-            OutlinedButton(
+            GlassButton(
+                text = "Done",
+                material = GlassMaterial.TINTED,
+                tintColor = palette.primary,
+                contentColor = palette.primary,
+                height = 46.dp,
                 onClick = onDone,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("clean_complete_done_btn")
-            ) {
-                Text("Done", color = palette.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-            }
+                modifier = Modifier.weight(1f),
+                testTagName = "clean_complete_done_btn"
+            )
         }
     }
 }

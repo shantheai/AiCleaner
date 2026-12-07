@@ -27,17 +27,19 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import com.example.ui.liquidglass.GlassBadge
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassMaterial
+import com.example.ui.liquidglass.GlassOptics
+import com.example.ui.liquidglass.GlassSwitch
+import com.example.ui.liquidglass.liquidGlassLens
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,17 +91,14 @@ fun NativeTopBar(
                     .padding(horizontal = if (onBack != null) 4.dp else 16.dp)
             ) {
                 if (onBack != null) {
-                    IconButton(
+                    Spacer(modifier = Modifier.width(8.dp))
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Navigate back",
                         onClick = onBack,
-                        modifier = Modifier.testTag("top_bar_back_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Navigate back",
-                            tint = palette.textPrimary
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
+                        testTagName = "top_bar_back_btn"
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -177,12 +176,12 @@ fun NativeGroupedSection(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val shape = RoundedCornerShape(if (useGlass) 30.dp else 16.dp)
+    val shape = RoundedCornerShape(if (useGlass) 32.dp else 16.dp)
 
     val sectionModifier = if (useGlass) {
         modifier
             .fillMaxWidth()
-            .deepLiquidGlassSurface(shape = shape)
+            .deepLiquidGlassSurface(shape = shape, cornerRadius = 32.dp)
     } else {
         modifier
             .fillMaxWidth()
@@ -209,11 +208,13 @@ fun Modifier.nativeSurfaceTile(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    val shape = RoundedCornerShape(if (useGlass && cornerRadius < 26.dp) 26.dp else cornerRadius)
+    val effectiveRadius = if (useGlass && cornerRadius < 28.dp) 28.dp else cornerRadius
+    val shape = RoundedCornerShape(effectiveRadius)
     return if (useGlass) {
         this.deepLiquidGlassSurface(
             shape = shape,
-            accentBorder = accentBorder
+            accentBorder = accentBorder,
+            cornerRadius = effectiveRadius
         )
     } else {
         this
@@ -246,33 +247,15 @@ fun HonestStatusPill(
         HonestStatusTone.OPTIMIZATION_READY -> palette.secondary to Icons.Rounded.AutoAwesome
         HonestStatusTone.ATTENTION -> palette.warning to Icons.Rounded.Info
     }
-    val shape = RoundedCornerShape(100.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .clip(shape)
-            .background(color.copy(alpha = if (palette.isDark) 0.18f else 0.11f))
-            .border(1.dp, color.copy(alpha = if (palette.isDark) 0.35f else 0.22f), shape)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-            }
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    GlassBadge(
+        text = label,
+        material = GlassMaterial.TINTED,
+        accentColor = color,
+        icon = icon,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = label
+        }
+    )
 }
 
 /**
@@ -458,21 +441,12 @@ fun NativeSwitchRow(
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
-        if (useGlass) {
-            LiquidGlassSwitch(
-                checked = checked,
-                enabled = enabled,
-                onCheckedChange = onCheckedChange,
-                testTagName = testTagName
-            )
-        } else {
-            Switch(
-                checked = checked,
-                enabled = enabled,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.testTag(testTagName)
-            )
-        }
+        GlassSwitch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onCheckedChange,
+            testTagName = testTagName
+        )
     }
 }
 
@@ -636,10 +610,7 @@ fun CircularGaugeMeter(
 
             Text(
                 text = "$clampedPercent%",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MaterialTheme.typography.displaySmall,
                 color = palette.textPrimary,
                 maxLines = 1
             )
@@ -693,71 +664,66 @@ fun StickyCleanBottomBar(
     val palette = LocalGlassPalette.current
     val config = LocalGlassConfig.current
     val useGlass = palette.isLiquidGlass && !config.effectiveReducedTransparency
-    Surface(
-        color = if (useGlass) palette.navBarSurface else palette.glassSurface,
-        tonalElevation = 0.dp,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = if (useGlass) Color.White.copy(alpha = 0.22f) else palette.glassBorder
+    val dockShape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .liquidGlassLens(
+                shape = dockShape,
+                cornerRadiusDp = 28.dp,
+                optics = GlassOptics.forDialog(palette.isDark),
+                tintColor = if (useGlass) palette.navBarSurface else palette.glassSurface,
+                elevation = 16.dp
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {}
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics(mergeDescendants = true) {}
-                ) {
-                    Text(
-                        text = if (selectedCount > 0) {
-                            FormatUtils.formatBytes(selectedBytes)
-                        } else {
-                            "0 B selected"
-                        },
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = if (selectedCount > 0) {
-                            "$selectedCount item(s) • ${if (useSafeTrash) "Safe Trash" else "Permanent"}"
-                        } else {
-                            "Check categories above to clean"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Button(
-                    onClick = onCleanClick,
-                    enabled = enabled,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (useSafeTrash) palette.primary else palette.danger,
-                        contentColor = if (useSafeTrash) palette.onPrimaryButton else Color.White
+                Text(
+                    text = if (selectedCount > 0) {
+                        FormatUtils.formatBytes(selectedBytes)
+                    } else {
+                        "0 B selected"
+                    },
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("clean_execute_smart_clean_btn")
-                ) {
-                    Text(
-                        text = if (selectedCount > 0) "Finish Cleaning" else "Clean",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                }
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = if (selectedCount > 0) {
+                        "$selectedCount item(s) • ${if (useSafeTrash) "Safe Trash" else "Permanent"}"
+                    } else {
+                        "Check categories above to clean"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+            Spacer(modifier = Modifier.width(12.dp))
+            GlassButton(
+                text = if (selectedCount > 0) "Finish Cleaning" else "Clean",
+                onClick = onCleanClick,
+                material = GlassMaterial.TINTED,
+                tintColor = if (useSafeTrash) palette.primary else palette.danger,
+                contentColor = if (useSafeTrash) palette.onPrimaryButton else Color.White,
+                enabled = enabled,
+                height = 48.dp,
+                testTagName = "clean_execute_smart_clean_btn"
+            )
         }
     }
 }

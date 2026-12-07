@@ -28,10 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.RestoreFromTrash
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,10 +55,13 @@ import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.SegmentedDonutChart
 import com.example.ui.components.liquidGlass
+import com.example.ui.liquidglass.GlassButton
 import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassChip
 import com.example.ui.liquidglass.GlassDialog
 import com.example.ui.liquidglass.GlassDialogAction
 import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.liquidglass.GlassSlideToConfirm
 import com.example.ui.liquidglass.GlassTabs
 import com.example.ui.theme.LocalGlassPalette
@@ -316,22 +316,28 @@ fun TrashVaultScreen(
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Restore",
+                                    icon = Icons.Rounded.RestoreFromTrash,
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = palette.success,
+                                    contentColor = palette.success,
+                                    height = 46.dp,
                                     onClick = { onRestoreItem(item) },
-                                    modifier = Modifier.weight(1f).testTag("trash_restore_${item.id}")
-                                ) {
-                                    Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Restore", color = palette.success, fontWeight = FontWeight.SemiBold)
-                                }
-                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    testTagName = "trash_restore_${item.id}"
+                                )
+                                GlassButton(
+                                    text = "Delete",
+                                    icon = Icons.Rounded.DeleteForever,
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = palette.danger,
+                                    contentColor = palette.danger,
+                                    height = 46.dp,
                                     onClick = { onDeleteItemPermanently(item) },
-                                    modifier = Modifier.weight(1f).testTag("trash_delete_${item.id}")
-                                ) {
-                                    Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Delete", color = palette.danger, fontWeight = FontWeight.SemiBold)
-                                }
+                                    modifier = Modifier.weight(1f),
+                                    testTagName = "trash_delete_${item.id}"
+                                )
                             }
                         }
                     }
@@ -378,10 +384,10 @@ fun TrashVaultScreen(
                                     MessagingSplitFilter.VIDEOS -> messengerFiles.count { it.category == FileCategory.VIDEOS }
                                     MessagingSplitFilter.STICKERS -> messengerFiles.count { it.messengerKind == MessengerMediaKind.STICKERS_STATUS }
                                 }
-                                FilterChip(
+                                GlassChip(
+                                    label = "${filter.label} ($count)",
                                     selected = activeMsgFilter == filter,
-                                    onClick = { activeMsgFilter = filter },
-                                    label = { Text("${filter.label} ($count)") }
+                                    onClick = { activeMsgFilter = filter }
                                 )
                             }
                         }

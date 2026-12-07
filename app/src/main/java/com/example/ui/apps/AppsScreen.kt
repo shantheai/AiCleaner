@@ -34,11 +34,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +59,9 @@ import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.NativeTopBar
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassInput
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -244,20 +244,22 @@ fun AppsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = "Skip App",
+                                        contentColor = palette.textMuted,
                                         onClick = { onAdvanceGuidedCacheQueue(false) },
+                                        height = 44.dp,
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Skip App", color = palette.textMuted)
-                                    }
-                                    OutlinedButton(
+                                    )
+                                    GlassButton(
+                                        text = "Stop",
+                                        icon = Icons.Rounded.Stop,
+                                        contentColor = palette.danger,
                                         onClick = onStopGuidedCacheQueue,
-                                        modifier = Modifier.weight(1f).testTag("apps_stop_cache_clear_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.Stop, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Stop", color = palette.danger)
-                                    }
+                                        height = 44.dp,
+                                        testTagName = "apps_stop_cache_clear_btn",
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             } else {
                                 cacheClearSession.lastSummaryMessage?.let { summary ->
@@ -278,40 +280,44 @@ fun AppsScreen(
 
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = "Storage Settings",
+                                        contentColor = palette.secondary,
                                         onClick = onOpenStorageSettings,
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier.weight(1f).testTag("apps_guided_queue_btn")
-                                    ) {
-                                        Text("Storage Settings", color = palette.secondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                                    }
+                                        height = 44.dp,
+                                        testTagName = "apps_guided_queue_btn",
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     if (!hasUsageAccess) {
-                                        OutlinedButton(
+                                        GlassButton(
+                                            text = "Usage Stats",
+                                            contentColor = palette.primary,
                                             onClick = onRequestUsageAccess,
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                            modifier = Modifier.weight(1f).testTag("apps_grant_usage_access_btn")
-                                        ) {
-                                            Text("Usage Stats", color = palette.primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                                        }
+                                            height = 44.dp,
+                                            testTagName = "apps_grant_usage_access_btn",
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     } else {
-                                        OutlinedButton(
+                                        GlassButton(
+                                            text = "Privacy Audit",
+                                            icon = Icons.Rounded.AdminPanelSettings,
+                                            contentColor = palette.warning,
                                             onClick = onOpenPrivacyAudit,
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                            modifier = Modifier.weight(1f).testTag("apps_open_audit_card_btn")
-                                        ) {
-                                            Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null, tint = palette.warning, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Privacy Audit", color = palette.warning, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                                        }
+                                            height = 44.dp,
+                                            testTagName = "apps_open_audit_card_btn",
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                OutlinedButton(
+                                Spacer(modifier = Modifier.height(8.dp))
+                                GlassButton(
+                                    text = "Scan Embedded Trackers & APK Certs",
+                                    contentColor = palette.primary,
                                     onClick = onOpenThreatLab,
-                                    modifier = Modifier.fillMaxWidth().testTag("apps_open_tracker_scan_btn")
-                                ) {
-                                    Text("Scan Embedded App Trackers & APK Certificates (Offline)", color = palette.primary)
-                                }
+                                    height = 44.dp,
+                                    testTagName = "apps_open_tracker_scan_btn",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
 
                                 // NEW-27: Browser & Social Guided Shortcuts
                                 if (installedShortcuts.isNotEmpty()) {
@@ -323,14 +329,14 @@ fun AppsScreen(
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                                     ) {
                                         installedShortcuts.forEach { sc ->
-                                            FilterChip(
+                                            GlassChip(
+                                                label = sc.displayName,
                                                 selected = false,
-                                                onClick = { onOpenGuidedAppCache(sc.packageName, sc.displayName) },
-                                                label = { Text(sc.displayName) }
+                                                onClick = { onOpenGuidedAppCache(sc.packageName, sc.displayName) }
                                             )
                                         }
                                     }
@@ -341,17 +347,14 @@ fun AppsScreen(
 
                     // Search + Filter Chips
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassInput(
                                 value = query,
                                 onValueChange = { query = it },
-                                placeholder = { Text(FormatUtils.bilingual("Search apps by name...", "ऐप का नाम खोजें...", hindi)) },
-                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                placeholder = FormatUtils.bilingual("Search apps by name...", "ऐप का नाम खोजें...", hindi),
+                                leadingIcon = Icons.Rounded.Search,
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("apps_search_input")
+                                testTagName = "apps_search_input"
                             )
 
                             Row(
@@ -361,14 +364,12 @@ fun AppsScreen(
                                     .horizontalScroll(rememberScrollState())
                             ) {
                                 AppFilterChip.entries.forEach { chip ->
-                                    FilterChip(
+                                    val suffix = if (chip == AppFilterChip.DORMANT && dormantCount > 0) " ($dormantCount)" else ""
+                                    GlassChip(
+                                        label = "${chip.label}$suffix",
                                         selected = activeFilter == chip,
                                         onClick = { activeFilter = chip },
-                                        label = {
-                                            val suffix = if (chip == AppFilterChip.DORMANT && dormantCount > 0) " ($dormantCount)" else ""
-                                            Text("${chip.label}$suffix")
-                                        },
-                                        modifier = Modifier.testTag("apps_chip_${chip.name.lowercase()}")
+                                        testTagName = "apps_chip_${chip.name.lowercase()}"
                                     )
                                 }
                             }
@@ -509,87 +510,47 @@ private fun AppStorageCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            OutlinedButton(
+            GlassButton(
+                text = "Info",
+                icon = Icons.Rounded.Info,
+                contentColor = palette.primary,
                 onClick = onAppInfo,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("app_info_${app.packageName}")
-            ) {
-                Icon(Icons.Rounded.Info, contentDescription = null, tint = palette.primary, modifier = Modifier.size(15.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Info",
-                    color = palette.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+                height = 42.dp,
+                testTagName = "app_info_${app.packageName}",
+                modifier = Modifier.weight(1f)
+            )
             if (!app.isSystemApp) {
-                OutlinedButton(
+                GlassButton(
+                    text = "APK",
+                    icon = Icons.Rounded.Download,
+                    contentColor = palette.success,
                     onClick = onExtractApk,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("app_backup_${app.packageName}")
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.success, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "APK",
-                        color = palette.success,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                OutlinedButton(
+                    height = 42.dp,
+                    testTagName = "app_backup_${app.packageName}",
+                    modifier = Modifier.weight(1f)
+                )
+                GlassButton(
+                    text = "Remove",
+                    icon = Icons.Rounded.DeleteOutline,
+                    contentColor = palette.danger,
                     onClick = onUninstall,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("app_uninstall_${app.packageName}")
-                ) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.danger, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Remove",
-                        color = palette.danger,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    height = 42.dp,
+                    testTagName = "app_uninstall_${app.packageName}",
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         if (!app.isSystemApp && dormant) {
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
+            GlassButton(
+                text = "Archive App (Keep Data & Icon)",
+                icon = Icons.Rounded.Archive,
+                contentColor = palette.warning,
                 onClick = onArchive,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("app_archive_btn_${app.packageName}")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Archive,
-                    contentDescription = null,
-                    tint = palette.warning,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Archive App (Keep Data & Icon)",
-                    color = palette.warning,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+                height = 44.dp,
+                testTagName = "app_archive_btn_${app.packageName}",
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

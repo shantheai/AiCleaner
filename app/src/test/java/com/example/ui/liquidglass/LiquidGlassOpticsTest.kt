@@ -122,9 +122,42 @@ class LiquidGlassOpticsTest {
     }
 
     @Test
-    fun defaultThemeMode_isAuroraGlass() {
+    fun defaultThemeMode_isObsidianGlass() {
         val prefs = UserPreferences()
         assertEquals(AppThemeMode.LIQUID_GLASS, prefs.themeMode)
-        assertEquals("Aurora Glass", prefs.themeMode.displayName)
+        assertEquals("Obsidian Glass", prefs.themeMode.displayName)
+    }
+
+    @Test
+    fun computeBackdropPills_generatesSixDriftingPillsAndHandlesEmptyPalette() {
+        assertTrue(LiquidGlassOpticsMath.computeBackdropPills(0f, emptyList()).isEmpty())
+
+        val palette = listOf(
+            androidx.compose.ui.graphics.Color(0xFFFACC15),
+            androidx.compose.ui.graphics.Color(0xFF8B2CE0),
+            androidx.compose.ui.graphics.Color(0xFF1D6FF2),
+            androidx.compose.ui.graphics.Color(0xFFC44916)
+        )
+        val atZero = LiquidGlassOpticsMath.computeBackdropPills(0f, palette)
+        val atQuarter = LiquidGlassOpticsMath.computeBackdropPills(1.57f, palette)
+
+        assertEquals(LiquidGlassOpticsMath.BACKDROP_PILL_COUNT, atZero.size)
+        assertEquals(LiquidGlassOpticsMath.BACKDROP_PILL_COUNT, atQuarter.size)
+        assertTrue(
+            "Phase change should smoothly shift drifting pill centers",
+            atZero[0].cxNorm != atQuarter[0].cxNorm || atZero[1].cyNorm != atQuarter[1].cyNorm
+        )
+        assertTrue(atZero.all { it.halfWNorm > 0f && it.halfHNorm > 0f })
+    }
+
+    @Test
+    fun bezelRefractionWeight_peaksAtRimAndDecaysInward() {
+        val atRim = LiquidGlassOpticsMath.bezelRefractionWeight(normInset = 0f, refraction = 0.30f)
+        val midBezel = LiquidGlassOpticsMath.bezelRefractionWeight(normInset = 0.45f, refraction = 0.30f)
+        val interior = LiquidGlassOpticsMath.bezelRefractionWeight(normInset = 1f, refraction = 0.30f)
+
+        assertEquals(0.30f, atRim, 0.001f)
+        assertTrue("Bezel refraction should decay inward", atRim > midBezel && midBezel > interior)
+        assertEquals(0f, interior, 0.001f)
     }
 }

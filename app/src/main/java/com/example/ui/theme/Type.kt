@@ -9,11 +9,21 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 /**
- * Native Utility Typography:
- * - Locally bundled Plus Jakarta Sans for clean app bar titles, storage numbers, and headers
- * - Locally bundled Inter for crisp body copy, list rows, and dense metadata
- * - Tabular numerals ("tnum") for aligned storage MB/GB columns and percentages
+ * Liquid Glass System Typography:
+ * - Locally bundled Outfit (Light/Normal/Medium) for sleek, thin geometric display numbers & hero readouts
+ *   matching liquidglass.onemorethink.dev's crisp numeral hierarchy.
+ * - Locally bundled Plus Jakarta Sans for clean section headings and screen titles.
+ * - Locally bundled Inter for crisp body copy, list rows, and dense metadata.
+ * - Tabular numerals ("tnum") for aligned storage MB/GB columns and percentages.
  */
+val DisplayNumeralFontFamily = FontFamily(
+    Font(R.font.outfit, FontWeight.ExtraLight),
+    Font(R.font.outfit, FontWeight.Light),
+    Font(R.font.outfit, FontWeight.Normal),
+    Font(R.font.outfit, FontWeight.Medium),
+    Font(R.font.outfit, FontWeight.SemiBold)
+)
+
 val HeadingFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal),
     Font(R.font.plus_jakarta_sans, FontWeight.Medium),
@@ -33,27 +43,35 @@ val EditorialMonoFamily = FontFamily.Monospace
 
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = HeadingFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.5).sp,
+        fontFamily = DisplayNumeralFontFamily,
+        fontWeight = FontWeight.Light,
+        fontSize = 44.sp,
+        lineHeight = 50.sp,
+        letterSpacing = (-1.2).sp,
         fontFeatureSettings = "tnum"
     ),
     displayMedium = TextStyle(
-        fontFamily = HeadingFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontFamily = DisplayNumeralFontFamily,
+        fontWeight = FontWeight.Light,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.8).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    displaySmall = TextStyle(
+        fontFamily = DisplayNumeralFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.3).sp,
+        letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineLarge = TextStyle(
-        fontFamily = HeadingFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.25).sp,
+        fontFamily = DisplayNumeralFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.35).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
@@ -61,6 +79,15 @@ val Typography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
+        letterSpacing = (-0.2).sp,
+        fontFeatureSettings = "tnum"
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = DisplayNumeralFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum"
     ),
     titleLarge = TextStyle(

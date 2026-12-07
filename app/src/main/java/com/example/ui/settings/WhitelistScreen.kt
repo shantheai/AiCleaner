@@ -20,13 +20,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,33 +109,26 @@ fun WhitelistScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("FOLDER" to "Folder", "EXTENSION" to "Extension", "FILE" to "Filename").forEach { (type, label) ->
-                            FilterChip(
+                            GlassChip(
+                                label = label,
                                 selected = selectedType == type,
                                 onClick = { selectedType = type },
-                                label = { Text(label) },
-                                modifier = Modifier.testTag("whitelist_type_${type.lowercase()}")
+                                testTagName = "whitelist_type_${type.lowercase()}"
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedTextField(
+                    GlassInput(
                         value = patternText,
                         onValueChange = { patternText = it },
-                        label = {
-                            Text(
-                                when (selectedType) {
-                                    "FOLDER" -> "Folder path or name (e.g. WorkDocs, DCIM/Family)"
-                                    "EXTENSION" -> "Extension without dot (e.g. pdf, docx, mp3)"
-                                    else -> "Filename, wildcard (*, ?), or keyword (e.g. IMG_*.jpg, passport)"
-                                }
-                            )
+                        placeholder = when (selectedType) {
+                            "FOLDER" -> "Folder path or name (e.g. WorkDocs, DCIM/Family)"
+                            "EXTENSION" -> "Extension without dot (e.g. pdf, docx, mp3)"
+                            else -> "Filename, wildcard (*, ?), or keyword (e.g. IMG_*.jpg)"
                         },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("whitelist_pattern_input")
+                        leadingIcon = Icons.Rounded.Shield,
+                        testTagName = "whitelist_pattern_input"
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -156,24 +147,24 @@ fun WhitelistScreen(
 
             // Quick presets
             item {
-                LiquidGlassCard(cornerRadius = 20.dp, contentPadding = 14.dp) {
+                LiquidGlassCard(cornerRadius = 28.dp, contentPadding = 16.dp) {
                     Text("Quick One-Tap Presets", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        GlassChip(
+                            label = "+ .pdf",
                             selected = false,
-                            onClick = { onAddRule("EXTENSION", "pdf", "Protect all PDFs") },
-                            label = { Text("+ Protect .pdf") }
+                            onClick = { onAddRule("EXTENSION", "pdf", "Protect all PDFs") }
                         )
-                        FilterChip(
+                        GlassChip(
+                            label = "+ Camera",
                             selected = false,
-                            onClick = { onAddRule("FOLDER", "DCIM/Camera", "Protect Camera") },
-                            label = { Text("+ Camera") }
+                            onClick = { onAddRule("FOLDER", "DCIM/Camera", "Protect Camera") }
                         )
-                        FilterChip(
+                        GlassChip(
+                            label = "+ Documents",
                             selected = false,
-                            onClick = { onAddRule("FOLDER", "Documents", "Protect Documents") },
-                            label = { Text("+ Documents") }
+                            onClick = { onAddRule("FOLDER", "Documents", "Protect Documents") }
                         )
                     }
                 }
@@ -203,12 +194,13 @@ fun WhitelistScreen(
                                     color = palette.success
                                 )
                             }
-                            IconButton(
+                            GlassIconButton(
+                                icon = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Remove rule",
+                                tint = palette.danger,
                                 onClick = { onRemoveRule(rule.id) },
-                                modifier = Modifier.testTag("whitelist_delete_${rule.id}")
-                            ) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove rule", tint = palette.danger)
-                            }
+                                testTagName = "whitelist_delete_${rule.id}"
+                            )
                         }
                     }
                 }

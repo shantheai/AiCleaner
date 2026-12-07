@@ -29,10 +29,8 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.database.PermissionChangeLogEntity
@@ -54,6 +51,8 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -144,11 +143,11 @@ fun SecurityAuditSanitizerScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 ) {
                     SecurityLabTab.entries.forEach { tab ->
-                        FilterChip(
+                        GlassChip(
+                            label = tab.label,
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
-                            label = { Text(tab.label) },
-                            modifier = Modifier.testTag("security_tab_${tab.name.lowercase()}")
+                            testTagName = "security_tab_${tab.name.lowercase()}"
                         )
                     }
                 }
@@ -182,9 +181,12 @@ fun SecurityAuditSanitizerScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                 Text("Detected Escalations (${permissionChangeLogs.size})", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                                 if (permissionChangeLogs.isNotEmpty()) {
-                                    OutlinedButton(onClick = onClearChangeLogs) {
-                                        Text("Clear", color = palette.danger)
-                                    }
+                                    GlassButton(
+                                        text = "Clear",
+                                        contentColor = palette.danger,
+                                        onClick = onClearChangeLogs,
+                                        height = 38.dp
+                                    )
                                 }
                             }
                             Spacer(modifier = Modifier.height(6.dp))
@@ -230,9 +232,12 @@ fun SecurityAuditSanitizerScreen(
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(app.capabilities.joinToString(" • "), style = MaterialTheme.typography.labelSmall, color = palette.warning)
                                     }
-                                    OutlinedButton(onClick = { onOpenAppSettings(app.packageName) }) {
-                                        Text("Review", color = palette.primary)
-                                    }
+                                    GlassButton(
+                                        text = "Review",
+                                        contentColor = palette.primary,
+                                        onClick = { onOpenAppSettings(app.packageName) },
+                                        height = 40.dp
+                                    )
                                 }
                             }
                         }
@@ -278,14 +283,15 @@ fun SecurityAuditSanitizerScreen(
                                     Text("⚠ Modified: $p", style = MaterialTheme.typography.labelSmall, color = palette.danger)
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Export SHA-256 Report (CSV via SAF)",
+                                    icon = Icons.Rounded.Download,
+                                    contentColor = palette.primary,
                                     onClick = onExportIntegrityCsv,
-                                    modifier = Modifier.fillMaxWidth().testTag("integrity_export_csv_btn")
-                                ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Export SHA-256 Report (CSV via SAF)", color = palette.primary)
-                                }
+                                    height = 46.dp,
+                                    testTagName = "integrity_export_csv_btn",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
@@ -304,9 +310,12 @@ fun SecurityAuditSanitizerScreen(
                                         Text(folder.folderPath, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                                         Text("${folder.fileCount} files • ${FormatUtils.formatBytes(folder.totalBytes)}", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
                                     }
-                                    OutlinedButton(onClick = { onVerifyFolderIntegrity(folder) }) {
-                                        Text("Verify SHA", color = palette.primary)
-                                    }
+                                    GlassButton(
+                                        text = "Verify SHA",
+                                        contentColor = palette.primary,
+                                        onClick = { onVerifyFolderIntegrity(folder) },
+                                        height = 40.dp
+                                    )
                                 }
                             }
                         }
@@ -385,14 +394,15 @@ fun SecurityAuditSanitizerScreen(
                                 color = palette.textMuted
                             )
                             Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Open Android System Settings",
+                                icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentColor = palette.warning,
                                 onClick = onOpenAndroidResetSettings,
-                                modifier = Modifier.fillMaxWidth().testTag("sanitizer_open_reset_settings_btn")
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = palette.warning, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Open Android System Settings", color = palette.warning)
-                            }
+                                height = 46.dp,
+                                testTagName = "sanitizer_open_reset_settings_btn",
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
@@ -418,10 +428,13 @@ private fun SanitizerStepCard(
         Spacer(modifier = Modifier.height(4.dp))
         Text(detail, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
         Spacer(modifier = Modifier.height(10.dp))
-        OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.CleaningServices, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(buttonLabel, color = palette.primary)
-        }
+        GlassButton(
+            text = buttonLabel,
+            icon = Icons.Rounded.CleaningServices,
+            contentColor = palette.primary,
+            onClick = onClick,
+            height = 44.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

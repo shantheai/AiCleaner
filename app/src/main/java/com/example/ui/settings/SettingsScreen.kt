@@ -39,7 +39,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -152,7 +151,6 @@ fun SettingsScreen(
     onImportOfflineUpdate: () -> Unit = {},
     onResetOfflineUpdates: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
-    onOpenGlassLab: () -> Unit = {},
     onOpenCleaningHistory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -167,11 +165,11 @@ fun SettingsScreen(
         listOf(
             ThemeSwatchOption(
                 mode = AppThemeMode.LIQUID_GLASS,
-                title = "Aurora Glass",
+                title = "Obsidian Glass",
                 tag = "Default",
-                bgStart = Color(0xFF07162A),
-                bgEnd = Color(0xFF0E6E74),
-                accent = Color(0xFF67B8FF),
+                bgStart = Color(0xFF0B0C0E),
+                bgEnd = Color(0xFF8B2CE0),
+                accent = Color(0xFFFACC15),
                 isGlassPreview = true
             ),
             ThemeSwatchOption(
@@ -179,45 +177,45 @@ fun SettingsScreen(
                 title = "AMOLED Glass",
                 tag = "OLED",
                 bgStart = Color(0xFF000000),
-                bgEnd = Color(0xFF0A0D12),
-                accent = Color(0xFF67B8FF),
+                bgEnd = Color(0xFF15181E),
+                accent = Color(0xFF60B6FF),
                 isGlassPreview = true
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.OBSIDIAN_AURORA,
                 title = "Midnight Glass",
                 tag = "Glass",
-                bgStart = Color(0xFF0D1117),
-                bgEnd = Color(0xFF1D3456),
-                accent = Color(0xFF67B8FF),
+                bgStart = Color(0xFF0B0F17),
+                bgEnd = Color(0xFF2563EB),
+                accent = Color(0xFF38BDF8),
                 isGlassPreview = true
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.OBSIDIAN_PURE,
-                title = "Soft Slate",
+                title = "Soft Graphite",
                 tag = "Glass",
-                bgStart = Color(0xFF1E293B),
-                bgEnd = Color(0xFF334155),
-                accent = Color(0xFF93C5FD),
+                bgStart = Color(0xFF14171F),
+                bgEnd = Color(0xFF4F46E5),
+                accent = Color(0xFFA78BFA),
                 isGlassPreview = true
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.EMERALD_INTELLIGENCE,
                 title = "Emerald Glass",
                 tag = "Glass",
-                bgStart = Color(0xFF08221B),
-                bgEnd = Color(0xFF0F513D),
-                accent = Color(0xFF73DFB4),
+                bgStart = Color(0xFF07110E),
+                bgEnd = Color(0xFF0F766E),
+                accent = Color(0xFF5EEAD4),
                 isGlassPreview = true
             ),
             ThemeSwatchOption(
                 mode = AppThemeMode.CRYSTAL_LIGHT,
-                title = "Emerald Light",
-                tag = "Normal",
-                bgStart = Color(0xFFF5F7FA),
-                bgEnd = Color(0xFFE6F7EE),
+                title = "Crystal Light",
+                tag = "Light Glass",
+                bgStart = Color(0xFFF3F5F9),
+                bgEnd = Color(0xFFDBEAFE),
                 accent = Color(0xFF10A85B),
-                isGlassPreview = false
+                isGlassPreview = true
             )
         )
     }
@@ -417,21 +415,6 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            NativeInsetDivider(startIndent = 16.dp)
-                            NativeListRow(
-                                title = "Liquid Glass Lab",
-                                subtitle = FormatUtils.bilingual(
-                                    "Interactive optics, Deploy merge button & physics",
-                                    "इंटरैक्टिव ग्लास ऑप्टिक्स और फिजिक्स डेमो",
-                                    hindi
-                                ),
-                                icon = Icons.Outlined.AutoAwesome,
-                                iconTint = palette.primary,
-                                trailingText = "Explore",
-                                trailingTextColor = palette.primary,
-                                onClick = onOpenGlassLab,
-                                testTagName = "settings_open_glass_lab_btn"
-                            )
                             NativeInsetDivider(startIndent = 16.dp)
                             NativeListRow(
                                 title = FormatUtils.bilingual("Language", "भाषा", hindi),
@@ -655,7 +638,7 @@ fun SettingsScreen(
                                 .padding(horizontal = 4.dp, vertical = 4.dp)
                                 .testTag("lang_chip_${lang.code}")
                         ) {
-                            RadioButton(
+                            com.example.ui.liquidglass.GlassRadio(
                                 selected = preferences.appLanguage == lang,
                                 onClick = {
                                     onSelectLanguage(lang)

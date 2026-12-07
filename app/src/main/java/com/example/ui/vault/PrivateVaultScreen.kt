@@ -2,7 +2,6 @@ package com.example.ui.vault
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -39,16 +37,9 @@ import androidx.compose.material.icons.rounded.NoteAlt
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -63,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -81,6 +71,12 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassInput
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import kotlinx.coroutines.delay
@@ -267,14 +263,15 @@ fun PrivateVaultScreen(
 
                             if (hasPrimaryPin) {
                                 Spacer(modifier = Modifier.height(14.dp))
-                                OutlinedTextField(
+                                GlassInput(
                                     value = pinInput,
                                     onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) pinInput = it },
-                                    label = { Text("Enter Vault PIN") },
+                                    placeholder = "Enter Vault PIN",
+                                    leadingIcon = Icons.Rounded.Key,
                                     singleLine = true,
                                     visualTransformation = PasswordVisualTransformation(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                    modifier = Modifier.fillMaxWidth().testTag("vault_pin_input")
+                                    testTagName = "vault_pin_input"
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 GlassCTA(
@@ -327,7 +324,10 @@ fun PrivateVaultScreen(
                             // so plausible deniability cannot be defeated by a forced biometric tap.
                             if (deviceSecurityAvailable && !hasDuressPin) {
                                 Spacer(modifier = Modifier.height(12.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Unlock with Biometrics / Device PIN",
+                                    icon = Icons.Rounded.Fingerprint,
+                                    contentColor = palette.primary,
                                     onClick = {
                                         if (BiometricLockHelper.requiresLegacyCredentialFallback()) {
                                             val intent = BiometricLockHelper.createDeviceCredentialIntent(
@@ -353,12 +353,10 @@ fun PrivateVaultScreen(
                                             )
                                         }
                                     },
-                                    modifier = Modifier.fillMaxWidth().testTag("unlock_private_vault_btn")
-                                ) {
-                                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = palette.primary)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Unlock with Biometrics / Device PIN", color = palette.primary)
-                                }
+                                    height = 48.dp,
+                                    testTagName = "unlock_private_vault_btn",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             } else if (hasDuressPin) {
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text(
@@ -378,11 +376,11 @@ fun PrivateVaultScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                     ) {
                         VaultTab.entries.forEach { tab ->
-                            FilterChip(
+                            GlassChip(
+                                label = tab.label,
                                 selected = activeTab == tab,
                                 onClick = { activeTab = tab },
-                                label = { Text(tab.label) },
-                                modifier = Modifier.testTag("vault_tab_${tab.name.lowercase()}")
+                                testTagName = "vault_tab_${tab.name.lowercase()}"
                             )
                         }
                     }
@@ -410,22 +408,24 @@ fun PrivateVaultScreen(
                                 }
                                 Spacer(modifier = Modifier.height(14.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = "Lock Photo",
+                                        icon = Icons.Rounded.AddPhotoAlternate,
+                                        contentColor = palette.primary,
                                         onClick = { onAddMediaToVault(isDecoySession) },
-                                        modifier = Modifier.weight(1f).testTag("vault_add_photo_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Lock Photo", color = palette.primary)
-                                    }
-                                    OutlinedButton(
+                                        height = 46.dp,
+                                        testTagName = "vault_add_photo_btn",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    GlassButton(
+                                        text = "Lock File/PDF",
+                                        icon = Icons.Rounded.Description,
+                                        contentColor = palette.secondary,
                                         onClick = { onAddDocumentToVault(isDecoySession) },
-                                        modifier = Modifier.weight(1f).testTag("vault_add_doc_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.Description, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Lock File/PDF", color = palette.secondary)
-                                    }
+                                        height = 46.dp,
+                                        testTagName = "vault_add_doc_btn",
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -466,22 +466,31 @@ fun PrivateVaultScreen(
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                         if (item.mimeType.startsWith("image/")) {
-                                            OutlinedButton(onClick = { previewItem = item }, modifier = Modifier.weight(1f)) {
-                                                Icon(Icons.Rounded.Visibility, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("View", color = palette.primary)
-                                            }
+                                            GlassButton(
+                                                text = "View",
+                                                icon = Icons.Rounded.Visibility,
+                                                contentColor = palette.primary,
+                                                onClick = { previewItem = item },
+                                                height = 42.dp,
+                                                modifier = Modifier.weight(1f)
+                                            )
                                         }
-                                        OutlinedButton(onClick = { onRestoreItem(item) }, modifier = Modifier.weight(1f)) {
-                                            Icon(Icons.Rounded.Restore, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Restore", color = palette.success)
-                                        }
-                                        OutlinedButton(onClick = { onShredItem(item) }, modifier = Modifier.weight(1f)) {
-                                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Remove", color = palette.danger)
-                                        }
+                                        GlassButton(
+                                            text = "Restore",
+                                            icon = Icons.Rounded.Restore,
+                                            contentColor = palette.success,
+                                            onClick = { onRestoreItem(item) },
+                                            height = 42.dp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        GlassButton(
+                                            text = "Remove",
+                                            icon = Icons.Rounded.DeleteForever,
+                                            contentColor = palette.danger,
+                                            onClick = { onShredItem(item) },
+                                            height = 42.dp,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                     }
                                 }
                             }
@@ -527,22 +536,22 @@ fun PrivateVaultScreen(
                                     Text(note.body, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        OutlinedButton(
+                                        GlassButton(
+                                            text = "Copy (${clipboardAutoClearSec}s)",
+                                            icon = Icons.Rounded.ContentCopy,
+                                            contentColor = palette.primary,
                                             onClick = { onCopySensitive(note.title, note.body) },
+                                            height = 42.dp,
                                             modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Copy (${clipboardAutoClearSec}s)", color = palette.primary)
-                                        }
-                                        OutlinedButton(
+                                        )
+                                        GlassButton(
+                                            text = "Delete",
+                                            icon = Icons.Rounded.DeleteForever,
+                                            contentColor = palette.danger,
                                             onClick = { onDeleteNote(note.id) },
+                                            height = 42.dp,
                                             modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Delete", color = palette.danger)
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -610,14 +619,19 @@ fun PrivateVaultScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                         Text("${remaining}s left", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
                                         Spacer(modifier = Modifier.weight(1f))
-                                        OutlinedButton(onClick = { onCopySensitive("${entry.issuer} 2FA", code) }) {
-                                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Copy", color = palette.primary)
-                                        }
-                                        OutlinedButton(onClick = { onDeleteTotp(entry.id) }) {
-                                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
-                                        }
+                                        GlassButton(
+                                            text = "Copy",
+                                            icon = Icons.Rounded.ContentCopy,
+                                            contentColor = palette.primary,
+                                            onClick = { onCopySensitive("${entry.issuer} 2FA", code) },
+                                            height = 42.dp
+                                        )
+                                        GlassIconButton(
+                                            icon = Icons.Rounded.DeleteForever,
+                                            contentDescription = "Delete 2FA entry",
+                                            tint = palette.danger,
+                                            onClick = { onDeleteTotp(entry.id) }
+                                        )
                                     }
                                 }
                             }
@@ -649,70 +663,79 @@ fun PrivateVaultScreen(
                                     )
                                 } else {
                                     if (hasPrimaryPin) {
-                                        OutlinedTextField(
+                                        GlassInput(
                                             value = currentPrimaryPin,
                                             onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) currentPrimaryPin = it },
-                                            label = { Text("Current Primary PIN (required for Primary & Duress changes)") },
+                                            placeholder = "Current Primary PIN",
+                                            leadingIcon = Icons.Rounded.Key,
                                             singleLine = true,
                                             visualTransformation = PasswordVisualTransformation(),
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                            modifier = Modifier.fillMaxWidth().testTag("vault_current_primary_pin_input")
+                                            testTagName = "vault_current_primary_pin_input"
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                     }
-                                    OutlinedTextField(
+                                    GlassInput(
                                         value = newPrimaryPin,
                                         onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) newPrimaryPin = it },
-                                        label = { Text(if (hasPrimaryPin) "New Primary PIN (4-12 digits)" else "Set Primary PIN (4-12 digits)") },
+                                        placeholder = if (hasPrimaryPin) "New Primary PIN (4-12 digits)" else "Set Primary PIN (4-12 digits)",
+                                        leadingIcon = Icons.Rounded.Lock,
                                         singleLine = true,
                                         visualTransformation = PasswordVisualTransformation(),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                        modifier = Modifier.fillMaxWidth().testTag("vault_set_primary_pin_input")
+                                        testTagName = "vault_set_primary_pin_input"
                                     )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    GlassButton(
+                                        text = "Save Primary Vault PIN",
+                                        contentColor = palette.primary,
                                         onClick = {
                                             onSetPrimaryPin(currentPrimaryPin, newPrimaryPin)
                                             currentPrimaryPin = ""
                                             newPrimaryPin = ""
                                         },
-                                        modifier = Modifier.fillMaxWidth().testTag("vault_save_primary_pin_btn")
-                                    ) {
-                                        Text("Save Primary Vault PIN", color = palette.primary)
-                                    }
+                                        height = 46.dp,
+                                        testTagName = "vault_save_primary_pin_btn",
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
 
                                     Spacer(modifier = Modifier.height(14.dp))
-                                    OutlinedTextField(
+                                    GlassInput(
                                         value = newDuressPin,
                                         onValueChange = { if (it.length <= 12 && it.all(Char::isDigit)) newDuressPin = it },
-                                        label = { Text(if (hasDuressPin) "Change Duress Decoy PIN" else "Set Duress Decoy PIN (optional)") },
+                                        placeholder = if (hasDuressPin) "Change Duress Decoy PIN" else "Set Duress Decoy PIN (optional)",
+                                        leadingIcon = Icons.Rounded.Security,
                                         singleLine = true,
                                         visualTransformation = PasswordVisualTransformation(),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                        modifier = Modifier.fillMaxWidth().testTag("vault_set_duress_pin_input")
+                                        testTagName = "vault_set_duress_pin_input"
                                     )
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        OutlinedButton(
+                                        GlassButton(
+                                            text = "Save Duress PIN",
+                                            contentColor = palette.warning,
                                             onClick = {
                                                 onSetDuressPin(currentPrimaryPin, newDuressPin)
                                                 currentPrimaryPin = ""
                                                 newDuressPin = ""
                                             },
-                                            modifier = Modifier.weight(1f).testTag("vault_save_duress_pin_btn")
-                                        ) {
-                                            Text("Save Duress PIN", color = palette.warning)
-                                        }
+                                            height = 46.dp,
+                                            testTagName = "vault_save_duress_pin_btn",
+                                            modifier = Modifier.weight(1f)
+                                        )
                                         if (hasDuressPin) {
-                                            OutlinedButton(
+                                            GlassButton(
+                                                text = "Remove Duress",
+                                                contentColor = palette.danger,
                                                 onClick = {
                                                     onClearDuressPin(currentPrimaryPin)
                                                     currentPrimaryPin = ""
                                                 },
-                                                modifier = Modifier.weight(1f).testTag("vault_clear_duress_pin_btn")
-                                            ) {
-                                                Text("Remove Duress", color = palette.danger)
-                                            }
+                                                height = 46.dp,
+                                                testTagName = "vault_clear_duress_pin_btn",
+                                                modifier = Modifier.weight(1f)
+                                            )
                                         }
                                     }
                                 }
@@ -725,9 +748,12 @@ fun PrivateVaultScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                                     Text("Failed Unlock Audit Log (${intruderLogs.size})", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                                     if (intruderLogs.isNotEmpty()) {
-                                        TextButton(onClick = onClearIntruderLogs) {
-                                            Text("Clear", color = palette.danger)
-                                        }
+                                        GlassButton(
+                                            text = "Clear",
+                                            contentColor = palette.danger,
+                                            onClick = onClearIntruderLogs,
+                                            height = 38.dp
+                                        )
                                     }
                                 }
                                 if (intruderLogs.isEmpty()) {
@@ -751,100 +777,110 @@ fun PrivateVaultScreen(
 
     // Add Encrypted Note Dialog
     if (showAddNoteDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showAddNoteDialog = false },
-            title = { Text("New Encrypted Note") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+            title = "New Encrypted Note",
+            icon = Icons.Rounded.NoteAlt,
+            iconTint = palette.secondary,
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassInput(
                         value = noteTitle,
                         onValueChange = { noteTitle = it },
-                        label = { Text("Title") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "Title",
+                        singleLine = true
                     )
-                    OutlinedTextField(
+                    GlassInput(
                         value = noteBody,
                         onValueChange = { noteBody = it },
-                        label = { Text("Secret note / checklist") },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "Secret note / checklist",
+                        singleLine = false
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
+            }
+        ) {
+            GlassDialogAction(
+                text = "Cancel",
+                onClick = { showAddNoteDialog = false }
+            )
+            GlassDialogAction(
+                text = "Encrypt & Save",
+                variant = GlassDialogActionVariant.SOLID,
+                onClick = {
                     if (noteTitle.isNotBlank() || noteBody.isNotBlank()) {
                         onSaveNote(noteTitle, noteBody, isDecoySession)
                     }
                     showAddNoteDialog = false
-                }) { Text("Encrypt & Save", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddNoteDialog = false }) { Text("Cancel") }
-            }
-        )
+                }
+            )
+        }
     }
 
     // Add Offline TOTP Dialog
     if (showAddTotpDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showAddTotpDialog = false },
-            title = { Text("Add Offline 2FA (TOTP)") },
-            text = {
+            title = "Add Offline 2FA (TOTP)",
+            icon = Icons.Rounded.Key,
+            iconTint = palette.primary,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GlassInput(
                         value = totpUriInput,
                         onValueChange = { totpUriInput = it },
-                        label = { Text("Paste otpauth://totp/... URI (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "Paste otpauth://totp/... URI (optional)",
+                        singleLine = true
                     )
-                    Text("Or enter manually:", style = MaterialTheme.typography.labelSmall)
-                    OutlinedTextField(
+                    Text(
+                        "Or enter manually:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
+                    GlassInput(
                         value = totpIssuer,
                         onValueChange = { totpIssuer = it },
-                        label = { Text("Service / Issuer (e.g. GitHub)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "Service / Issuer (e.g. GitHub)",
+                        singleLine = true
                     )
-                    OutlinedTextField(
+                    GlassInput(
                         value = totpAccount,
                         onValueChange = { totpAccount = it },
-                        label = { Text("Account (e.g. me@email.com)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "Account (e.g. me@email.com)",
+                        singleLine = true
                     )
-                    OutlinedTextField(
+                    GlassInput(
                         value = totpSecret,
                         onValueChange = { totpSecret = it },
-                        label = { Text("Base32 Secret Key") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        placeholder = "Base32 Secret Key",
+                        singleLine = true
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
+            }
+        ) {
+            GlassDialogAction(
+                text = "Cancel",
+                onClick = { showAddTotpDialog = false }
+            )
+            GlassDialogAction(
+                text = "Encrypt & Add",
+                variant = GlassDialogActionVariant.SOLID,
+                onClick = {
                     if (totpUriInput.isNotBlank()) {
                         onSaveTotpUri(totpUriInput, isDecoySession)
                     } else if (totpSecret.isNotBlank()) {
                         onSaveTotp(totpIssuer, totpAccount, totpSecret, isDecoySession)
                     }
                     showAddTotpDialog = false
-                }) { Text("Encrypt & Add", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddTotpDialog = false }) { Text("Cancel") }
-            }
-        )
+                }
+            )
+        }
     }
 
     previewItem?.let { current ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { previewItem = null },
-            title = { Text(current.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
+            title = current.displayName,
+            content = {
                 val bmp = previewBitmap
                 if (bmp != null) {
                     Image(
@@ -854,17 +890,22 @@ fun PrivateVaultScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(280.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                     )
                 } else {
-                    Text("Decrypting in memory...", style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { previewItem = null }) {
-                    Text("Close", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Decrypting in memory...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
                 }
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Close",
+                variant = GlassDialogActionVariant.SOLID,
+                onClick = { previewItem = null }
+            )
+        }
     }
 }

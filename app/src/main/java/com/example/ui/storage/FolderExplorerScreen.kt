@@ -42,10 +42,7 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +77,8 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import kotlin.math.roundToInt
@@ -284,28 +283,15 @@ fun FolderExplorerScreen(
                                 }
                                 if (picked.hasChildren) {
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = FormatUtils.bilingual("Open", "खोलें", hindi),
                                         onClick = { treemapPrefix = picked.fullPath },
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("treemap_zoom_in_btn")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ZoomIn,
-                                            contentDescription = "Zoom into folder",
-                                            tint = palette.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = FormatUtils.bilingual("Open", "खोलें", hindi),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = palette.primary,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
+                                        material = GlassMaterial.CLEAR,
+                                        icon = Icons.Rounded.ZoomIn,
+                                        contentColor = palette.primary,
+                                        height = 48.dp,
+                                        testTagName = "treemap_zoom_in_btn"
+                                    )
                                 }
                             }
                         }
@@ -392,20 +378,16 @@ fun FolderExplorerScreen(
                                         color = palette.textPrimary
                                     )
                                 }
-                                TextButton(
+                                Spacer(modifier = Modifier.height(6.dp))
+                                GlassButton(
+                                    text = FormatUtils.bilingual("Grant Usage Access", "यूसेज एक्सेस दें", hindi),
                                     onClick = onRequestUsageAccess,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .align(Alignment.End)
-                                        .testTag("residual_grant_usage_btn")
-                                ) {
-                                    Text(
-                                        text = FormatUtils.bilingual("Grant Usage Access", "यूसेज एक्सेस दें", hindi),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.warning
-                                    )
-                                }
+                                    material = GlassMaterial.CLEAR,
+                                    contentColor = palette.warning,
+                                    height = 48.dp,
+                                    testTagName = "residual_grant_usage_btn",
+                                    modifier = Modifier.align(Alignment.End)
+                                )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                         }
@@ -428,9 +410,13 @@ fun FolderExplorerScreen(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
-                                OutlinedButton(onClick = { onCleanResidualFolder(res) }) {
-                                    Text("Clean", color = palette.danger)
-                                }
+                                GlassButton(
+                                    text = "Clean",
+                                    onClick = { onCleanResidualFolder(res) },
+                                    material = GlassMaterial.CLEAR,
+                                    contentColor = palette.danger,
+                                    height = 48.dp
+                                )
                             }
                         }
                     }
@@ -509,12 +495,15 @@ fun FolderExplorerScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
+                        GlassButton(
+                            text = "Remove Corrupted Media",
                             onClick = { onCleanCorruptedFiles(corruptedFiles.map { it.id }.toSet()) },
-                            modifier = Modifier.fillMaxWidth().testTag("clean_corrupted_media_btn")
-                        ) {
-                            Text("Remove Corrupted Media", color = palette.danger, fontWeight = FontWeight.SemiBold)
-                        }
+                            material = GlassMaterial.CLEAR,
+                            contentColor = palette.danger,
+                            height = 48.dp,
+                            testTagName = "clean_corrupted_media_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

@@ -25,12 +25,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +51,11 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassStatusChip
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -130,16 +131,15 @@ fun SimilarMediaScreen(
                         testTagName = "similar_launch_swipe_btn"
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Pick Photos to Analyse Offline",
+                        icon = Icons.Rounded.PhotoLibrary,
+                        contentColor = palette.primary,
+                        height = 48.dp,
                         onClick = onPickPhotos,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("similar_pick_photos_btn")
-                    ) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = palette.primary)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Pick Photos to Analyse Offline", color = palette.primary)
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "similar_pick_photos_btn"
+                    )
                 }
             }
 
@@ -197,12 +197,15 @@ fun SimilarMediaScreen(
                         }
                         if (extraIds.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Clean ${extraIds.size} Extra Copy(s) (Keep Highest Quality)",
+                                material = GlassMaterial.TINTED,
+                                tintColor = palette.warning,
+                                contentColor = palette.warning,
+                                height = 46.dp,
                                 onClick = { onCleanExtraVideoCopies(extraIds) },
                                 modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Clean ${extraIds.size} Extra Copy(s) (Keep Highest Quality)", color = palette.warning, fontWeight = FontWeight.SemiBold)
-                            }
+                            )
                         }
                     }
                 }
@@ -403,10 +406,10 @@ fun SimilarMediaScreen(
     }
 
     previewFile?.let { f ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { previewFile = null },
-            title = { Text(f.name) },
-            text = {
+            title = f.name,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AsyncImage(
                         model = f.uri,
@@ -418,11 +421,15 @@ fun SimilarMediaScreen(
                             .clip(RoundedCornerShape(14.dp))
                     )
                     GlassStatusChip(riskLevel = RiskLevel.REVIEW_FIRST)
-                    Text(f.reason, style = MaterialTheme.typography.bodySmall)
+                    Text(f.reason, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { previewFile = null }) { Text("Close") }
+            actions = {
+                GlassDialogAction(
+                    text = "Close",
+                    variant = GlassDialogActionVariant.SOLID,
+                    onClick = { previewFile = null }
+                )
             }
         )
     }

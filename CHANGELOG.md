@@ -4,20 +4,20 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
-## [2.4.0] — System-Wide Liquid Glass UI Redesign, AGSL Bezel Optics & Glass Lab
+## [2.4.0] — System-Wide Obsidian Liquid Glass UI Redesign & AGSL Bezel Optics
 
 **Release Tag:** `v2.4.0` • **Version Code:** `32`
 
-### Optical Liquid Glass Engine & Aurora Atmosphere
-- **Aurora Glass Default Theme**: Promoted **Aurora Glass** (`AppThemeMode.LIQUID_GLASS`) to the default fresh-install atmosphere, featuring an animated dark deep-ocean & emerald aurora canvas behind translucent frosted glass surfaces (while preserving *AMOLED Glass*, *Midnight Glass*, *Soft Slate*, *Emerald Glass*, and flat *Crisp Emerald Light*).
-- **Native AGSL + Canvas Optical Engine (`com.example.ui.liquidglass`)**: Built an isolated, zero-dependency native Liquid Glass UI library implementing Glisse-modeled curved bezel refraction, RGB chromatic dispersion, dark `45%` white inner borders + outer hairlines vs. light shadow-only lift, and automatic degradation under **Reduced Motion**, **Reduced Transparency**, **High Contrast**, and **Performance Mode**.
+### Obsidian Refractive Liquid Glass Engine & Typography
+- **Obsidian Glass Default Theme**: Promoted **Obsidian Glass** (`AppThemeMode.LIQUID_GLASS`) to the default fresh-install atmosphere, pairing a pitch-obsidian `#0B0C0E` canvas and 6 drifting luminous rounded pills with coordinate-aware frosted glass refraction across every screen (while preserving *AMOLED Glass*, *Midnight Glass*, *Soft Slate*, *Emerald Glass*, and flat *Crisp Emerald Light* in Settings).
+- **Native AGSL + Canvas Optical Engine (`com.example.ui.liquidglass`)**: Built an isolated, zero-dependency native Liquid Glass UI library implementing Glisse-modeled curved bezel ray-bending, live blurred backdrop pill sampling, RGB chromatic dispersion, specular top/bottom rim highlights, and automatic degradation under **Reduced Motion**, **Reduced Transparency**, **High Contrast**, and **Performance Mode**.
+- **Geometric Display Typography & Deep Squircle Cards**: Bundled local **Outfit** geometric numerals paired with **Plus Jakarta Sans** headings, **Inter** body labels, and deep `28–34.dp` squircle `GlassCard` surfaces.
 
-### System-Wide Interactive Liquid Glass Components
+### System-Wide Interactive Liquid Glass Controls
 - **Floating Traveling Lens Navigation**: Upgraded the bottom dock (`GlassLensNavDock`), tablet/foldable navigation rail (`GlassLensNavRail`), and segmented controls (`GlassTabs`) to share a single spring-driven refracting `GlassLens` pill that glides between destinations.
 - **Merging Async Action Buttons (`GlassActionButton`)**: Upgraded Home's repeatable *Scan for cleanups* control to a droplet-merging `GlassActionButton` (floating circular droplet → gooey metaball merge with spinner → center light-up flash + self-drawing checkmark ✓).
 - **Slide-to-Confirm Destructive Safety (`GlassSlideToConfirm`)**: Embedded a frosted-to-clear refracting slide-to-confirm track inside permanent clean confirmation dialogs and Safe Trash Empty dialogs (confirming at 90% release or 100% end, plus TalkBack custom confirmation actions).
-- **Unified Toolbars, Checkboxes, Search & Overlays**: Upgraded Clean top-bar actions into a single continuous `GlassButtonGroup`, checklist toggles to self-drawing `GlassCheckbox`, Global Search to `GlassSearch` with budding filter droplets (`All` / `Files` / `Apps` / `APKs` / `Media`), confirmation/backup/language modals to `GlassDialog` + shaking `GlassInput`, and system Snackbars to floating `GlassToast`.
-- **Settings → Liquid Glass Lab**: Added an interactive playground under *Settings → Appearance → Liquid Glass Lab* showcasing every Liquid Glass primitive including the signature **`Deploy` → `Deploying…` → `Deployed ✓`** `GlassActionButton` demo, Parting Tiles & Pill-to-Card `GlassAccordion`, `GlassSlider` / `GlassRangeSlider`, `GlassSelect`, and `GlassSlideToConfirm`.
+- **100% System-Wide Control Replacement**: Replaced every raw Material 3 interactive surface across all Home, Clean, Storage, Media, Apps, Vault, Privacy, Diagnostics, Onboarding, and Settings screens with frosted `GlassButton`, `GlassButtonGroup`, `GlassChip`, `GlassCheckbox`, `GlassSwitch`, `GlassRadio`, `GlassSlider`, `GlassSearch`, `GlassInput`, `GlassDialog`, `GlassBottomSheet`, and `GlassToast` primitives.
 
 ---
 

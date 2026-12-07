@@ -37,14 +37,9 @@ import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +58,13 @@ import com.example.domain.model.UserPreferences
 import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
+import com.example.ui.liquidglass.GlassSwitch
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -487,10 +489,10 @@ fun PrivacyCenterScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0 to "Off", 20 to "20s", 45 to "45s").forEach { (sec, label) ->
-                            FilterChip(
+                            GlassChip(
+                                label = label,
                                 selected = preferences.clipboardAutoClearSec == sec,
-                                onClick = { onSelectClipboardAutoClearSec(sec) },
-                                label = { Text(label) }
+                                onClick = { onSelectClipboardAutoClearSec(sec) }
                             )
                         }
                     }
@@ -504,10 +506,10 @@ fun PrivacyCenterScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(5 to "5s", 30 to "30s", 60 to "1m", 300 to "5m").forEach { (sec, label) ->
-                            FilterChip(
+                            GlassChip(
+                                label = label,
                                 selected = preferences.autoLockTimeoutSec == sec,
-                                onClick = { onSelectAutoLockTimeoutSec(sec) },
-                                label = { Text(label) }
+                                onClick = { onSelectAutoLockTimeoutSec(sec) }
                             )
                         }
                     }
@@ -526,33 +528,33 @@ fun PrivacyCenterScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0 to "Off", 30 to "30d", 90 to "90d", 180 to "180d").forEach { (days, label) ->
-                            FilterChip(
+                            GlassChip(
+                                label = label,
                                 selected = preferences.deadManSwitchDays == days,
                                 onClick = {
                                     if (days == 0) onSelectDeadManSwitchDays(0)
                                     else pendingDeadManDays = days
-                                },
-                                label = { Text(label) }
+                                }
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
+                    Spacer(modifier = Modifier.height(12.dp))
+                    GlassButton(
+                        text = when {
+                            hasPrimaryPin && hasDuressPin -> "Primary PIN + Duress Decoy PIN Active (Manage)"
+                            hasPrimaryPin -> "Primary PIN Active • Configure Duress Decoy PIN"
+                            else -> "Configure Primary Vault PIN & Duress Decoy PIN"
+                        },
+                        icon = Icons.Rounded.NoPhotography,
+                        material = GlassMaterial.TINTED,
+                        tintColor = palette.secondary,
+                        contentColor = palette.secondary,
+                        height = 48.dp,
                         onClick = onOpenPrivateVault,
-                        modifier = Modifier.fillMaxWidth().testTag("privacy_setup_duress_pin_btn")
-                    ) {
-                        Icon(Icons.Rounded.NoPhotography, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = when {
-                                hasPrimaryPin && hasDuressPin -> "Primary PIN + Duress Decoy PIN Active (Manage)"
-                                hasPrimaryPin -> "Primary PIN Active • Configure Duress Decoy PIN"
-                                else -> "Configure Primary Vault PIN & Duress Decoy PIN"
-                            },
-                            color = palette.secondary
-                        )
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "privacy_setup_duress_pin_btn"
+                    )
                 }
             }
 
@@ -568,32 +570,37 @@ fun PrivacyCenterScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Export Settings & History (JSON via SAF)",
+                        icon = Icons.Rounded.Download,
+                        contentColor = palette.primary,
+                        height = 46.dp,
                         onClick = onExportJsonData,
-                        modifier = Modifier.fillMaxWidth().testTag("privacy_export_json_btn")
-                    ) {
-                        Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Export Settings & History (JSON via SAF)", color = palette.primary)
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "privacy_export_json_btn"
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
+                    GlassButton(
+                        text = "View Ai Cleaner Keystore Aliases (${keystoreAliases.size})",
+                        icon = Icons.Rounded.Key,
+                        contentColor = palette.textPrimary,
+                        height = 46.dp,
                         onClick = { showKeystoreDialog = true },
-                        modifier = Modifier.fillMaxWidth().testTag("privacy_keystore_inventory_btn")
-                    ) {
-                        Icon(Icons.Rounded.Key, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("View Ai Cleaner Keystore Aliases (${keystoreAliases.size})", color = palette.textPrimary)
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "privacy_keystore_inventory_btn"
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Clear Ai Cleaner data",
+                        icon = Icons.Rounded.DeleteForever,
+                        material = GlassMaterial.TINTED,
+                        tintColor = palette.danger,
+                        contentColor = palette.danger,
+                        height = 46.dp,
                         onClick = { wipeConfirmStep = 1 },
-                        modifier = Modifier.fillMaxWidth().testTag("privacy_wipe_all_btn")
-                    ) {
-                        Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = palette.danger, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Clear Ai Cleaner data", color = palette.danger)
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "privacy_wipe_all_btn"
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Clears Ai Cleaner's local database, preferences, Safe Trash, and Private Vault only. Does not erase other apps or personal files outside Ai Cleaner.",
@@ -639,86 +646,112 @@ fun PrivacyCenterScreen(
     }
 
     if (showKeystoreDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showKeystoreDialog = false },
-            title = { Text("Ai Cleaner Keystore Aliases") },
-            text = {
+            title = "Ai Cleaner Keystore Aliases",
+            icon = Icons.Rounded.Key,
+            iconTint = palette.primary,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "Lists Ai Cleaner's own Android Keystore alias identifiers only. Key material never leaves Android hardware Keystore:",
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
                     )
                     if (keystoreAliases.isEmpty()) {
-                        Text("No Keystore aliases generated yet (created on first Vault lock).", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "No Keystore aliases generated yet (created on first Vault lock).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textMuted
+                        )
                     } else {
                         keystoreAliases.forEach { alias ->
-                            Text("• $alias", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "• $alias",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.textPrimary
+                            )
                         }
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { showKeystoreDialog = false }) { Text("Close") }
+            actions = {
+                GlassDialogAction(
+                    text = "Close",
+                    variant = GlassDialogActionVariant.SOLID,
+                    onClick = { showKeystoreDialog = false }
+                )
             }
         )
     }
 
     pendingDeadManDays?.let { d ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { pendingDeadManDays = null },
-            title = { Text("Enable $d-Day Dead Man's Switch?") },
-            text = {
-                Text(
-                    "Warning: If you do not unlock the Private Vault for $d consecutive days, all encrypted Vault items will be automatically overwritten and permanently unrecoverable. Are you sure?"
+            title = "Enable $d-Day Dead Man's Switch?",
+            description = "Warning: If you do not unlock the Private Vault for $d consecutive days, all encrypted Vault items will be automatically overwritten and permanently unrecoverable. Are you sure?",
+            icon = Icons.Rounded.Warning,
+            iconTint = palette.danger,
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { pendingDeadManDays = null }
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onSelectDeadManSwitchDays(d)
-                    pendingDeadManDays = null
-                }) { Text("Enable ($d days)", fontWeight = FontWeight.Bold, color = palette.danger) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeadManDays = null }) { Text("Cancel") }
+                GlassDialogAction(
+                    text = "Enable ($d days)",
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
+                    onClick = {
+                        onSelectDeadManSwitchDays(d)
+                        pendingDeadManDays = null
+                    }
+                )
             }
         )
     }
 
     if (wipeConfirmStep == 1) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { wipeConfirmStep = 0 },
-            title = { Text("Clear Ai Cleaner data?") },
-            text = {
-                Text(
-                    "This clears data owned by Ai Cleaner only: local scan/clean history, whitelist rules, preferences, Safe Trash items, Ai Cleaner's own Android Keystore aliases, and files/notes inside Private Vault. Your phone and files outside Ai Cleaner are not touched."
+            title = "Clear Ai Cleaner data?",
+            description = "This clears data owned by Ai Cleaner only: local scan/clean history, whitelist rules, preferences, Safe Trash items, Ai Cleaner's own Android Keystore aliases, and files/notes inside Private Vault. Your phone and files outside Ai Cleaner are not touched.",
+            icon = Icons.Rounded.DeleteForever,
+            iconTint = palette.danger,
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { wipeConfirmStep = 0 }
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = { wipeConfirmStep = 2 }) {
-                    Text("Continue", fontWeight = FontWeight.SemiBold, color = palette.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { wipeConfirmStep = 0 }) { Text("Cancel") }
+                GlassDialogAction(
+                    text = "Continue",
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
+                    onClick = { wipeConfirmStep = 2 }
+                )
             }
         )
     } else if (wipeConfirmStep == 2) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { wipeConfirmStep = 0 },
-            title = { Text("Confirm clearing Ai Cleaner data") },
-            text = {
-                Text("Items stored inside Private Vault and Safe Trash cannot be recovered once Ai Cleaner data is cleared. Continue?")
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    wipeConfirmStep = 0
-                    onWipeAllAppData()
-                }) {
-                    Text("Clear Ai Cleaner data", fontWeight = FontWeight.SemiBold, color = palette.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { wipeConfirmStep = 0 }) { Text("Cancel") }
+            title = "Confirm clearing Ai Cleaner data",
+            description = "Items stored inside Private Vault and Safe Trash cannot be recovered once Ai Cleaner data is cleared. Continue?",
+            icon = Icons.Rounded.DeleteForever,
+            iconTint = palette.danger,
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { wipeConfirmStep = 0 }
+                )
+                GlassDialogAction(
+                    text = "Clear Ai Cleaner data",
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
+                    onClick = {
+                        wipeConfirmStep = 0
+                        onWipeAllAppData()
+                    }
+                )
             }
         )
     }
@@ -804,9 +837,13 @@ private fun PermissionTransparencyCard(
             Text("  • $it", style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
         }
         Spacer(modifier = Modifier.height(10.dp))
-        OutlinedButton(onClick = onAction, modifier = Modifier.fillMaxWidth()) {
-            Text(actionLabel, color = palette.primary)
-        }
+        GlassButton(
+            text = actionLabel,
+            contentColor = palette.primary,
+            height = 46.dp,
+            onClick = onAction,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -830,6 +867,6 @@ private fun PrivacySwitchRow(
             Text(title, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.textMuted)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.testTag(tag))
+        GlassSwitch(checked = checked, onCheckedChange = onCheckedChange, testTagName = tag)
     }
 }

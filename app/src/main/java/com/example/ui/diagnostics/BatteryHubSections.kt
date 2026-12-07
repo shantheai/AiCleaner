@@ -24,8 +24,6 @@ import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -57,11 +55,13 @@ import com.example.ui.components.LiquidGlassSegmentedControl
 import com.example.ui.components.LiquidGlassSwitch
 import com.example.ui.components.NativeGroupedSection
 import com.example.ui.components.NativeInsetDivider
+import com.example.ui.liquidglass.GlassSlider
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 internal fun ChargingLabSection(
@@ -718,15 +718,11 @@ internal fun ThermalMonitorSection(
                 testTag = "battery_alert_high_temp_switch"
             )
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Slider(
+                GlassSlider(
                     value = prefs.batteryHighTempThresholdC.toFloat(),
-                    onValueChange = { onSetHighTempThresholdC(it.toInt()) },
+                    onValueChange = { onSetHighTempThresholdC(it.roundToInt()) },
                     valueRange = 38f..45f,
-                    steps = 6,
-                    colors = SliderDefaults.colors(
-                        thumbColor = palette.warning,
-                        activeTrackColor = palette.warning
-                    )
+                    accentColor = palette.warning
                 )
             }
             NativeInsetDivider(startIndent = 16.dp)

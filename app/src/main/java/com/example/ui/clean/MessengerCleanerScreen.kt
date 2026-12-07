@@ -28,14 +28,9 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +51,12 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassMetricCard
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.storage.ScannedFileRowCard
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
@@ -241,18 +242,18 @@ fun MessengerCleanerScreen(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
             ) {
-                FilterChip(
+                GlassChip(
+                    label = "All Messengers",
                     selected = selectedApp == null,
-                    onClick = { selectedApp = null },
-                    label = { Text("All Messengers") }
+                    onClick = { selectedApp = null }
                 )
                 MessengerApp.entries.forEach { app ->
                     val count = ageFilteredAll.count { it.messengerApp == app }
-                    FilterChip(
+                    GlassChip(
+                        label = "${app.displayName} ($count)",
                         selected = selectedApp == app,
                         onClick = { selectedApp = app },
-                        label = { Text("${app.displayName} ($count)") },
-                        modifier = Modifier.testTag("messenger_app_${app.name.lowercase()}")
+                        testTagName = "messenger_app_${app.name.lowercase()}"
                     )
                 }
             }
@@ -266,11 +267,11 @@ fun MessengerCleanerScreen(
                     .padding(horizontal = 20.dp, vertical = 2.dp)
             ) {
                 MessengerAgeFilter.entries.forEach { age ->
-                    FilterChip(
+                    GlassChip(
+                        label = FormatUtils.bilingual(age.labelEn, age.labelHi, hindi),
                         selected = selectedAge == age,
                         onClick = { selectedAge = age },
-                        label = { Text(FormatUtils.bilingual(age.labelEn, age.labelHi, hindi)) },
-                        modifier = Modifier.testTag("messenger_age_${age.name.lowercase()}")
+                        testTagName = "messenger_age_${age.name.lowercase()}"
                     )
                 }
             }
@@ -283,16 +284,16 @@ fun MessengerCleanerScreen(
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 2.dp)
             ) {
-                FilterChip(
+                GlassChip(
+                    label = "All Types",
                     selected = selectedKind == null,
-                    onClick = { selectedKind = null },
-                    label = { Text("All Types") }
+                    onClick = { selectedKind = null }
                 )
                 MessengerMediaKind.entries.forEach { kind ->
-                    FilterChip(
+                    GlassChip(
+                        label = kind.displayName,
                         selected = selectedKind == kind,
-                        onClick = { selectedKind = kind },
-                        label = { Text(kind.displayName) }
+                        onClick = { selectedKind = kind }
                     )
                 }
             }
@@ -306,24 +307,28 @@ fun MessengerCleanerScreen(
                         .padding(horizontal = 20.dp, vertical = 4.dp)
                 ) {
                     if (sentFiles.isNotEmpty()) {
-                        OutlinedButton(
+                        GlassButton(
+                            text = FormatUtils.bilingual("Sent (${sentFiles.size})", "भेजे (${sentFiles.size})", hindi),
                             onClick = { onSelectSentMedia(sentFiles.map { it.id }.toSet()) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("messenger_select_sent_btn")
-                        ) {
-                            Text(
-                                text = FormatUtils.bilingual("Sent (${sentFiles.size})", "भेजे (${sentFiles.size})", hindi),
-                                color = palette.warning,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                            material = GlassMaterial.CLEAR,
+                            contentColor = palette.warning,
+                            height = 48.dp,
+                            testTagName = "messenger_select_sent_btn",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     if (compressibleFilteredPhotos.isNotEmpty()) {
-                        OutlinedButton(
-                            enabled = !isCompressing,
+                        val targetCount = if (selectedCompressiblePhotos.isNotEmpty()) {
+                            selectedCompressiblePhotos.size
+                        } else {
+                            compressibleFilteredPhotos.size.coerceAtMost(30)
+                        }
+                        GlassButton(
+                            text = FormatUtils.bilingual(
+                                "Compress ($targetCount)",
+                                "कंप्रेस ($targetCount)",
+                                hindi
+                            ),
                             onClick = {
                                 val targetIds = if (selectedCompressiblePhotos.isNotEmpty()) {
                                     selectedCompressiblePhotos.map { it.id }.toSet()
@@ -332,34 +337,15 @@ fun MessengerCleanerScreen(
                                 }
                                 onCompressPhotosInPlace(targetIds)
                             },
-                            modifier = Modifier
-                                .weight(1.25f)
-                                .testTag("messenger_compress_in_place_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Compress,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            val targetCount = if (selectedCompressiblePhotos.isNotEmpty()) {
-                                selectedCompressiblePhotos.size
-                            } else {
-                                compressibleFilteredPhotos.size.coerceAtMost(30)
-                            }
-                            Text(
-                                text = FormatUtils.bilingual(
-                                    "Compress ($targetCount)",
-                                    "कंप्रेस ($targetCount)",
-                                    hindi
-                                ),
-                                color = palette.primary,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                            material = GlassMaterial.CLEAR,
+                            icon = Icons.Rounded.Compress,
+                            contentColor = palette.primary,
+                            enabled = !isCompressing,
+                            isPending = isCompressing,
+                            height = 48.dp,
+                            testTagName = "messenger_compress_in_place_btn",
+                            modifier = Modifier.weight(1.25f)
+                        )
                     }
                 }
             }
@@ -401,7 +387,12 @@ fun MessengerCleanerScreen(
                             color = palette.textMuted
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(
+                        GlassButton(
+                            text = if (selectedAge != MessengerAgeFilter.ALL && messengerFiles.isNotEmpty()) {
+                                "Show All Ages"
+                            } else {
+                                "Scan Messenger Folders"
+                            },
                             onClick = {
                                 if (selectedAge != MessengerAgeFilter.ALL && messengerFiles.isNotEmpty()) {
                                     selectedAge = MessengerAgeFilter.ALL
@@ -409,19 +400,12 @@ fun MessengerCleanerScreen(
                                     onGrantStorageOrScan()
                                 }
                             },
+                            material = GlassMaterial.CLEAR,
+                            icon = Icons.Rounded.FolderOpen,
+                            contentColor = palette.primary,
+                            height = 48.dp,
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = palette.primary)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (selectedAge != MessengerAgeFilter.ALL && messengerFiles.isNotEmpty()) {
-                                    "Show All Ages"
-                                } else {
-                                    "Scan Messenger Folders"
-                                },
-                                color = palette.primary
-                            )
-                        }
+                        )
                     }
                 }
             } else {
@@ -468,30 +452,31 @@ fun MessengerCleanerScreen(
     }
 
     if (showConfirm) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showConfirm = false },
-            title = { Text(if (useSafeTrashVault) "Move Messenger Media to Safe Trash?" else "Delete Messenger Media?") },
-            text = {
-                Text(
-                    if (useSafeTrashVault) {
-                        "Move ${selectedVisible.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)}) to Safe Trash Vault? You can restore them anytime before auto-expiry."
-                    } else {
-                        "Permanently delete ${selectedVisible.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)})?"
-                    }
-                )
+            title = if (useSafeTrashVault) "Move Messenger Media to Safe Trash?" else "Delete Messenger Media?",
+            description = if (useSafeTrashVault) {
+                "Move ${selectedVisible.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)}) to Safe Trash Vault? You can restore them anytime before auto-expiry."
+            } else {
+                "Permanently delete ${selectedVisible.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)})?"
             },
-            confirmButton = {
-                TextButton(
+            icon = Icons.Rounded.DeleteOutline,
+            iconTint = if (useSafeTrashVault) palette.primary else palette.danger,
+            alert = !useSafeTrashVault,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { showConfirm = false },
+                    variant = GlassDialogActionVariant.DEFAULT
+                )
+                GlassDialogAction(
+                    text = if (useSafeTrashVault) "Move to Trash" else "Delete",
                     onClick = {
                         showConfirm = false
                         onDeleteSelected(selectedVisible.map { it.id }.toSet())
-                    }
-                ) {
-                    Text(if (useSafeTrashVault) "Move to Trash" else "Delete", color = palette.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirm = false }) { Text("Cancel") }
+                    },
+                    variant = if (useSafeTrashVault) GlassDialogActionVariant.SOLID else GlassDialogActionVariant.DESTRUCTIVE
+                )
             }
         )
     }

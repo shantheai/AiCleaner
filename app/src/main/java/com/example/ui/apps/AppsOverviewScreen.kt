@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,8 +34,6 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,6 +69,8 @@ import com.example.domain.model.UsageTimeframe
 import com.example.scanner.HeavyForgottenAppEvaluator
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.NativeTopBar
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.BentoAmberOnSurface
 import com.example.ui.theme.BentoAmberSurface
 import com.example.ui.theme.BentoCoralBadge
@@ -197,16 +195,13 @@ fun AppsOverviewScreen(
             title = FormatUtils.bilingual("Apps Overview", "ऐप्स अवलोकन", hindi),
             onBack = onBack,
             actions = {
-                TextButton(
+                GlassButton(
+                    text = FormatUtils.bilingual("All", "सभी", hindi),
+                    contentColor = palette.primary,
                     onClick = { onOpenAppsFiltered("BIGGEST") },
-                    modifier = Modifier.testTag("apps_overview_all_apps_btn")
-                ) {
-                    Text(
-                        text = FormatUtils.bilingual("All", "सभी", hindi),
-                        color = palette.primary,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                }
+                    height = 38.dp,
+                    testTagName = "apps_overview_all_apps_btn"
+                )
             }
         )
 
@@ -839,32 +834,17 @@ fun AppsOverviewScreen(
                         )
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        Button(
+                        GlassButton(
+                            text = FormatUtils.bilingual("OPEN NOTIFICATION HISTORY", "नोटिफिकेशन हिस्ट्री खोलें", hindi),
+                            icon = Icons.Outlined.History,
+                            material = GlassMaterial.TINTED,
+                            tintColor = BentoEmeraldSurface,
+                            contentColor = BentoEmeraldOnSurface,
                             onClick = onOpenNotificationHistory,
-                            shape = RoundedCornerShape(100.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BentoEmeraldSurface,
-                                contentColor = BentoEmeraldOnSurface
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .testTag("apps_overview_open_notification_history_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.History,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = FormatUtils.bilingual("OPEN NOTIFICATION HISTORY", "नोटिफिकेशन हिस्ट्री खोलें", hindi),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp
-                                )
-                            )
-                        }
+                            height = 52.dp,
+                            testTagName = "apps_overview_open_notification_history_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         if (quickMuteApps.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(14.dp))

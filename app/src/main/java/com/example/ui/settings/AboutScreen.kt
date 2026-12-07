@@ -26,14 +26,16 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -307,55 +309,37 @@ fun AboutScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Privacy & Permission Centre",
                         onClick = onOpenPrivacyCenter,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("about_privacy_center_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GppGood,
-                            contentDescription = null,
-                            tint = palette.success,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Privacy & Permission Centre", color = palette.textPrimary)
-                    }
+                        material = GlassMaterial.CLEAR,
+                        icon = Icons.Rounded.GppGood,
+                        testTagName = "about_privacy_center_btn",
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Open-Source Notices",
                         onClick = { showLicensesDialog = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("about_oss_notices_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Code,
-                            contentDescription = null,
-                            tint = palette.secondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open-Source Notices", color = palette.textPrimary)
-                    }
+                        material = GlassMaterial.CLEAR,
+                        icon = Icons.Rounded.Code,
+                        testTagName = "about_oss_notices_btn",
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
     }
 
     if (showLicensesDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showLicensesDialog = false },
-            title = {
-                Text(
-                    text = "Open-Source Notices",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
+            title = "Open-Source Notices",
+            icon = Icons.Rounded.Code,
+            iconTint = palette.secondary,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OPEN_SOURCE_NOTICES.forEachIndexed { idx, notice ->
                         Column {
@@ -375,15 +359,14 @@ fun AboutScreen(
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showLicensesDialog = false },
-                    modifier = Modifier.testTag("about_oss_close_btn")
-                ) {
-                    Text("Close")
-                }
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Close",
+                variant = GlassDialogActionVariant.SOLID,
+                onClick = { showLicensesDialog = false },
+                testTagName = "about_oss_close_btn"
+            )
+        }
     }
 }

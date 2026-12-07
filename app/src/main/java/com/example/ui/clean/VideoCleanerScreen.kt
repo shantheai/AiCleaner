@@ -32,12 +32,9 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +60,10 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import kotlinx.coroutines.Dispatchers
@@ -210,30 +211,30 @@ fun VideoCleanerScreen(
                         .horizontalScroll(rememberScrollState())
                 ) {
                     VideoSortMode.entries.forEach { mode ->
-                        FilterChip(
+                        GlassChip(
+                            label = mode.label,
                             selected = sortMode == mode && !showSimilarOnly,
                             onClick = {
                                 showSimilarOnly = false
                                 sortMode = mode
                             },
-                            label = { Text(mode.label) },
-                            modifier = Modifier.testTag("video_sort_${mode.name.lowercase()}")
+                            testTagName = "video_sort_${mode.name.lowercase()}"
                         )
                     }
-                    FilterChip(
+                    GlassChip(
+                        label = "≥ 50 MB",
                         selected = largeOnly && !showSimilarOnly,
                         onClick = {
                             showSimilarOnly = false
                             largeOnly = !largeOnly
                         },
-                        label = { Text("≥ 50 MB") },
-                        modifier = Modifier.testTag("video_filter_large")
+                        testTagName = "video_filter_large"
                     )
-                    FilterChip(
+                    GlassChip(
+                        label = "Similar Clips (${videoSimilarGroups.size}) • Intensive",
                         selected = showSimilarOnly,
                         onClick = { showSimilarOnly = !showSimilarOnly },
-                        label = { Text("Similar Clips (${videoSimilarGroups.size}) • Intensive") },
-                        modifier = Modifier.testTag("video_filter_similar")
+                        testTagName = "video_filter_similar"
                     )
                 }
             }
@@ -393,40 +394,31 @@ fun VideoCleanerScreen(
     }
 
     if (showConfirmDialog) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showConfirmDialog = false },
-            title = {
-                Text(
-                    text = if (useSafeTrashVault) "Move ${selectedIds.size} Video(s) to Safe Trash?" else "Permanently Delete ${selectedIds.size} Video(s)?",
-                    style = MaterialTheme.typography.titleLarge
-                )
+            title = if (useSafeTrashVault) "Move ${selectedIds.size} Video(s) to Safe Trash?" else "Permanently Delete ${selectedIds.size} Video(s)?",
+            description = if (useSafeTrashVault) {
+                "Selected videos (${FormatUtils.formatBytes(selectedBytes)}) will be moved to Safe Trash Vault so you can restore them if needed."
+            } else {
+                "Selected videos (${FormatUtils.formatBytes(selectedBytes)}) will be permanently removed. Permanent deletion cannot be undone."
             },
-            text = {
-                Text(
-                    text = if (useSafeTrashVault) {
-                        "Selected videos (${FormatUtils.formatBytes(selectedBytes)}) will be moved to Safe Trash Vault so you can restore them if needed."
-                    } else {
-                        "Selected videos (${FormatUtils.formatBytes(selectedBytes)}) will be permanently removed. Permanent deletion cannot be undone."
-                    }
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { showConfirmDialog = false }
                 )
-            },
-            confirmButton = {
-                TextButton(
+                GlassDialogAction(
+                    text = if (useSafeTrashVault) "Move to Trash" else "Delete Permanently",
+                    variant = if (useSafeTrashVault) GlassDialogActionVariant.SOLID else GlassDialogActionVariant.DESTRUCTIVE,
                     onClick = {
                         showConfirmDialog = false
                         val toClean = selectedIds
                         selectedIds = emptySet()
                         onCleanSelectedIds(toClean)
                     },
-                    modifier = Modifier.testTag("video_cleaner_confirm_delete_btn")
-                ) {
-                    Text(if (useSafeTrashVault) "Move to Trash" else "Delete Permanently")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }) {
-                    Text("Cancel")
-                }
+                    testTagName = "video_cleaner_confirm_delete_btn"
+                )
             }
         )
     }

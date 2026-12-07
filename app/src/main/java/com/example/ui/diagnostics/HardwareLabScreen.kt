@@ -34,10 +34,7 @@ import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -71,6 +68,8 @@ import com.example.ui.components.GlassMetricCard
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.liquidGlass
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import kotlinx.coroutines.Job
@@ -274,11 +273,11 @@ fun HardwareLabScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 ) {
                     HardwareLabTab.entries.forEach { tab ->
-                        FilterChip(
+                        GlassChip(
+                            label = tab.label,
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
-                            label = { Text(tab.label) },
-                            modifier = Modifier.testTag("hw_tab_${tab.name.lowercase()}")
+                            testTagName = "hw_tab_${tab.name.lowercase()}"
                         )
                     }
                 }
@@ -355,18 +354,19 @@ fun HardwareLabScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 GlassProgress(progress = toneProgress.coerceIn(0.05f, 1f))
                                 Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Stop Audio Generator",
+                                    icon = Icons.Rounded.Stop,
+                                    contentColor = palette.danger,
                                     onClick = {
                                         audioJob?.cancel()
                                         activeToneLabel = null
                                         toneProgress = 0f
                                     },
-                                    modifier = Modifier.fillMaxWidth().testTag("hw_stop_audio_btn")
-                                ) {
-                                    Icon(Icons.Rounded.Stop, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Stop Audio Generator", color = palette.danger)
-                                }
+                                    height = 46.dp,
+                                    testTagName = "hw_stop_audio_btn",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             } else {
                                 GlassCTA(
                                     text = "Start 165 Hz Water-Eject (10s)",
@@ -395,10 +395,10 @@ fun HardwareLabScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 HardwareLabAudioEngine.ChannelMode.entries.forEach { mode ->
-                                    FilterChip(
+                                    GlassChip(
+                                        label = mode.label,
                                         selected = channelMode == mode,
-                                        onClick = { channelMode = mode },
-                                        label = { Text(mode.label) }
+                                        onClick = { channelMode = mode }
                                     )
                                 }
                             }
@@ -410,13 +410,13 @@ fun HardwareLabScreen(
                                     "1 kHz" to 1000.0,
                                     "4 kHz" to 4000.0
                                 ).forEach { (label, freq) ->
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = label,
+                                        contentColor = palette.primary,
                                         onClick = { startAudioTone("$label Pure Sine (${channelMode.label})", freq, 3_500L) },
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                                    ) {
-                                        Text(label, style = MaterialTheme.typography.labelSmall, color = palette.primary)
-                                    }
+                                        height = 42.dp,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -483,15 +483,16 @@ private fun MultiTouchGridTestCard() {
                     )
                 }
             }
-            OutlinedButton(
+            GlassButton(
+                text = "Reset",
+                contentColor = palette.primary,
                 onClick = {
                     touchedCells.clear()
                     activePointers.clear()
                     maxSimultaneous = 0
-                }
-            ) {
-                Text("Reset", color = palette.primary)
-            }
+                },
+                height = 40.dp
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))

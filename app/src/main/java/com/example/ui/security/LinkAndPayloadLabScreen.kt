@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BugReport
@@ -29,11 +28,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +49,9 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassInput
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -144,11 +141,11 @@ fun LinkAndPayloadLabScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 ) {
                     ThreatLabTab.entries.forEach { tab ->
-                        FilterChip(
+                        GlassChip(
+                            label = tab.label,
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
-                            label = { Text(tab.label) },
-                            modifier = Modifier.testTag("threat_tab_${tab.name.lowercase()}")
+                            testTagName = "threat_tab_${tab.name.lowercase()}"
                         )
                     }
                 }
@@ -171,14 +168,12 @@ fun LinkAndPayloadLabScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedTextField(
+                            GlassInput(
                                 value = rawLinkInput,
                                 onValueChange = { rawLinkInput = it },
-                                placeholder = { Text("Paste any link (e.g. https://example.com/?utm_source=...&fbclid=...)") },
-                                minLines = 2,
-                                maxLines = 4,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.fillMaxWidth().testTag("link_cleaner_input")
+                                placeholder = "Paste any link (e.g. https://example.com/?utm_source=...&fbclid=...)",
+                                singleLine = false,
+                                testTagName = "link_cleaner_input"
                             )
 
                             if (sanitized != null) {
@@ -200,15 +195,19 @@ fun LinkAndPayloadLabScreen(
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = "Copy Clean",
+                                        icon = Icons.Rounded.ContentCopy,
+                                        contentColor = palette.primary,
                                         onClick = { onCopyText("Cleaned Link", sanitized.cleanedUrl) },
-                                        modifier = Modifier.weight(1f).testTag("link_copy_clean_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Copy Clean", color = palette.primary)
-                                    }
-                                    OutlinedButton(
+                                        height = 46.dp,
+                                        testTagName = "link_copy_clean_btn",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    GlassButton(
+                                        text = "Share Clean",
+                                        icon = Icons.Rounded.Share,
+                                        contentColor = palette.success,
                                         onClick = {
                                             val share = Intent(Intent.ACTION_SEND).apply {
                                                 type = "text/plain"
@@ -216,12 +215,10 @@ fun LinkAndPayloadLabScreen(
                                             }
                                             context.startActivity(Intent.createChooser(share, "Share Clean Link"))
                                         },
-                                        modifier = Modifier.weight(1f).testTag("link_share_clean_btn")
-                                    ) {
-                                        Icon(Icons.Rounded.Share, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Share Clean", color = palette.success)
-                                    }
+                                        height = 46.dp,
+                                        testTagName = "link_share_clean_btn",
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }

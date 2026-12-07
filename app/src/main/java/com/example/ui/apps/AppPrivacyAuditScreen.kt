@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -27,16 +26,13 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +41,7 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -181,14 +178,14 @@ fun AppPrivacyAuditScreen(
                                     color = riskColor
                                 )
                             }
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Manage",
+                                icon = Icons.Rounded.Settings,
+                                contentColor = palette.primary,
                                 onClick = { onOpenAppPermissions(info.packageName) },
-                                modifier = Modifier.testTag("audit_manage_${info.packageName}")
-                            ) {
-                                Icon(Icons.Rounded.Settings, contentDescription = null, tint = palette.primary, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Manage", color = palette.primary)
-                            }
+                                height = 40.dp,
+                                testTagName = "audit_manage_${info.packageName}"
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))

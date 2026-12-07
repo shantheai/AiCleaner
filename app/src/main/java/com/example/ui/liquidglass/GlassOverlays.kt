@@ -609,22 +609,24 @@ fun GlassInput(
                 .fillMaxWidth()
                 .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
         ) {
+            val inputCorner = if (singleLine) 26.dp else 22.dp
+            val inputShape = RoundedCornerShape(if (singleLine) 100.dp else 22.dp)
             Box(
-                contentAlignment = Alignment.CenterStart,
+                contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp)
+                    .defaultMinSize(minHeight = if (singleLine) 52.dp else 88.dp)
                     .liquidGlassLens(
-                        shape = RoundedCornerShape(100.dp),
-                        cornerRadiusDp = 26.dp,
+                        shape = inputShape,
+                        cornerRadiusDp = inputCorner,
                         optics = optics,
                         accentRimColor = if (hasError) palette.danger else null,
                         elevation = 8.dp
                     )
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp, vertical = if (singleLine) 0.dp else 14.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (leadingIcon != null) {
@@ -642,7 +644,7 @@ fun GlassInput(
                                 text = placeholder,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = palette.textMuted.copy(alpha = 0.72f),
-                                maxLines = 1,
+                                maxLines = if (singleLine) 1 else 3,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -650,6 +652,7 @@ fun GlassInput(
                             value = value,
                             onValueChange = onValueChange,
                             singleLine = singleLine,
+                            maxLines = if (singleLine) 1 else 6,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.textPrimary),
                             cursorBrush = SolidColor(palette.primary),
                             visualTransformation = visualTransformation,
@@ -990,3 +993,70 @@ fun GlassToast(
         }
     }
 }
+
+/**
+ * Rising frosted Liquid Glass bottom sheet replacing Material 3 ModalBottomSheet with a
+ * deep 32dp squircle lens, top drag indicator pill, and spring entrance.
+ */
+@Composable
+fun GlassBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val slideOffset = remember { Animatable(if (config.effectiveReducedMotion) 0f else 120f) }
+    LaunchedEffect(Unit) {
+        if (!config.effectiveReducedMotion) {
+            slideOffset.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 340f))
+        }
+    }
+    val sheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+    val sheetOptics = remember(palette.isDark) { GlassOptics.forDialog(isDark = palette.isDark) }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false
+        )
+    ) {
+        Box(
+            contentAlignment = Alignment.BottomCenter,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 12.dp)
+        ) {
+            Column(
+                modifier = modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .graphicsLayer { translationY = slideOffset.value }
+                    .liquidGlassLens(
+                        shape = sheetShape,
+                        cornerRadiusDp = 32.dp,
+                        optics = sheetOptics,
+                        tintColor = if (palette.isDark) palette.glassSurface else Color.White,
+                        elevation = 24.dp
+                    )
+                    .padding(top = 10.dp, bottom = 18.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(42.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.28f) else palette.glassBorder
+                        )
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                content()
+            }
+        }
+    }
+}
+

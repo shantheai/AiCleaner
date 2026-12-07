@@ -20,13 +20,9 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,10 +35,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.scanner.DryRunReport
 import com.example.ui.components.GlassCTA
+import com.example.ui.liquidglass.GlassBottomSheet
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DryRunSimulatorSheet(
     report: DryRunReport,
@@ -51,12 +49,9 @@ fun DryRunSimulatorSheet(
     onProceedRealClean: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.glassSurface,
         modifier = Modifier.testTag("dry_run_simulator_sheet")
     ) {
         Column(
@@ -205,21 +200,15 @@ fun DryRunSimulatorSheet(
                     .fillMaxWidth()
                     .padding(top = 4.dp, bottom = 12.dp)
             ) {
-                OutlinedButton(
+                GlassButton(
+                    text = FormatUtils.bilingual("Close", "बंद करें", hindi),
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                        .testTag("dry_run_dismiss_btn")
-                ) {
-                    Text(
-                        text = FormatUtils.bilingual("Close", "बंद करें", hindi),
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                    material = GlassMaterial.CLEAR,
+                    contentColor = palette.textPrimary,
+                    height = 52.dp,
+                    testTagName = "dry_run_dismiss_btn",
+                    modifier = Modifier.weight(1f)
+                )
                 GlassCTA(
                     text = if (report.totalActionableCount > 0) {
                         FormatUtils.bilingual(

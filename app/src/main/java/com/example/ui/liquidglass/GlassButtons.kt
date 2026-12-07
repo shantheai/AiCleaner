@@ -95,7 +95,7 @@ import kotlinx.coroutines.delay
 fun GlassCard(
     modifier: Modifier = Modifier,
     material: GlassMaterial = GlassMaterial.CLEAR,
-    cornerRadius: Dp = 26.dp,
+    cornerRadius: Dp = 30.dp,
     tintColor: Color? = null,
     accentRimColor: Color? = null,
     optics: GlassOptics? = null,
@@ -877,3 +877,107 @@ fun GlassBadge(
         )
     }
 }
+
+/**
+ * Interactive Liquid Glass selection/filter pill replacing Material 3 FilterChip & AssistChip
+ * system-wide with refracting clear/tinted glass optics, spring press swell, and >=48dp touch target.
+ */
+@Composable
+fun GlassChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    accentColor: Color? = null,
+    enabled: Boolean = true,
+    testTagName: String? = null
+) {
+    val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressProgress by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 1f else 0f,
+        animationSpec = if (config.effectiveReducedMotion) tween(0) else spring(
+            dampingRatio = 0.58f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "glass_chip_press"
+    )
+    val scale = if (!config.effectiveReducedMotion) 1f + 0.03f * pressProgress else 1f
+    val activeAccent = accentColor ?: palette.primary
+    val material = if (selected) GlassMaterial.TINTED else GlassMaterial.CLEAR
+    val optics = remember(palette.isDark, material) {
+        GlassOptics.forBadge(isDark = palette.isDark, material = material)
+    }
+    val tint = if (selected) {
+        activeAccent.copy(alpha = if (palette.isDark) 0.34f else 0.18f)
+    } else {
+        null
+    }
+    val fg = when {
+        !enabled -> palette.textMuted.copy(alpha = 0.45f)
+        selected -> if (palette.isDark) Color.White else activeAccent
+        else -> palette.textPrimary
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .liquidGlassLens(
+                shape = RoundedCornerShape(100.dp),
+                cornerRadiusDp = 20.dp,
+                optics = optics,
+                tintColor = tint,
+                accentRimColor = if (selected) activeAccent else null,
+                pressProgress = pressProgress,
+                elevation = if (selected) 9.dp else 5.dp
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(color = activeAccent),
+                role = Role.Checkbox,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (selected) activeAccent else palette.textMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = fg,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+

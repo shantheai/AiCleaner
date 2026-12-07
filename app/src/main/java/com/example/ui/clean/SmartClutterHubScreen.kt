@@ -22,10 +22,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Screenshot
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +43,10 @@ import com.example.ui.components.Glass3DIcon
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -130,11 +131,11 @@ fun SmartClutterHubScreen(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
                 ) {
                     ClutterHubTab.entries.forEach { tab ->
-                        FilterChip(
+                        GlassChip(
+                            label = tab.label,
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
-                            label = { Text(tab.label) },
-                            modifier = Modifier.testTag("clutter_tab_${tab.name.lowercase()}")
+                            testTagName = "clutter_tab_${tab.name.lowercase()}"
                         )
                     }
                 }
@@ -170,12 +171,16 @@ fun SmartClutterHubScreen(
                             }
                             if (alreadyExtractedIds.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Select ${alreadyExtractedIds.size} Already-Extracted ZIP(s)",
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = Color(0xFFFFB84D),
+                                    contentColor = Color(0xFFFFB84D),
+                                    height = 46.dp,
                                     onClick = { onSelectBatchIds(alreadyExtractedIds) },
-                                    modifier = Modifier.fillMaxWidth().testTag("clutter_select_extracted_zips_btn")
-                                ) {
-                                    Text("Select ${alreadyExtractedIds.size} Already-Extracted ZIP(s)", color = Color(0xFFFFB84D))
-                                }
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTagName = "clutter_select_extracted_zips_btn"
+                                )
                             }
                         }
                     }
@@ -196,7 +201,7 @@ fun SmartClutterHubScreen(
                                 onClick = { if (item.file.canDeleteDirectly) onToggleSelect(item.file.id) }
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
+                                    GlassCheckbox(
                                         checked = checked,
                                         enabled = item.file.canDeleteDirectly,
                                         onCheckedChange = { onToggleSelect(item.file.id) }
@@ -244,12 +249,16 @@ fun SmartClutterHubScreen(
                             }
                             if (oldVoiceIds.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Select ${oldVoiceIds.size} Old Voice Notes (30d+)",
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = palette.success,
+                                    contentColor = palette.success,
+                                    height = 46.dp,
                                     onClick = { onSelectBatchIds(oldVoiceIds) },
-                                    modifier = Modifier.fillMaxWidth().testTag("clutter_select_old_voice_btn")
-                                ) {
-                                    Text("Select ${oldVoiceIds.size} Old Voice Notes (30d+)", color = palette.success)
-                                }
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTagName = "clutter_select_old_voice_btn"
+                                )
                             }
                         }
                     }
@@ -277,7 +286,7 @@ fun SmartClutterHubScreen(
                                     onClick = { if (file.canDeleteDirectly) onToggleSelect(file.id) }
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(
+                                        GlassCheckbox(
                                             checked = checked,
                                             enabled = file.canDeleteDirectly,
                                             onCheckedChange = { onToggleSelect(file.id) }
@@ -312,12 +321,16 @@ fun SmartClutterHubScreen(
                             }
                             if (oldScreenshotIds.isNotEmpty()) {
                                 Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Select ${oldScreenshotIds.size} Screenshots Older Than 30d",
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = Color(0xFFE7B6F8),
+                                    contentColor = Color(0xFFE7B6F8),
+                                    height = 46.dp,
                                     onClick = { onSelectBatchIds(oldScreenshotIds) },
-                                    modifier = Modifier.fillMaxWidth().testTag("clutter_select_old_ss_btn")
-                                ) {
-                                    Text("Select ${oldScreenshotIds.size} Screenshots Older Than 30d", color = Color(0xFFE7B6F8))
-                                }
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTagName = "clutter_select_old_ss_btn"
+                                )
                             }
                         }
                     }
@@ -346,9 +359,12 @@ fun SmartClutterHubScreen(
                                         )
                                     }
                                     if (cleanableIds.isNotEmpty()) {
-                                        OutlinedButton(onClick = { onSelectBatchIds(cleanableIds) }) {
-                                            Text("Select All", color = palette.primary)
-                                        }
+                                        GlassButton(
+                                            text = "Select All",
+                                            contentColor = palette.primary,
+                                            height = 44.dp,
+                                            onClick = { onSelectBatchIds(cleanableIds) }
+                                        )
                                     }
                                 }
                             }

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -35,9 +34,7 @@ import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -62,7 +58,9 @@ import com.example.domain.model.ExifMetadataSummary
 import com.example.domain.model.OfflineMapArchiveState
 import com.example.domain.model.ScannedFile
 import com.example.ui.components.Glass3DIcon
+import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
 import com.example.ui.theme.LocalGlassPalette
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.MapTileProviderArray
@@ -437,22 +435,22 @@ fun OfflineOsmExifMapCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        OutlinedButton(
+                        GlassButton(
+                            text = "Save Clean Copy",
+                            contentColor = palette.primary,
                             onClick = { onScrubExif(active.photo, false) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("osm_pin_scrub_copy_btn")
-                        ) {
-                            Text("Save Clean Copy", color = palette.primary)
-                        }
-                        OutlinedButton(
+                            height = 44.dp,
+                            testTagName = "osm_pin_scrub_copy_btn",
+                            modifier = Modifier.weight(1f)
+                        )
+                        GlassButton(
+                            text = "Scrub Pin Now",
+                            contentColor = palette.danger,
                             onClick = { onScrubExif(active.photo, true) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("osm_pin_scrub_inplace_btn")
-                        ) {
-                            Text("Scrub Pin Now", color = palette.danger, fontWeight = FontWeight.Bold)
-                        }
+                            height = 44.dp,
+                            testTagName = "osm_pin_scrub_inplace_btn",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -461,28 +459,19 @@ fun OfflineOsmExifMapCard(
         Spacer(modifier = Modifier.height(10.dp))
 
         // Import Offline Tile Archive via SAF (.mbtiles / .sqlite / .zip)
-        OutlinedButton(
+        GlassButton(
+            text = if (offlineMapState.hasCustomArchives) {
+                "Add Offline Map Pack (.mbtiles / .zip)"
+            } else {
+                "Import Offline Map Pack (.mbtiles / .zip)"
+            },
+            icon = Icons.Rounded.UploadFile,
+            contentColor = palette.primary,
             onClick = onImportOfflineArchive,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("osm_import_archive_btn")
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.UploadFile,
-                contentDescription = null,
-                tint = palette.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (offlineMapState.hasCustomArchives) {
-                    "Add Another Offline Map Pack (.mbtiles / .zip)"
-                } else {
-                    "Import Offline Map Pack (.mbtiles / .sqlite / .zip)"
-                },
-                color = palette.primary
-            )
-        }
+            height = 46.dp,
+            testTagName = "osm_import_archive_btn",
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -493,23 +482,12 @@ private fun MapFloatingControlButton(
     testTagName: String,
     onClick: () -> Unit
 ) {
-    val palette = LocalGlassPalette.current
-    IconButton(
+    GlassIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
         onClick = onClick,
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(palette.bgBottom.copy(alpha = 0.86f))
-            .border(1.dp, palette.glassBorder.copy(alpha = 0.65f), CircleShape)
-            .testTag(testTagName)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = palette.textPrimary,
-            modifier = Modifier.size(20.dp)
-        )
-    }
+        testTagName = testTagName
+    )
 }
 
 fun getOfflineArchiveDir(context: Context): File {

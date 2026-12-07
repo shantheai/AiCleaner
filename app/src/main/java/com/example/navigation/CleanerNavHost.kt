@@ -37,18 +37,15 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,8 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -126,9 +121,12 @@ import com.example.ui.storage.FilesHubScreen
 import com.example.ui.storage.FolderExplorerScreen
 import com.example.ui.storage.StorageAgingScreen
 import com.example.ui.storage.StorageScreen
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassInput
 import com.example.ui.liquidglass.GlassLensNavRail
 import com.example.ui.liquidglass.GlassToast
-import com.example.ui.settings.LiquidGlassLabScreen
 import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.tools.PrivacyToolkitScreen
@@ -170,7 +168,6 @@ object CleanerRoutes {
     const val FILES = "files"
     const val TOOLS = "tools"
     const val ABOUT = "about"
-    const val GLASS_LAB = "glass_lab"
     const val VIDEO_CLEANER = "video_cleaner"
     const val CLEANING_HISTORY = "cleaning_history"
     const val APPS_OVERVIEW = "apps_overview"
@@ -1369,14 +1366,7 @@ fun CleanerAppRoot(
                                 },
                                 onResetOfflineUpdates = { viewModel.resetOfflineUpdates() },
                                 onOpenAbout = { navController.navigate(CleanerRoutes.ABOUT) },
-                                onOpenGlassLab = { navController.navigate(CleanerRoutes.GLASS_LAB) },
                                 onOpenCleaningHistory = { navController.navigate(CleanerRoutes.CLEANING_HISTORY) }
-                            )
-                        }
-
-                        composable(CleanerRoutes.GLASS_LAB) {
-                            LiquidGlassLabScreen(
-                                onBack = { navController.popBackStack() }
                             )
                         }
 
@@ -2073,16 +2063,11 @@ fun CleanerAppRoot(
     }
 
     if (showStoragePermissionDialog) {
-        AlertDialog(
+        val supportsAllFiles = PermissionHelper.supportsAllFilesAccess()
+        GlassDialog(
             onDismissRequest = { showStoragePermissionDialog = false },
-            title = {
-                Text(
-                    text = "All Files Access Disclosure",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
+            title = "All Files Access Disclosure",
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "AI Cleaner requests All Files Access (MANAGE_EXTERNAL_STORAGE) to scan shared device storage locally for junk files, exact duplicates, obsolete APKs, empty folders, and uninstalled app leftovers.",
@@ -2097,40 +2082,31 @@ fun CleanerAppRoot(
                         color = palette.textMuted
                     )
                 }
-            },
-            confirmButton = {
-                val supportsAllFiles = PermissionHelper.supportsAllFilesAccess()
-                TextButton(
-                    onClick = {
-                        showStoragePermissionDialog = false
-                        viewModel.acceptStorageDisclosure()
-                        if (supportsAllFiles) {
-                            openAllFilesAccessSettingsNow()
-                        } else {
-                            safFolderLauncher.launch(null)
-                        }
-                    },
-                    modifier = Modifier.testTag("disclosure_allow_all_files_btn")
-                ) {
-                    Text(
-                        text = if (supportsAllFiles) "Allow All Files Access" else "Select Folder (SAF)",
-                        color = palette.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showStoragePermissionDialog = false
-                        safFolderLauncher.launch(null)
-                    },
-                    modifier = Modifier.testTag("disclosure_saf_fallback_btn")
-                ) {
-                    Text("Use SAF Folder", color = palette.secondary, fontWeight = FontWeight.SemiBold)
-                }
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Use SAF Folder",
+                onClick = {
+                    showStoragePermissionDialog = false
+                    safFolderLauncher.launch(null)
+                },
+                testTagName = "disclosure_saf_fallback_btn"
+            )
+            GlassDialogAction(
+                text = if (supportsAllFiles) "Allow All Files" else "Select Folder",
+                variant = GlassDialogActionVariant.SOLID,
+                onClick = {
+                    showStoragePermissionDialog = false
+                    viewModel.acceptStorageDisclosure()
+                    if (supportsAllFiles) {
+                        openAllFilesAccessSettingsNow()
+                    } else {
+                        safFolderLauncher.launch(null)
+                    }
+                },
+                testTagName = "disclosure_allow_all_files_btn"
+            )
+        }
     }
 
     val expiredDays = deadManSwitchPendingDays
@@ -2139,16 +2115,11 @@ fun CleanerAppRoot(
         var confirmPinError by remember(expiredDays) { mutableStateOf<String?>(null) }
         var checkingPin by remember(expiredDays) { mutableStateOf(false) }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { /* Require explicit user confirmation or PIN reset */ },
-            title = {
-                Text(
-                    text = "Dead Man's Switch Triggered",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.danger
-                )
-            },
-            text = {
+            title = "Dead Man's Switch Triggered",
+            iconTint = palette.danger,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Your Private Vault has been inactive for at least $expiredDays day(s). To protect against accidental loss from travel or clock changes, confirm below before wiping vault files, notes, and 2FA codes.",
@@ -2156,7 +2127,7 @@ fun CleanerAppRoot(
                         color = palette.textPrimary
                     )
                     if (hasPrimaryPin) {
-                        OutlinedTextField(
+                        GlassInput(
                             value = confirmPinInput,
                             onValueChange = {
                                 if (it.length <= 12 && it.all(Char::isDigit)) {
@@ -2164,13 +2135,13 @@ fun CleanerAppRoot(
                                     confirmPinError = null
                                 }
                             },
-                            label = { Text("Enter Primary PIN to keep vault") },
+                            placeholder = "Enter Primary PIN to keep vault",
+                            errorMessage = confirmPinError,
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            modifier = Modifier.testTag("deadman_pin_input")
+                            testTagName = "deadman_pin_input"
                         )
-                    }
-                    if (confirmPinError != null) {
+                    } else if (confirmPinError != null) {
                         Text(
                             text = confirmPinError.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
@@ -2178,39 +2149,32 @@ fun CleanerAppRoot(
                         )
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !checkingPin,
-                    onClick = {
-                        checkingPin = true
-                        navCoroutineScope.launch {
-                            val ok = viewModel.resetDeadManSwitchWithPin(confirmPinInput)
-                            checkingPin = false
-                            if (!ok) {
-                                confirmPinError = "Incorrect Primary PIN."
-                            }
-                        }
-                    },
-                    modifier = Modifier.testTag("deadman_reset_btn")
-                ) {
-                    Text(
-                        text = if (hasPrimaryPin) "Verify PIN & Keep Vault" else "I'm Active — Keep Vault",
-                        color = palette.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !checkingPin,
-                    onClick = { viewModel.confirmDeadManSwitchWipe() },
-                    modifier = Modifier.testTag("deadman_confirm_wipe_btn")
-                ) {
-                    Text("Wipe Vault Now", color = palette.danger, fontWeight = FontWeight.SemiBold)
-                }
             }
-        )
+        ) {
+            GlassDialogAction(
+                text = "Wipe Vault Now",
+                variant = GlassDialogActionVariant.DESTRUCTIVE,
+                enabled = !checkingPin,
+                onClick = { viewModel.confirmDeadManSwitchWipe() },
+                testTagName = "deadman_confirm_wipe_btn"
+            )
+            GlassDialogAction(
+                text = if (hasPrimaryPin) "Verify & Keep" else "Keep Vault",
+                variant = GlassDialogActionVariant.SOLID,
+                enabled = !checkingPin,
+                onClick = {
+                    checkingPin = true
+                    navCoroutineScope.launch {
+                        val ok = viewModel.resetDeadManSwitchWithPin(confirmPinInput)
+                        checkingPin = false
+                        if (!ok) {
+                            confirmPinError = "Incorrect Primary PIN."
+                        }
+                    }
+                },
+                testTagName = "deadman_reset_btn"
+            )
+        }
     }
 }
 

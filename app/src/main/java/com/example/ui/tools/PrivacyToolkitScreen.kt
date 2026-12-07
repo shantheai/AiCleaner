@@ -28,15 +28,9 @@ import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +54,13 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassStatusChip
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -177,11 +178,11 @@ fun PrivacyToolkitScreen(
                         .horizontalScroll(rememberScrollState())
                 ) {
                     PrivacyToolkitTab.entries.forEach { tab ->
-                        FilterChip(
+                        GlassChip(
+                            label = tab.label,
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
-                            label = { Text(tab.label) },
-                            modifier = Modifier.testTag("privacy_tab_${tab.name.lowercase()}")
+                            testTagName = "privacy_tab_${tab.name.lowercase()}"
                         )
                     }
                 }
@@ -253,22 +254,24 @@ fun PrivacyToolkitScreen(
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    OutlinedButton(
+                                    GlassButton(
+                                        text = "Whitelist",
+                                        icon = Icons.Rounded.Shield,
+                                        material = GlassMaterial.TINTED,
+                                        tintColor = palette.success,
+                                        contentColor = palette.success,
+                                        height = 44.dp,
                                         onClick = { onProtectDocRule(item.file) },
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Rounded.Shield, contentDescription = null, tint = palette.success, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Whitelist", color = palette.success)
-                                    }
-                                    OutlinedButton(
+                                    )
+                                    GlassButton(
+                                        text = "Lock Vault",
+                                        icon = Icons.Rounded.Lock,
+                                        contentColor = palette.primary,
+                                        height = 44.dp,
                                         onClick = { onMoveDocToPrivateVault(item.file) },
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Lock Vault", color = palette.primary)
-                                    }
+                                    )
                                 }
                             }
                         }
@@ -340,18 +343,22 @@ fun PrivacyToolkitScreen(
                                 if (exif?.hasExif == true) {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        OutlinedButton(
+                                        GlassButton(
+                                            text = "Save Clean Copy",
+                                            contentColor = palette.primary,
+                                            height = 44.dp,
                                             onClick = { onScrubExif(photo, false) },
                                             modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Save Clean Copy", color = palette.primary)
-                                        }
-                                        OutlinedButton(
+                                        )
+                                        GlassButton(
+                                            text = "Scrub In-Place",
+                                            material = GlassMaterial.TINTED,
+                                            tintColor = palette.warning,
+                                            contentColor = palette.warning,
+                                            height = 44.dp,
                                             onClick = { onScrubExif(photo, true) },
                                             modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("Scrub In-Place", color = palette.warning)
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -416,7 +423,7 @@ fun PrivacyToolkitScreen(
                                 }
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
+                                    GlassCheckbox(
                                         checked = checked,
                                         onCheckedChange = {
                                             shredSelection = if (checked) shredSelection - file.id else shredSelection + file.id
@@ -470,16 +477,17 @@ fun PrivacyToolkitScreen(
                                 Text("• Empty contacts removed: ${vcfAnalysis.emptyContactCount}", style = MaterialTheme.typography.bodySmall, color = palette.danger)
                                 Text("• Clean unique contacts ready: ${vcfAnalysis.uniqueMergedCount}", style = MaterialTheme.typography.titleSmall, color = palette.success)
                                 Spacer(modifier = Modifier.height(12.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Export Cleaned Contacts (.vcf)",
+                                    icon = Icons.Rounded.Download,
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = palette.success,
+                                    contentColor = palette.success,
+                                    height = 48.dp,
                                     onClick = onExportCleanedVcf,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("vcf_export_btn")
-                                ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.success)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Export Cleaned Contacts (.vcf)", color = palette.success, fontWeight = FontWeight.Bold)
-                                }
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTagName = "vcf_export_btn"
+                                )
                             }
                         }
                     }
@@ -500,27 +508,31 @@ fun PrivacyToolkitScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Import Calendar (.ics)",
+                                icon = Icons.Rounded.UploadFile,
+                                contentColor = palette.primary,
+                                height = 46.dp,
                                 onClick = onImportIcs,
-                                modifier = Modifier.fillMaxWidth().testTag("ics_import_btn")
-                            ) {
-                                Icon(Icons.Rounded.UploadFile, contentDescription = null, tint = palette.primary)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Import Calendar (.ics)", color = palette.primary)
-                            }
+                                modifier = Modifier.fillMaxWidth(),
+                                testTagName = "ics_import_btn"
+                            )
                             if (icsAnalysis != null && icsAnalysis.totalEvents > 0) {
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Text("Analysed: ${icsAnalysis.sourceLabel}", style = MaterialTheme.typography.titleSmall, color = palette.primary)
                                 Text("• Total events: ${icsAnalysis.totalEvents} • Duplicate events removed: ${icsAnalysis.duplicateEventCount} • Unique kept: ${icsAnalysis.uniqueEventCount}", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
                                 Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedButton(
+                                GlassButton(
+                                    text = "Export Cleaned Calendar (.ics)",
+                                    icon = Icons.Rounded.Download,
+                                    material = GlassMaterial.TINTED,
+                                    tintColor = palette.success,
+                                    contentColor = palette.success,
+                                    height = 48.dp,
                                     onClick = onExportCleanedIcs,
-                                    modifier = Modifier.fillMaxWidth().testTag("ics_export_btn")
-                                ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, tint = palette.success)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Export Cleaned Calendar (.ics)", color = palette.success, fontWeight = FontWeight.Bold)
-                                }
+                                    modifier = Modifier.fillMaxWidth(),
+                                    testTagName = "ics_export_btn"
+                                )
                             }
                         }
                     }
@@ -530,26 +542,28 @@ fun PrivacyToolkitScreen(
     }
 
     if (showShredConfirm) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showShredConfirm = false },
-            title = { Text("Overwrite & Delete ${shredSelection.size} File(s)?") },
-            text = {
-                Text("Best-effort 2-pass overwrite bypasses Trash Vault and permanently deletes these files. Flash storage wear-leveling may retain residual traces until TRIM completes — no guarantee against forensic recovery.")
-            },
-            confirmButton = {
-                TextButton(
+            title = "Overwrite & Delete ${shredSelection.size} File(s)?",
+            description = "Best-effort 2-pass overwrite bypasses Trash Vault and permanently deletes these files. Flash storage wear-leveling may retain residual traces until TRIM completes — no guarantee against forensic recovery.",
+            icon = Icons.Rounded.DeleteForever,
+            iconTint = palette.danger,
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { showShredConfirm = false }
+                )
+                GlassDialogAction(
+                    text = "Overwrite & Delete",
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
                     onClick = {
                         val ids = shredSelection
                         shredSelection = emptySet()
                         showShredConfirm = false
                         onShredFiles(ids)
                     }
-                ) {
-                    Text("Overwrite & Delete", color = palette.danger, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showShredConfirm = false }) { Text("Cancel") }
+                )
             }
         )
     }

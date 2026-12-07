@@ -31,13 +31,10 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -87,6 +84,7 @@ import com.example.ui.components.nativeSurfaceTile
 import com.example.ui.liquidglass.GlassActionButton
 import com.example.ui.liquidglass.GlassActionState
 import com.example.ui.liquidglass.GlassBadge
+import com.example.ui.liquidglass.GlassButton
 import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.BentoCoralBadge
 import com.example.ui.theme.LocalGlassConfig
@@ -402,19 +400,13 @@ fun HomeScreen(
                                         color = palette.textPrimary,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    IconButton(
+                                    GlassIconButton(
+                                        icon = Icons.Rounded.Close,
+                                        contentDescription = FormatUtils.bilingual("Dismiss duplicate alert", "अलर्ट बंद करें", hindi),
                                         onClick = onDismissDuplicateWatch,
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("home_duplicate_watch_dismiss")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = FormatUtils.bilingual("Dismiss duplicate alert", "अलर्ट बंद करें", hindi),
-                                            tint = palette.textMuted,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                        tint = palette.textMuted,
+                                        testTagName = "home_duplicate_watch_dismiss"
+                                    )
                                 }
                                 Text(
                                     text = DuplicateWatchEvaluator.formatAlertMessage(
@@ -429,16 +421,14 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.End,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    TextButton(
+                                    GlassButton(
+                                        text = FormatUtils.bilingual("Review duplicates", "डुप्लीकेट देखें", hindi),
                                         onClick = onOpenDuplicates,
-                                        modifier = Modifier.testTag("home_duplicate_watch_review_btn")
-                                    ) {
-                                        Text(
-                                            text = FormatUtils.bilingual("Review duplicates", "डुप्लीकेट देखें", hindi),
-                                            color = palette.primary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
+                                        material = GlassMaterial.CLEAR,
+                                        contentColor = palette.primary,
+                                        height = 48.dp,
+                                        testTagName = "home_duplicate_watch_review_btn"
+                                    )
                                 }
                             }
                         }
@@ -640,8 +630,8 @@ private fun HomeQuadrantTile(
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .height(if (subtitle != null) 142.dp else 132.dp)
-            .nativeSurfaceTile(cornerRadius = 26.dp)
+            .height(if (subtitle != null) 146.dp else 136.dp)
+            .nativeSurfaceTile(cornerRadius = 28.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 14.dp)
             .testTag(testTag)

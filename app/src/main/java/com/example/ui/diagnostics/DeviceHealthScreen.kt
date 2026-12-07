@@ -1,7 +1,6 @@
 package com.example.ui.diagnostics
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,11 +32,9 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +64,7 @@ import com.example.ui.components.GlassMetricCard
 import com.example.ui.components.GlassProgress
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.NativeTopBar
+import com.example.ui.liquidglass.GlassButton
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 import kotlin.math.roundToInt
@@ -288,23 +286,15 @@ fun DeviceHealthScreen(
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
+                            GlassButton(
+                                text = "Cancel Stress Test",
+                                icon = Icons.Rounded.Close,
+                                contentColor = palette.danger,
                                 onClick = onCancelBenchmark,
-                                border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.65f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.danger),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("health_cancel_benchmark_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Cancel stress test",
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Cancel Stress Test", fontWeight = FontWeight.SemiBold)
-                            }
+                                height = 48.dp,
+                                testTagName = "health_cancel_benchmark_btn",
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     } else {
                         GlassCTA(
@@ -369,15 +359,14 @@ fun DeviceHealthScreen(
 
             // Quick Launcher: Hardware Lab
             item {
-                OutlinedButton(
+                GlassButton(
+                    text = "Open Hardware Lab",
+                    contentColor = palette.primary,
                     onClick = onOpenHardwareLab,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("health_open_hardware_lab_btn")
-                ) {
-                    Text("Open Hardware Lab", color = palette.primary, fontWeight = FontWeight.SemiBold)
-                }
+                    height = 48.dp,
+                    testTagName = "health_open_hardware_lab_btn",
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Honest RAM Pressure Monitor
@@ -427,12 +416,14 @@ fun DeviceHealthScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(
+                        GlassButton(
+                            text = "Open Developer Settings",
+                            contentColor = palette.warning,
                             onClick = onOpenDeveloperSettings,
-                            modifier = Modifier.fillMaxWidth().testTag("health_open_dev_settings_btn")
-                        ) {
-                            Text("Open Developer Settings", color = palette.warning)
-                        }
+                            height = 46.dp,
+                            testTagName = "health_open_dev_settings_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

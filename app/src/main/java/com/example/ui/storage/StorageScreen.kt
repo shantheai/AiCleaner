@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -72,6 +71,9 @@ import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.NativeTopBar
 import com.example.ui.components.RingSegment
 import com.example.ui.components.StorageRingChart
+import com.example.ui.liquidglass.GlassBadge
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -261,22 +263,26 @@ fun StorageScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
+                        GlassButton(
+                            text = "SAF Folder",
                             onClick = onGrantFolderClick,
-                            modifier = Modifier.weight(1f).testTag("storage_grant_folder_btn")
-                        ) {
-                            androidx.compose.material3.Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("SAF Folder", color = palette.primary)
-                        }
-                        OutlinedButton(
+                            material = GlassMaterial.CLEAR,
+                            icon = Icons.Rounded.FolderOpen,
+                            contentColor = palette.primary,
+                            height = 48.dp,
+                            testTagName = "storage_grant_folder_btn",
+                            modifier = Modifier.weight(1f)
+                        )
+                        GlassButton(
+                            text = "Photo Picker",
                             onClick = onPickPhotosClick,
-                            modifier = Modifier.weight(1f).testTag("storage_pick_photos_btn")
-                        ) {
-                            androidx.compose.material3.Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Photo Picker", color = palette.textPrimary)
-                        }
+                            material = GlassMaterial.CLEAR,
+                            icon = Icons.Rounded.PhotoLibrary,
+                            contentColor = palette.textPrimary,
+                            height = 48.dp,
+                            testTagName = "storage_pick_photos_btn",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -378,18 +384,11 @@ private fun StorageForecastCard(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(100.dp))
-                    .background(badgeColor.copy(alpha = 0.14f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = rateLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = badgeColor
-                )
-            }
+            GlassBadge(
+                text = rateLabel,
+                material = GlassMaterial.TINTED,
+                accentColor = badgeColor
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -481,19 +480,16 @@ private fun StorageForecastCard(
 
         if ((forecast.hasEnoughData && forecast.isGrowing) || storageSummary.usedPercent >= 80) {
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(
+            GlassButton(
+                text = "Review files to free space",
                 onClick = onCleanNowClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("storage_forecast_clean_btn")
-            ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = actualColor, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Review files to free space",
-                    color = actualColor
-                )
-            }
+                material = GlassMaterial.CLEAR,
+                icon = Icons.Rounded.AutoAwesome,
+                contentColor = actualColor,
+                height = 48.dp,
+                testTagName = "storage_forecast_clean_btn",
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

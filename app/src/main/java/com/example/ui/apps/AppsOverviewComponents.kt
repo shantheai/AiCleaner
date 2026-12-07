@@ -27,22 +27,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.PriorityHigh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +65,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.DailyScreenTimeBar
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassBottomSheet
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
 import com.example.ui.theme.BentoAmberSurface
 import com.example.ui.theme.BentoCoralBadge
 import com.example.ui.theme.BentoCoralOnBadge
@@ -573,7 +571,6 @@ internal fun WeeklyUsageGradientBarChart(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppsOverviewDetailSheet(
     title: String,
@@ -589,13 +586,9 @@ internal fun AppsOverviewDetailSheet(
     onDismiss: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (palette.isDark) Color(0xFF131A26) else palette.glassSurface,
-        contentColor = palette.textPrimary
+    GlassBottomSheet(
+        onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
@@ -751,22 +744,20 @@ internal fun OverviewInfoDialog(
     message: String,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val palette = LocalGlassPalette.current
+    GlassDialog(
         onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Outlined.BatteryAlert,
-                contentDescription = null
-            )
-        },
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Got it")
-            }
-        }
-    )
+        title = title,
+        description = message,
+        icon = Icons.Outlined.Info,
+        iconTint = palette.primary
+    ) {
+        GlassDialogAction(
+            text = "Got it",
+            variant = GlassDialogActionVariant.SOLID,
+            onClick = onDismiss
+        )
+    }
 }
 
 internal fun formatDurationHm(durationMs: Long): String {

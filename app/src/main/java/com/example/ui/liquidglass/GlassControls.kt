@@ -1300,3 +1300,83 @@ fun GlassRangeSlider(
         }
     }
 }
+
+/**
+ * Refracting Liquid Glass radio button with spring-animated luminous inner droplet.
+ */
+@Composable
+fun GlassRadio(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accentColor: Color? = null,
+    testTagName: String? = null
+) {
+    val palette = LocalGlassPalette.current
+    val config = LocalGlassConfig.current
+    val haptic = LocalHapticFeedback.current
+    val activeAccent = accentColor ?: palette.primary
+    val dotScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = if (config.effectiveReducedMotion) tween(0) else spring(
+            dampingRatio = 0.56f,
+            stiffness = 380f
+        ),
+        label = "glass_radio_dot"
+    )
+    val optics = remember(palette.isDark, selected) {
+        GlassOptics.forLens(
+            isDark = palette.isDark,
+            material = if (selected) GlassMaterial.TINTED else GlassMaterial.CLEAR
+        )
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
+            .semantics {
+                this.selected = selected
+            }
+            .clickable(
+                enabled = enabled,
+                role = Role.RadioButton,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(24.dp)
+                .liquidGlassLens(
+                    shape = CircleShape,
+                    cornerRadiusDp = 12.dp,
+                    optics = optics,
+                    tintColor = if (selected) activeAccent.copy(alpha = 0.28f) else null,
+                    accentRimColor = if (selected) activeAccent else null,
+                    elevation = if (selected) 6.dp else 3.dp
+                )
+        ) {
+            if (dotScale > 0.02f) {
+                Box(
+                    modifier = Modifier
+                        .size(11.dp)
+                        .graphicsLayer {
+                            scaleX = dotScale
+                            scaleY = dotScale
+                        }
+                        .clip(CircleShape)
+                        .background(activeAccent)
+                )
+            }
+        }
+    }
+}
+

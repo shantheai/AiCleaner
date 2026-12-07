@@ -25,20 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +59,12 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.liquidGlass
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -182,7 +182,13 @@ fun DuplicateFinderScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp)
                 ) {
-                    OutlinedButton(
+                    GlassButton(
+                        text = "Auto-Select Lower-Res / Duplicates (Keep Best)",
+                        icon = Icons.Rounded.AutoAwesome,
+                        material = GlassMaterial.TINTED,
+                        tintColor = palette.success,
+                        contentColor = palette.success,
+                        height = 48.dp,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             val autoDeleteIds = smartClusters.flatMap { c ->
@@ -194,14 +200,9 @@ fun DuplicateFinderScreen(
                                 onSelectAllExceptOriginal()
                             }
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("dup_select_except_original_btn")
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.success)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Auto-Select Lower-Res / Duplicates (Keep Best)", color = palette.success)
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "dup_select_except_original_btn"
+                    )
                 }
             }
 
@@ -227,16 +228,22 @@ fun DuplicateFinderScreen(
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = onGrantFolder, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = palette.primary)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Grant Folder", color = palette.primary)
-                            }
-                            OutlinedButton(onClick = onPickPhotos, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, tint = palette.secondary)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Pick Photos", color = palette.secondary)
-                            }
+                            GlassButton(
+                                text = "Grant Folder",
+                                icon = Icons.Rounded.FolderOpen,
+                                contentColor = palette.primary,
+                                height = 46.dp,
+                                onClick = onGrantFolder,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassButton(
+                                text = "Pick Photos",
+                                icon = Icons.Rounded.PhotoLibrary,
+                                contentColor = palette.secondary,
+                                height = 46.dp,
+                                onClick = onPickPhotos,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -339,7 +346,7 @@ fun DuplicateFinderScreen(
                                                 color = palette.textMuted
                                             )
                                         }
-                                        Checkbox(
+                                        GlassCheckbox(
                                             checked = extra.id in selectedFileIds,
                                             enabled = extra.canDeleteDirectly,
                                             onCheckedChange = { onToggleSelect(extra.id) }
@@ -372,10 +379,10 @@ fun DuplicateFinderScreen(
     }
 
     previewFile?.let { f ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { previewFile = null },
-            title = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
+            title = f.name,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (f.category == FileCategory.IMAGES) {
                         AsyncImage(
@@ -388,38 +395,54 @@ fun DuplicateFinderScreen(
                                 .clip(RoundedCornerShape(14.dp))
                         )
                     }
-                    Text("Size: ${FormatUtils.formatBytes(f.sizeBytes)}")
-                    Text("Folder: ${f.folderLabel}")
+                    Text(
+                        text = "Size: ${FormatUtils.formatBytes(f.sizeBytes)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "Folder: ${f.folderLabel}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
                     if (f.sharpnessScore != null) {
-                        Text("Sharpness Score: ${"%.1f".format(f.sharpnessScore)}")
+                        Text(
+                            text = "Sharpness Score: ${"%.1f".format(f.sharpnessScore)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.primary
+                        )
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { previewFile = null }) { Text("Close") }
+            actions = {
+                GlassDialogAction(
+                    text = "Close",
+                    variant = GlassDialogActionVariant.SOLID,
+                    onClick = { previewFile = null }
+                )
             }
         )
     }
 
     if (showConfirmDelete) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showConfirmDelete = false },
-            title = { Text("Delete ${selectedDups.size} Duplicate Copy(ies)?") },
-            text = {
-                Text("This will clean ${FormatUtils.formatBytes(selectedBytes)} while keeping your best originals safe.")
-            },
-            confirmButton = {
-                TextButton(
+            title = "Delete ${selectedDups.size} Duplicate Copy(ies)?",
+            description = "This will clean ${FormatUtils.formatBytes(selectedBytes)} while keeping your best originals safe.",
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { showConfirmDelete = false }
+                )
+                GlassDialogAction(
+                    text = "Confirm Delete",
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
                     onClick = {
                         showConfirmDelete = false
                         onDeleteSelected(selectedDups.map { it.id }.toSet(), smartClusters.size)
                     }
-                ) {
-                    Text("Confirm Delete", color = palette.danger, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDelete = false }) { Text("Cancel") }
+                )
             }
         )
     }
@@ -529,11 +552,10 @@ private fun SideBySidePhotoPane(
                     .fillMaxWidth()
                     .clickable(enabled = file.canDeleteDirectly) { onToggle() }
             ) {
-                Checkbox(
+                GlassCheckbox(
                     checked = isSelectedForDelete,
                     enabled = file.canDeleteDirectly,
-                    onCheckedChange = { onToggle() },
-                    modifier = Modifier.size(28.dp)
+                    onCheckedChange = { onToggle() }
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(

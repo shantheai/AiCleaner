@@ -38,13 +38,13 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassMaterial
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -568,30 +568,16 @@ private fun EmptyDistributionState(
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textMuted
             )
-            Button(
+            GlassButton(
+                text = FormatUtils.bilingual("Run Smart Scan", "स्मार्ट स्कैन चलाएं", hindi),
                 onClick = onRunSmartScan,
-                shape = RoundedCornerShape(100.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimaryButton
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("files_chart_run_scan_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = FormatUtils.bilingual("Run Smart Scan", "स्मार्ट स्कैन चलाएं", hindi),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1
-                )
-            }
+                material = GlassMaterial.TINTED,
+                tintColor = palette.primary,
+                contentColor = palette.onPrimaryButton,
+                icon = Icons.Rounded.Refresh,
+                height = 48.dp,
+                testTagName = "files_chart_run_scan_btn"
+            )
         }
     }
 }

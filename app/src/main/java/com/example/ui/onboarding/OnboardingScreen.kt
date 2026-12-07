@@ -32,10 +32,10 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassMaterial
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,16 +155,13 @@ fun OnboardingScreen(
                             color = palette.textPrimary
                         )
                     }
-                    TextButton(
+                    GlassButton(
+                        text = "Skip",
                         onClick = onSkipToHome,
-                        modifier = Modifier.testTag("onboarding_skip_btn")
-                    ) {
-                        Text(
-                            text = "Skip",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = palette.textMuted
-                        )
-                    }
+                        material = GlassMaterial.CLEAR,
+                        height = 48.dp,
+                        testTagName = "onboarding_skip_btn"
+                    )
                 }
 
                 // 3-Page Editorial Pager
@@ -321,40 +318,27 @@ fun OnboardingScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (supportsAllFiles) {
-                            OutlinedButton(
+                            GlassButton(
+                                text = "All Files Access",
                                 onClick = onGrantFolderAndStart,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("onboarding_grant_all_files")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Storage,
-                                    contentDescription = null,
-                                    tint = palette.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("All Files Access", color = palette.primary)
-                            }
+                                material = GlassMaterial.CLEAR,
+                                icon = Icons.Rounded.Storage,
+                                contentColor = palette.primary,
+                                height = 48.dp,
+                                testTagName = "onboarding_grant_all_files",
+                                modifier = Modifier.weight(1f)
+                            )
                         }
-                        OutlinedButton(
+                        GlassButton(
+                            text = if (supportsAllFiles) "Pick Folder" else "Pick Folder (SAF)",
                             onClick = onRunFirstScan,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("onboarding_grant_folder")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = null,
-                                tint = palette.secondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                if (supportsAllFiles) "Pick Folder (SAF)" else "Pick Folder (SAF • Android 7–10)",
-                                color = palette.secondary
-                            )
-                        }
+                            material = GlassMaterial.CLEAR,
+                            icon = Icons.Rounded.FolderOpen,
+                            contentColor = palette.secondary,
+                            height = 48.dp,
+                            testTagName = "onboarding_grant_folder",
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
 

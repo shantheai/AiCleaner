@@ -27,14 +27,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +51,12 @@ import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.GlassStatusChip
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassCheckbox
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassInput
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
 
@@ -159,20 +160,18 @@ fun CategoryDetailScreen(
             }
 
             // Search + Sort & Age filter chips
-            OutlinedTextField(
+            GlassInput(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search in $title") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                placeholder = "Search in $title",
+                leadingIcon = Icons.Rounded.Search,
+                testTagName = "category_search_input",
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .testTag("category_search_input")
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -182,17 +181,17 @@ fun CategoryDetailScreen(
                     .padding(horizontal = 20.dp)
             ) {
                 SortOption.entries.forEach { opt ->
-                    FilterChip(
+                    GlassChip(
+                        label = opt.label,
                         selected = sortOption == opt,
-                        onClick = { sortOption = opt },
-                        label = { Text(opt.label) }
+                        onClick = { sortOption = opt }
                     )
                 }
                 AgeFilter.entries.drop(1).forEach { af ->
-                    FilterChip(
+                    GlassChip(
+                        label = af.label,
                         selected = ageFilter == af,
-                        onClick = { ageFilter = if (ageFilter == af) AgeFilter.ALL else af },
-                        label = { Text(af.label) }
+                        onClick = { ageFilter = if (ageFilter == af) AgeFilter.ALL else af }
                     )
                 }
             }
@@ -261,10 +260,10 @@ fun CategoryDetailScreen(
     }
 
     previewFile?.let { f ->
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { previewFile = null },
-            title = { Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = {
+            title = f.name,
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (f.category == FileCategory.IMAGES || f.category == FileCategory.VIDEOS) {
                         AsyncImage(
@@ -274,42 +273,59 @@ fun CategoryDetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(200.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
                         )
                     }
                     GlassStatusChip(riskLevel = f.riskLevel, hindi = hindi)
-                    Text("Size: ${FormatUtils.formatBytes(f.sizeBytes)} • ${FormatUtils.formatAge(f.lastModifiedMs)}")
-                    Text("Location: ${f.folderLabel}", style = MaterialTheme.typography.bodySmall)
-                    Text("Why: ${f.reason} (${f.confidencePercent}% confidence)", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = "Size: ${FormatUtils.formatBytes(f.sizeBytes)} • ${FormatUtils.formatAge(f.lastModifiedMs)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "Location: ${f.folderLabel}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
+                    Text(
+                        text = "Why: ${f.reason} (${f.confidencePercent}% confidence)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textMuted
+                    )
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { previewFile = null }) { Text("Close") }
+            actions = {
+                GlassDialogAction(
+                    text = "Close",
+                    onClick = { previewFile = null },
+                    variant = GlassDialogActionVariant.SOLID
+                )
             }
         )
     }
 
     if (showConfirmDelete) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showConfirmDelete = false },
-            title = { Text("Confirm Permanent Deletion") },
-            text = {
-                Text(
-                    "Remove ${selectedInView.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)})? Protected files are never touched."
+            title = "Confirm Permanent Deletion",
+            description = "Remove ${selectedInView.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)})? Protected files are never touched.",
+            icon = Icons.Rounded.DeleteOutline,
+            iconTint = palette.danger,
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { showConfirmDelete = false },
+                    variant = GlassDialogActionVariant.DEFAULT
                 )
-            },
-            confirmButton = {
-                TextButton(
+                GlassDialogAction(
+                    text = "Delete",
                     onClick = {
                         showConfirmDelete = false
                         onDeleteSelected(selectedInView.map { it.id }.toSet())
-                    }
-                ) {
-                    Text("Delete", color = palette.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDelete = false }) { Text("Cancel") }
+                    },
+                    variant = GlassDialogActionVariant.DESTRUCTIVE
+                )
             }
         )
     }
@@ -422,10 +438,10 @@ fun ScannedFileRowCard(
             }
 
             if (file.riskLevel != RiskLevel.PROTECTED && file.canDeleteDirectly) {
-                Checkbox(
+                GlassCheckbox(
                     checked = selected,
                     onCheckedChange = { onToggle() },
-                    modifier = Modifier.testTag("select_file_${file.id.hashCode()}")
+                    testTagName = "select_file_${file.id.hashCode()}"
                 )
             }
         }

@@ -25,13 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +44,12 @@ import com.example.domain.model.ScannedFile
 import com.example.ui.components.GlassCTA
 import com.example.ui.components.GlassIconButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.liquidglass.GlassButton
+import com.example.ui.liquidglass.GlassChip
+import com.example.ui.liquidglass.GlassDialog
+import com.example.ui.liquidglass.GlassDialogAction
+import com.example.ui.liquidglass.GlassDialogActionVariant
+import com.example.ui.liquidglass.GlassMaterial
 import com.example.ui.storage.ScannedFileRowCard
 import com.example.ui.theme.LocalGlassPalette
 import com.example.utils.FormatUtils
@@ -157,11 +158,11 @@ fun DownloadsCleanerScreen(
                     .padding(horizontal = 20.dp)
             ) {
                 DownloadsTab.entries.forEach { tab ->
-                    FilterChip(
+                    GlassChip(
+                        label = tab.label,
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        label = { Text(tab.label) },
-                        modifier = Modifier.testTag("downloads_tab_${tab.name.lowercase()}")
+                        testTagName = "downloads_tab_${tab.name.lowercase()}"
                     )
                 }
             }
@@ -171,31 +172,30 @@ fun DownloadsCleanerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
             ) {
                 DownloadsAge.entries.forEach { age ->
-                    FilterChip(
+                    GlassChip(
+                        label = age.label,
                         selected = ageFilter == age,
-                        onClick = { ageFilter = age },
-                        label = { Text(age.label) }
+                        onClick = { ageFilter = age }
                     )
                 }
             }
 
             if (selectedTab == DownloadsTab.APK && obsoleteApks.isNotEmpty()) {
-                OutlinedButton(
+                GlassButton(
+                    text = "Select ${obsoleteApks.size} Already-Installed / Older APK(s) (${FormatUtils.formatBytes(obsoleteApks.sumOf { it.sizeBytes })})",
+                    material = GlassMaterial.TINTED,
+                    tintColor = palette.success,
+                    contentColor = palette.success,
+                    height = 46.dp,
                     onClick = { onSelectObsoleteApks(obsoleteApks.map { it.id }.toSet()) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp)
-                        .testTag("downloads_select_obsolete_apks_btn")
-                ) {
-                    Text(
-                        text = "Select ${obsoleteApks.size} Already-Installed / Older APK(s) (${FormatUtils.formatBytes(obsoleteApks.sumOf { it.sizeBytes })})",
-                        color = palette.success,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    testTagName = "downloads_select_obsolete_apks_btn"
+                )
             }
 
             if (filtered.isEmpty()) {
@@ -219,11 +219,14 @@ fun DownloadsCleanerScreen(
                             color = palette.textMuted
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedButton(onClick = onGrantFolder, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = palette.primary)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Grant Storage / Downloads Folder", color = palette.primary)
-                        }
+                        GlassButton(
+                            text = "Grant Storage / Downloads Folder",
+                            icon = Icons.Rounded.FolderOpen,
+                            contentColor = palette.primary,
+                            height = 46.dp,
+                            onClick = onGrantFolder,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             } else {
@@ -289,24 +292,24 @@ fun DownloadsCleanerScreen(
     }
 
     if (showConfirmDelete) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showConfirmDelete = false },
-            title = { Text("Clean Selected Downloads?") },
-            text = {
-                Text("Clean ${selectedInTab.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)})?")
-            },
-            confirmButton = {
-                TextButton(
+            title = "Clean Selected Downloads?",
+            description = "Clean ${selectedInTab.size} selected file(s) (${FormatUtils.formatBytes(selectedBytes)})?",
+            alert = true,
+            actions = {
+                GlassDialogAction(
+                    text = "Cancel",
+                    onClick = { showConfirmDelete = false }
+                )
+                GlassDialogAction(
+                    text = "Clean Now",
+                    variant = GlassDialogActionVariant.DESTRUCTIVE,
                     onClick = {
                         showConfirmDelete = false
                         onDeleteSelected(selectedInTab.map { it.id }.toSet())
                     }
-                ) {
-                    Text("Clean Now", color = palette.danger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmDelete = false }) { Text("Cancel") }
+                )
             }
         )
     }
