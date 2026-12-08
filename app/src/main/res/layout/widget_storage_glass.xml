@@ -18,19 +18,36 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="@string/app_name"
-            android:textColor="#0F172A"
-            android:textSize="14sp"
+            android:textColor="#F1F5F9"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_streak_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:background="@drawable/bg_widget_badge_pill"
+            android:paddingStart="8dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="2dp"
             android:text="@string/widget_status_ready"
-            android:textColor="#0D9488"
-            android:textSize="11sp"
+            android:textColor="#B4C5FF"
+            android:textSize="10sp"
             android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/widget_refresh_button"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_widget_frosted_pill"
+            android:contentDescription="@string/widget_refresh_cd"
+            android:padding="5dp"
+            android:src="@drawable/ic_widget_refresh" />
     </LinearLayout>
 
     <LinearLayout
@@ -45,19 +62,20 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/widget_default_percent"
-            android:textColor="#0D9488"
-            android:textSize="21sp"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_health_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
             android:text="@string/widget_status_good"
-            android:textColor="#475569"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:textColor="#B4C5FF"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <TextView
@@ -65,9 +83,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:fontFamily="monospace"
+        android:maxLines="1"
         android:text="@string/widget_tap_to_scan"
-        android:textColor="#475569"
-        android:textSize="12sp" />
+        android:textColor="#94A3B8"
+        android:textSize="11sp" />
 
     <ProgressBar
         android:id="@+id/widget_storage_progress"
@@ -77,40 +98,36 @@
         android:layout_marginTop="8dp"
         android:max="100"
         android:progress="0"
-        android:progressBackgroundTint="#330F172A"
-        android:progressTint="#0D9488" />
+        android:progressDrawable="@drawable/widget_progress_cobalt" />
 
     <LinearLayout
-        style="?android:attr/buttonBarStyle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
         android:orientation="horizontal">
 
-        <Button
+        <TextView
             android:id="@+id/widget_scan_button"
-            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:backgroundTint="#0D9488"
+            android:background="@drawable/bg_widget_cobalt_pill"
+            android:gravity="center"
             android:text="@string/smart_clean_cta"
-            android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="11sp"
             android:textStyle="bold" />
 
-        <Button
+        <TextView
             android:id="@+id/widget_swipe_button"
-            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
             android:layout_weight="1"
-            android:backgroundTint="#2563EB"
+            android:background="@drawable/bg_widget_frosted_pill"
+            android:gravity="center"
             android:text="@string/widget_swipe_clean"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
+            android:textColor="#E2E8F0"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>

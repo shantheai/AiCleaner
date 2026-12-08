@@ -764,6 +764,14 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                     showBanner("Slow charging observed — inspect your cable or adapter.")
                 }
             }
+
+            // Deliver offline Android push notification when any enabled battery alert triggers
+            notificationHelper.evaluateBatteryAlerts(
+                report = updated,
+                prefs = prefs,
+                bypassCooldown = false
+            )
+            StorageAppWidgetProvider.updateAllWidgets(appContext)
         }
     }
 
@@ -2907,6 +2915,36 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
                 forcePreview = true
             )
             showBanner(msg)
+        }
+    }
+
+    fun sendTestNotification() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val summary = storageProvider.getDeviceStorageSummary()
+            val health = deviceHealthProvider.collectSnapshot(lastBenchmark = lastBenchmarkResult)
+            val msg = notificationHelper.postLiveStatusNotification(summary, health)
+            withContext(Dispatchers.Main) {
+                showBanner(msg)
+            }
+        }
+    }
+
+    fun markNotificationPromptShown() {
+        viewModelScope.launch {
+            prefsRepository.setNotificationPromptShown(true)
+        }
+    }
+
+    fun onNotificationPermissionGranted() {
+        viewModelScope.launch(Dispatchers.IO) {
+            prefsRepository.setNotificationPromptShown(true)
+            notificationHelper.ensureChannelsCreated()
+            val summary = storageProvider.getDeviceStorageSummary()
+            val health = deviceHealthProvider.collectSnapshot(lastBenchmark = lastBenchmarkResult)
+            notificationHelper.postLiveStatusNotification(summary, health)
+            withContext(Dispatchers.Main) {
+                showBanner("Offline storage & battery notifications enabled.")
+            }
         }
     }
 

@@ -58,10 +58,16 @@ class StorageMonitorJobService : JobService() {
                     plugTypeLabel = health.batteryPlugTypeLabel
                 )
 
-                StorageNotificationHelper(appContext).evaluateStorageAlert(
+                val notifHelper = StorageNotificationHelper(appContext)
+                notifHelper.evaluateStorageAlert(
                     summary = storage,
                     prefs = prefs,
                     forcePreview = false
+                )
+                notifHelper.evaluateBatteryAlerts(
+                    report = health,
+                    prefs = prefs,
+                    bypassCooldown = false
                 )
 
                 StorageAppWidgetProvider.updateAllWidgets(appContext)

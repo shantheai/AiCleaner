@@ -8,16 +8,33 @@
     <string name="channel_storage_critical_name">Critical Storage Warnings</string>
     <string name="channel_storage_critical_desc">High-priority warnings when device storage exceeds 95%</string>
     <string name="channel_weekly_summary_name">Weekly Storage Summary</string>
-    <string name="channel_weekly_summary_desc">Optional weekly overview of storage health</string>
+    <string name="channel_weekly_summary_desc">Optional weekly overview of storage health and duplicate watch</string>
+    <string name="channel_battery_charging_name">Battery &amp; Charging Alerts</string>
+    <string name="channel_battery_charging_desc">Offline charge target reminders, low battery, and slow-charging alerts</string>
+    <string name="channel_battery_thermal_name">Battery Thermal Safety</string>
+    <string name="channel_battery_thermal_desc">High-priority warnings when battery temperature exceeds your limit</string>
 
-    <!-- Quick Settings Tile & Widget -->
+    <!-- Quick Settings Tile & Aurora Liquid Glass Widgets -->
     <string name="quick_tile_label">Ai Cleaner Scan</string>
-    <string name="widget_storage_description">Live device storage monitor and 1-tap Smart Clean launcher</string>
+    <string name="widget_storage_label">Ai Cleaner · Storage &amp; Clean</string>
+    <string name="widget_storage_description">Live device storage monitor with 1-tap Smart Clean and Photo Triage</string>
+    <string name="widget_battery_label">Ai Cleaner · Battery &amp; Charging</string>
+    <string name="widget_battery_description">Live battery %, charging wattage, temperature, and 1-tap Charging Studio</string>
+    <string name="widget_hub_label">Ai Cleaner · Quick Hub</string>
+    <string name="widget_hub_description">All-in-one glass command deck for Clean, Battery, Charging, and Photo Triage</string>
     <string name="widget_status_ready">Ready</string>
     <string name="widget_default_percent">0% Used</string>
     <string name="widget_status_good">Good</string>
     <string name="widget_tap_to_scan">Tap to scan storage</string>
-    <string name="widget_swipe_clean">Swipe Clean</string>
+    <string name="widget_swipe_clean">Photo Triage</string>
+    <string name="widget_action_clean">Clean</string>
+    <string name="widget_action_battery">Battery</string>
+    <string name="widget_action_charging">Charging</string>
+    <string name="widget_action_triage">Triage</string>
+    <string name="widget_charging_studio_cta">Charging Studio</string>
+    <string name="widget_battery_default_pct">--%</string>
+    <string name="widget_battery_default_detail">Tap to refresh live battery telemetry</string>
+    <string name="widget_refresh_cd">Refresh widget</string>
 
     <!-- Static Launcher Shortcuts & Share Sheet -->
     <string name="share_strip_trackers_label">Strip Trackers (Ai Cleaner)</string>

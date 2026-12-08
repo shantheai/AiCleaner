@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -131,6 +132,7 @@ import com.example.ui.theme.LocalGlassConfig
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.tools.PrivacyToolkitScreen
 import com.example.ui.tools.ToolsScreen
+import com.example.ui.tools.WidgetStudioScreen
 import com.example.ui.vault.PrivateVaultScreen
 import com.example.utils.PermissionHelper
 
@@ -175,6 +177,7 @@ object CleanerRoutes {
     const val SMART_TIPS = "smart_tips"
     const val MEDIA_OVERVIEW = "media_overview"
     const val DEMYSTIFY_OTHER = "demystify_other"
+    const val WIDGET_STUDIO = "widget_studio"
     const val APPS_FILTERED = "apps_filtered/{filterName}"
     const val CATEGORY_DETAIL = "category/{catName}"
 
@@ -189,6 +192,8 @@ object CleanerRoutes {
     val ALLOWED_EXTERNAL_SHORTCUT_ROUTES: Set<String> = setOf(
         CLEAN,
         CHARGING_STUDIO,
+        DEVICE_HEALTH,
+        TRASH_VAULT,
         HARDWARE_LAB,
         THREAT_LAB,
         SWIPE_REVIEW
@@ -550,10 +555,12 @@ fun CleanerAppRoot(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         notifPermissionGranted = granted
-        viewModel.showBanner(
-            if (granted) "Storage alert notifications enabled."
-            else "Notifications denied. You can enable them later in Android Settings."
-        )
+        if (granted) {
+            viewModel.onNotificationPermissionGranted()
+        } else {
+            viewModel.markNotificationPromptShown()
+            viewModel.showBanner("Notifications denied. You can enable them anytime in Settings → Notifications.")
+        }
     }
 
     fun openAllFilesAccessSettingsNow() {
@@ -611,6 +618,19 @@ fun CleanerAppRoot(
             } catch (_: Exception) {
                 viewModel.showBanner("Could not open notification settings for this app.")
             }
+        }
+    }
+
+    fun requestNotificationPermissionOrOpenSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!notifPermissionGranted) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openAppNotificationSettingsNow(context.packageName)
+            }
+        } else {
+            notifPermissionGranted = true
+            viewModel.onNotificationPermissionGranted()
         }
     }
 
@@ -942,7 +962,20 @@ fun CleanerAppRoot(
                                 onOpenPrivateVault = { navController.navigate(CleanerRoutes.PRIVATE_VAULT) },
                                 onOpenAutomationCenter = { navController.navigate(CleanerRoutes.AUTOMATION_CENTER) },
                                 onOpenCleaningHistory = { navController.navigate(CleanerRoutes.CLEANING_HISTORY) },
+                                onOpenWidgetStudio = { navController.navigate(CleanerRoutes.WIDGET_STUDIO) },
                                 onOpenSearch = { navController.navigate(CleanerRoutes.SEARCH) }
+                            )
+                        }
+
+                        composable(CleanerRoutes.WIDGET_STUDIO) {
+                            WidgetStudioScreen(
+                                storageSummary = storageSummary,
+                                deviceHealth = deviceHealth,
+                                retentionStats = retentionStats,
+                                preferences = preferences,
+                                hindi = preferences.hindiEnabled,
+                                onBack = { navController.popBackStack() },
+                                onShowMessage = { viewModel.showBanner(it) }
                             )
                         }
 
@@ -1294,13 +1327,23 @@ fun CleanerAppRoot(
                                 onRequestFullStorageAccess = { requestFullStorageAccessNow() },
                                 onRequestUsageAccess = { requestUsageAccessNow() },
                                 onRequestNotificationPermission = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    requestNotificationPermissionOrOpenSettings()
+                                },
+                                onCheckStorageAlertNow = {
+                                    if (!notifPermissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                         notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
-                                        notifPermissionGranted = true
+                                        viewModel.checkStorageAlertNow()
                                     }
                                 },
-                                onCheckStorageAlertNow = { viewModel.checkStorageAlertNow() },
+                                onSendTestNotification = {
+                                    if (!notifPermissionGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        viewModel.sendTestNotification()
+                                    }
+                                },
+                                onOpenWidgetStudio = { navController.navigate(CleanerRoutes.WIDGET_STUDIO) },
                                 onToggleBiometricLock = { enable ->
                                     if (enable) {
                                         if (BiometricLockHelper.requiresLegacyCredentialFallback()) {
@@ -2175,6 +2218,46 @@ fun CleanerAppRoot(
                     }
                 },
                 testTagName = "deadman_reset_btn"
+            )
+        }
+    }
+
+    // Proactive Home-launch offline notification permission prompt (Android 13+, shown once cleanly)
+    val shouldShowHomeNotifPrompt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        currentRoute == CleanerRoutes.HOME &&
+        preferences.onboardingCompleted &&
+        !preferences.notificationPromptShown &&
+        !notifPermissionGranted &&
+        !showStoragePermissionDialog &&
+        expiredDays == null
+
+    if (shouldShowHomeNotifPrompt) {
+        GlassDialog(
+            onDismissRequest = { viewModel.markNotificationPromptShown() },
+            title = if (preferences.hindiEnabled) "ऑफ़लाइन अलर्ट चालू करें" else "Enable Offline Alerts",
+            description = if (preferences.hindiEnabled) {
+                "स्टोरेज 85%/95% चेतावनी, 80% चार्ज लक्ष्य, बैटरी तापमान और लो-बैटरी अलर्ट के लिए सूचना अनुमति दें। 100% ऑफ़लाइन और बिना इंटरनेट के।"
+            } else {
+                "Allow notifications for local storage threshold alerts (85% / 95%), battery charge-target reminders (80%), thermal safety warnings, and low-battery alerts. 100% offline with zero internet access."
+            },
+            icon = Icons.Rounded.NotificationsActive,
+            iconTint = palette.primary
+        ) {
+            GlassDialogAction(
+                text = if (preferences.hindiEnabled) "अभी नहीं" else "Not now",
+                onClick = { viewModel.markNotificationPromptShown() },
+                testTagName = "home_notif_prompt_dismiss_btn"
+            )
+            GlassDialogAction(
+                text = if (preferences.hindiEnabled) "अनुमति दें" else "Enable notifications",
+                variant = GlassDialogActionVariant.SOLID,
+                onClick = {
+                    viewModel.markNotificationPromptShown()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
+                testTagName = "home_notif_prompt_allow_btn"
             )
         }
     }

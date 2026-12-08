@@ -734,9 +734,9 @@ data class UserPreferences(
     val autoLockTimeoutSec: Int = 60,
     val deadManSwitchDays: Int = 0,
     val intruderLogEnabled: Boolean = true,
-    val batteryChargeTargetReminderEnabled: Boolean = false,
+    val batteryChargeTargetReminderEnabled: Boolean = true,
     val batteryChargeTargetPercent: Int = 80,
-    val batteryLowAlertEnabled: Boolean = false,
+    val batteryLowAlertEnabled: Boolean = true,
     val batteryLowThresholdPercent: Int = 20,
     val batteryHighTempAlertEnabled: Boolean = true,
     val batteryHighTempThresholdC: Int = 42,
@@ -744,7 +744,8 @@ data class UserPreferences(
     val batteryUnusualDrainAlertEnabled: Boolean = false,
     val batterySlowChargingAlertEnabled: Boolean = true,
     val batteryHistoryRetentionDays: Int = 14,
-    val storageDisclosureAccepted: Boolean = false
+    val storageDisclosureAccepted: Boolean = false,
+    val notificationPromptShown: Boolean = false
 )
 
 enum class VideoCompressionPreset(

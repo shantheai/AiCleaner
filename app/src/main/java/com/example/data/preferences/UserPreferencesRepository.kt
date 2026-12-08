@@ -61,6 +61,7 @@ class UserPreferencesRepository(private val context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val CHARGING_ANIM_STYLE = stringPreferencesKey("charging_anim_style")
         val STORAGE_DISCLOSURE_ACCEPTED = booleanPreferencesKey("storage_disclosure_accepted")
+        val NOTIFICATION_PROMPT_SHOWN = booleanPreferencesKey("notification_prompt_shown")
         val LIFETIME_BYTES_RECLAIMED = longPreferencesKey("lifetime_bytes_reclaimed")
         val CURRENT_WEEKLY_STREAK = intPreferencesKey("current_weekly_streak")
         val LONGEST_WEEKLY_STREAK = intPreferencesKey("longest_weekly_streak")
@@ -112,9 +113,9 @@ class UserPreferencesRepository(private val context: Context) {
             autoLockTimeoutSec = prefs[Keys.AUTO_LOCK_TIMEOUT_SEC] ?: 60,
             deadManSwitchDays = prefs[Keys.DEAD_MAN_SWITCH_DAYS] ?: 0,
             intruderLogEnabled = prefs[Keys.INTRUDER_LOG_ENABLED] ?: true,
-            batteryChargeTargetReminderEnabled = prefs[Keys.BATTERY_CHARGE_TARGET_REMINDER] ?: false,
+            batteryChargeTargetReminderEnabled = prefs[Keys.BATTERY_CHARGE_TARGET_REMINDER] ?: true,
             batteryChargeTargetPercent = (prefs[Keys.BATTERY_CHARGE_TARGET_PCT] ?: 80).coerceIn(80, 100),
-            batteryLowAlertEnabled = prefs[Keys.BATTERY_LOW_ALERT] ?: false,
+            batteryLowAlertEnabled = prefs[Keys.BATTERY_LOW_ALERT] ?: true,
             batteryLowThresholdPercent = (prefs[Keys.BATTERY_LOW_THRESHOLD_PCT] ?: 20).coerceIn(10, 25),
             batteryHighTempAlertEnabled = prefs[Keys.BATTERY_HIGH_TEMP_ALERT] ?: true,
             batteryHighTempThresholdC = (prefs[Keys.BATTERY_HIGH_TEMP_THRESHOLD_C] ?: 42).coerceIn(38, 46),
@@ -122,7 +123,8 @@ class UserPreferencesRepository(private val context: Context) {
             batteryUnusualDrainAlertEnabled = prefs[Keys.BATTERY_UNUSUAL_DRAIN_ALERT] ?: false,
             batterySlowChargingAlertEnabled = prefs[Keys.BATTERY_SLOW_CHARGING_ALERT] ?: true,
             batteryHistoryRetentionDays = (prefs[Keys.BATTERY_HISTORY_RETENTION_DAYS] ?: 14).coerceIn(7, 30),
-            storageDisclosureAccepted = prefs[Keys.STORAGE_DISCLOSURE_ACCEPTED] ?: false
+            storageDisclosureAccepted = prefs[Keys.STORAGE_DISCLOSURE_ACCEPTED] ?: false,
+            notificationPromptShown = prefs[Keys.NOTIFICATION_PROMPT_SHOWN] ?: false
         )
     }
 
@@ -384,6 +386,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setBatteryHistoryRetentionDays(days: Int) {
         context.cleanerDataStore.edit { it[Keys.BATTERY_HISTORY_RETENTION_DAYS] = days.coerceIn(7, 30) }
+    }
+
+    suspend fun setNotificationPromptShown(shown: Boolean) {
+        context.cleanerDataStore.edit { it[Keys.NOTIFICATION_PROMPT_SHOWN] = shown }
     }
 
     suspend fun clearAllPreferences() {

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -62,6 +63,7 @@ fun ToolsScreen(
     onOpenPrivateVault: () -> Unit,
     onOpenAutomationCenter: () -> Unit,
     onOpenCleaningHistory: () -> Unit,
+    onOpenWidgetStudio: () -> Unit = {},
     onOpenSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -114,6 +116,17 @@ fun ToolsScreen(
                                 useIconWell = true,
                                 onClick = onOpenChargingStudio,
                                 testTagName = "tools_charging_studio"
+                            )
+                            NativeInsetDivider()
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Home screen widgets", "होम स्क्रीन विजेट", hindi),
+                                icon = Icons.Outlined.Widgets,
+                                iconTint = palette.primary,
+                                useIconWell = true,
+                                trailingText = FormatUtils.bilingual("3 widgets", "3 विजेट", hindi),
+                                trailingTextColor = palette.textMuted,
+                                onClick = onOpenWidgetStudio,
+                                testTagName = "tools_widget_studio"
                             )
                         }
                     }

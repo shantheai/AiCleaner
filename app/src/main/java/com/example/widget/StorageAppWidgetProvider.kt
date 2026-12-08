@@ -1,13 +1,10 @@
 package com.example.widget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.example.MainActivity
 import com.example.R
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.storage.DeviceStorageProvider
@@ -21,11 +18,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Android 17 Liquid Glass Home Screen Widget showing live device storage usage, free space,
- * battery temperature, weekly cleanup streak milestone, and dual 1-tap actions:
- * Quick Scan & Swipe Clean Studio.
+ * Aurora Liquid Glass Home Screen Widget #1 — Storage & Quick Clean.
+ * Shows live storage usage %, free/total breakdown, battery temp, weekly streak,
+ * manual refresh trigger, and 1-tap Smart Clean + Photo Triage launchers.
  */
 class StorageAppWidgetProvider : AppWidgetProvider() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == WidgetSuiteManager.ACTION_REFRESH_ALL_WIDGETS) {
+            val pendingResult = goAsync()
+            val appContext = context.applicationContext
+            widgetScope.launch {
+                try {
+                    WidgetSuiteManager.updateAllWidgetsSuspend(appContext)
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+        }
+    }
 
     override fun onUpdate(
         context: Context,
@@ -37,9 +49,7 @@ class StorageAppWidgetProvider : AppWidgetProvider() {
         val idsCopy = appWidgetIds.copyOf()
         widgetScope.launch {
             try {
-                for (appWidgetId in idsCopy) {
-                    updateSingleWidgetSuspend(appContext, appWidgetManager, appWidgetId)
-                }
+                updateIdsSuspend(appContext, appWidgetManager, idsCopy)
             } catch (_: Exception) {
                 // Never crash broadcast receiver
             } finally {
@@ -52,27 +62,19 @@ class StorageAppWidgetProvider : AppWidgetProvider() {
         const val EXTRA_START_SCAN = "extra_widget_start_scan"
         private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+        /**
+         * Refreshes all pinned Ai Cleaner home screen widgets across the entire suite.
+         */
         fun updateAllWidgets(context: Context) {
-            val appContext = context.applicationContext
-            widgetScope.launch {
-                try {
-                    val manager = AppWidgetManager.getInstance(appContext)
-                    val component = ComponentName(appContext, StorageAppWidgetProvider::class.java)
-                    val ids = manager.getAppWidgetIds(component)
-                    for (id in ids) {
-                        updateSingleWidgetSuspend(appContext, manager, id)
-                    }
-                } catch (_: Exception) {
-                    // Ignore if widget manager unavailable
-                }
-            }
+            WidgetSuiteManager.updateAllWidgets(context)
         }
 
-        private suspend fun updateSingleWidgetSuspend(
+        internal suspend fun updateIdsSuspend(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetIds: IntArray
         ) {
+            if (appWidgetIds.isEmpty()) return
             val summary = DeviceStorageProvider(context).getDeviceStorageSummary()
             val health = DeviceHealthProvider(context).collectSnapshot()
             val retention = try {
@@ -83,57 +85,56 @@ class StorageAppWidgetProvider : AppWidgetProvider() {
                 null
             }
 
-            val views = RemoteViews(context.packageName, R.layout.widget_storage_glass)
-
-            views.setTextViewText(R.id.widget_percent_text, "${summary.usedPercent}% Used")
-            views.setTextViewText(
-                R.id.widget_storage_detail,
-                "${FormatUtils.formatBytes(summary.freeBytes)} free of ${FormatUtils.formatBytes(summary.totalBytes)}"
-            )
             val tempPart = if (health.batteryTempCelsius > 0f) {
                 " • ${"%.0f".format(health.batteryTempCelsius)}°C"
             } else ""
-            views.setTextViewText(
-                R.id.widget_health_badge,
-                "${summary.health.labelEn} • ${health.batteryLevelPercent}%$tempPart"
-            )
             val streakText = when {
                 retention != null && retention.currentWeeklyStreak > 0 ->
-                    "${retention.currentWeeklyStreak}w streak • ${retention.currentMilestone.badgeLabel}"
+                    "${retention.currentWeeklyStreak}w streak"
                 retention != null && retention.lifetimeBytesReclaimed > 0L ->
                     "${FormatUtils.formatBytes(retention.lifetimeBytesReclaimed)} freed"
                 else -> "Offline • Safe"
             }
-            views.setTextViewText(R.id.widget_streak_badge, streakText)
-            views.setProgressBar(R.id.widget_storage_progress, 100, summary.usedPercent, false)
 
-            val scanIntent = Intent(context, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra(EXTRA_START_SCAN, true)
+            for (appWidgetId in appWidgetIds) {
+                val views = RemoteViews(context.packageName, R.layout.widget_storage_glass)
+                views.setTextViewText(R.id.widget_percent_text, "${summary.usedPercent}% Used")
+                views.setTextViewText(
+                    R.id.widget_storage_detail,
+                    "${FormatUtils.formatBytes(summary.freeBytes)} free of ${FormatUtils.formatBytes(summary.totalBytes)}"
+                )
+                views.setTextViewText(
+                    R.id.widget_health_badge,
+                    "${summary.health.labelEn} • ${health.batteryLevelPercent}%$tempPart"
+                )
+                views.setTextViewText(R.id.widget_streak_badge, streakText)
+                views.setProgressBar(R.id.widget_storage_progress, 100, summary.usedPercent, false)
+
+                val scanPendingIntent = WidgetSuiteManager.buildRoutePendingIntent(
+                    context = context,
+                    requestCode = appWidgetId * 10 + 1,
+                    route = CleanerRoutes.CLEAN,
+                    startScan = true
+                )
+                val swipePendingIntent = WidgetSuiteManager.buildRoutePendingIntent(
+                    context = context,
+                    requestCode = appWidgetId * 10 + 2,
+                    route = CleanerRoutes.SWIPE_REVIEW,
+                    startScan = false
+                )
+                val refreshPendingIntent = WidgetSuiteManager.buildRefreshBroadcastPendingIntent(
+                    context = context,
+                    providerClass = StorageAppWidgetProvider::class.java,
+                    requestCode = appWidgetId * 10 + 3
+                )
+
+                views.setOnClickPendingIntent(R.id.widget_root_container, scanPendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_scan_button, scanPendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_swipe_button, swipePendingIntent)
+                views.setOnClickPendingIntent(R.id.widget_refresh_button, refreshPendingIntent)
+
+                appWidgetManager.updateAppWidget(appWidgetId, views)
             }
-            val scanPendingIntent = PendingIntent.getActivity(
-                context,
-                appWidgetId * 10 + 1,
-                scanIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            val swipeIntent = Intent(context, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra(MainActivity.EXTRA_SHORTCUT_ROUTE, CleanerRoutes.SWIPE_REVIEW)
-            }
-            val swipePendingIntent = PendingIntent.getActivity(
-                context,
-                appWidgetId * 10 + 2,
-                swipeIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            views.setOnClickPendingIntent(R.id.widget_root_container, scanPendingIntent)
-            views.setOnClickPendingIntent(R.id.widget_scan_button, scanPendingIntent)
-            views.setOnClickPendingIntent(R.id.widget_swipe_button, swipePendingIntent)
-
-            appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 }

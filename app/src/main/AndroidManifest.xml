@@ -91,17 +91,48 @@
 
 
 
-        <!-- Liquid Glass Home Screen Storage Widget -->
+        <!-- Aurora Liquid Glass Home Screen Widget 1: Storage & Quick Clean -->
         <receiver
             android:name=".widget.StorageAppWidgetProvider"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_storage_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_REFRESH_ALL_WIDGETS" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/storage_widget_info" />
+        </receiver>
+
+        <!-- Aurora Liquid Glass Home Screen Widget 2: Battery & Charging Monitor -->
+        <receiver
+            android:name=".widget.BatteryChargingWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_battery_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_REFRESH_ALL_WIDGETS" />
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/battery_widget_info" />
+        </receiver>
+
+        <!-- Aurora Liquid Glass Home Screen Widget 3: Ai Cleaner Quick Hub -->
+        <receiver
+            android:name=".widget.QuickHubWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_hub_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_REFRESH_ALL_WIDGETS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_hub_widget_info" />
         </receiver>
 
         <!-- Disable default WorkManagerInitializer so AiCleanerApplication supplies jobSchedulerJobIdRange -->

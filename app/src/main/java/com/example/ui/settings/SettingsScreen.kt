@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -128,6 +129,8 @@ fun SettingsScreen(
     onRequestUsageAccess: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onCheckStorageAlertNow: () -> Unit,
+    onSendTestNotification: () -> Unit = {},
+    onOpenWidgetStudio: () -> Unit = {},
     onToggleBiometricLock: (Boolean) -> Unit,
     onToggleConfirmBeforeClean: (Boolean) -> Unit,
     onToggleSafeTrashVault: (Boolean) -> Unit,
@@ -260,6 +263,21 @@ fun SettingsScreen(
                                 showChevron = false,
                                 onClick = onRequestUsageAccess,
                                 testTagName = "settings_usage_access_btn"
+                            )
+                            NativeInsetDivider()
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Notifications", "सूचनाएं", hindi),
+                                icon = Icons.Outlined.Notifications,
+                                iconTint = palette.textPrimary,
+                                trailingText = if (hasNotificationPermission) {
+                                    FormatUtils.bilingual("Granted", "अनुमत", hindi)
+                                } else {
+                                    FormatUtils.bilingual("Allow", "अनुमति दें", hindi)
+                                },
+                                trailingTextColor = if (hasNotificationPermission) palette.success else palette.primary,
+                                showChevron = false,
+                                onClick = onRequestNotificationPermission,
+                                testTagName = "settings_permissions_notif_btn"
                             )
                             NativeInsetDivider()
                             NativeListRow(
@@ -526,6 +544,34 @@ fun SettingsScreen(
                                 trailingTextColor = palette.primary,
                                 onClick = onCheckStorageAlertNow,
                                 testTagName = "settings_check_alert_now_btn"
+                            )
+                            NativeInsetDivider()
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Send test notification", "टेस्ट सूचना भेजें", hindi),
+                                subtitle = FormatUtils.bilingual(
+                                    "Offline storage & battery status alert",
+                                    "ऑफ़लाइन स्टोरेज और बैटरी स्टेटस अलर्ट",
+                                    hindi
+                                ),
+                                icon = Icons.Outlined.Notifications,
+                                iconTint = palette.primary,
+                                trailingText = FormatUtils.bilingual("Test", "टेस्ट", hindi),
+                                trailingTextColor = palette.primary,
+                                onClick = onSendTestNotification,
+                                testTagName = "settings_send_test_notif_btn"
+                            )
+                            NativeInsetDivider()
+                            NativeListRow(
+                                title = FormatUtils.bilingual("Home screen widgets", "होम स्क्रीन विजेट", hindi),
+                                subtitle = FormatUtils.bilingual(
+                                    "Pin Storage, Battery & Quick Hub widgets",
+                                    "स्टोरेज, बैटरी और क्विक हब विजेट जोड़ें",
+                                    hindi
+                                ),
+                                icon = Icons.Outlined.Widgets,
+                                iconTint = palette.primary,
+                                onClick = onOpenWidgetStudio,
+                                testTagName = "settings_open_widget_studio_btn"
                             )
                         }
                     }
