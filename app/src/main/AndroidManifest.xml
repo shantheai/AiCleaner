@@ -75,7 +75,7 @@
         <service
             android:name=".service.QuickCleanTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_launcher_monochrome"
             android:label="@string/quick_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -98,7 +98,6 @@
             android:label="@string/widget_storage_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.widget.ACTION_REFRESH_ALL_WIDGETS" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -112,9 +111,6 @@
             android:label="@string/widget_battery_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.widget.ACTION_REFRESH_ALL_WIDGETS" />
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -128,7 +124,6 @@
             android:label="@string/widget_hub_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.widget.ACTION_REFRESH_ALL_WIDGETS" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

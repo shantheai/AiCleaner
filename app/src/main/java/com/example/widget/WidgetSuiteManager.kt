@@ -40,7 +40,7 @@ data class ActiveWidgetCounts(
  */
 object WidgetSuiteManager {
 
-    const val ACTION_REFRESH_ALL_WIDGETS = "com.example.widget.ACTION_REFRESH_ALL_WIDGETS"
+    const val ACTION_REFRESH_ALL_WIDGETS = "com.aicleaner.shan.widget.ACTION_REFRESH_ALL_WIDGETS"
 
     private val suiteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

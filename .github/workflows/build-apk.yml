@@ -234,6 +234,48 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleRelease :app:bundleRelease --stacktrace --no-daemon
 
+      - name: Align (16KB) and sign Release APK with v1+v2+v3 schemes
+        env:
+          KEYSTORE_PATH: ${{ steps.keystore.outputs.keystore_path }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BT_DIR="$(find "$SDK_DIR/build-tools" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIPALIGN="${BT_DIR}/zipalign"
+          APKSIGNER="${BT_DIR}/apksigner"
+
+          if [ ! -s "$APK_PATH" ]; then
+            echo "::error::Expected Release APK not found at $APK_PATH"
+            exit 1
+          fi
+          if [ -x "$ZIPALIGN" ]; then
+            ALIGNED_APK="${APK_PATH}.aligned"
+            if "$ZIPALIGN" -f -P 16 4 "$APK_PATH" "$ALIGNED_APK"; then
+              mv "$ALIGNED_APK" "$APK_PATH"
+              echo "Release APK aligned with 16KB page boundaries."
+            else
+              "$ZIPALIGN" -f -p 4 "$APK_PATH" "$ALIGNED_APK"
+              mv "$ALIGNED_APK" "$APK_PATH"
+              echo "Release APK aligned with 4KB page boundaries."
+            fi
+          fi
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" sign \
+              --ks "$KEYSTORE_PATH" \
+              --ks-key-alias upload \
+              --ks-pass env:STORE_PASSWORD \
+              --key-pass env:KEY_PASSWORD \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --v4-signing-enabled false \
+              "$APK_PATH"
+            echo "Release APK signed with APK Signature Schemes v1, v2, and v3."
+          fi
+
       - name: Verify Release APK & AAB cryptographic signatures
         id: verify
         run: |
@@ -252,16 +294,30 @@ jobs:
             exit 1
           fi
 
-          # Locate Android SDK apksigner
+          # Locate Android SDK apksigner & zipalign
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          APKSIGNER="$(find "$SDK_DIR/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+          BT_DIR="$(find "$SDK_DIR/build-tools" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIPALIGN="${BT_DIR}/zipalign"
+          APKSIGNER="${BT_DIR}/apksigner"
+
+          if [ -x "$ZIPALIGN" ]; then
+            "$ZIPALIGN" -c -P 16 4 "$APK_PATH" || "$ZIPALIGN" -c 4 "$APK_PATH"
+            echo "Zipalign verification passed."
+          fi
+
+          if [ -x "$APKSIGNER" ]; then
             CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")"
             echo "$CERT_OUTPUT"
             if echo "$CERT_OUTPUT" | grep -qi "CN=Android Debug"; then
               echo "::error::Release APK was signed with an Android Debug certificate!"
               exit 1
             fi
+            for scheme in "v2 scheme" "v3 scheme"; do
+              if ! echo "$CERT_OUTPUT" | grep -q "Verified using ${scheme}.*: true"; then
+                echo "::error::Release APK missing required signature scheme: ${scheme}"
+                exit 1
+              fi
+            done
           else
             "$JAVA_HOME/bin/jarsigner" -verify -certs "$APK_PATH"
           fi

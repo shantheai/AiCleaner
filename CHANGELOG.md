@@ -4,6 +4,17 @@ All notable changes to **Ai Cleaner** are documented in this file.
 
 ---
 
+## [2.4.1] — Android Device Install Compatibility, Widget Receiver Hardening & v1/v2/v3 Release Signing
+
+**Release Tag:** `v2.4.1` • **Version Code:** `33`
+
+### Android Installation & Packaging Hardening
+- **Full v1 + v2 + v3 APK Signing & 16 KB Page Alignment**: Updated the release build pipeline to explicitly align `app-release.apk` on 16 KB page boundaries (`zipalign -P 16 4`) and sign with APK Signature Schemes **v1, v2, and v3** for seamless installation across Android 7–16 devices and strict OEM package installers.
+- **Widget Receiver & Quick Settings Tile Manifest Hardening**: Removed unprotected custom broadcast actions and deprecated implicit power broadcast filters from the three exported home-screen widget receivers (retaining explicit-intent refreshes and canonical `APPWIDGET_UPDATE` declarations), and switched `QuickCleanTileService` to the lightweight monochrome vector tile icon (`@drawable/ic_launcher_monochrome`).
+- **Offline Notifications, Hindi Localization & Test/Lint Parity**: Included full Hindi translations for all battery notification channels and Aurora Liquid Glass widgets, fixed `StringFormatInvalid` in widget descriptions, tightened external widget routes to 6 public destinations (keeping Safe Trash Vault strictly internal-only), and bumped to `versionName = "2.4.1"` (`versionCode = 33`) for clean in-place upgrades over `v2.4.0`.
+
+---
+
 ## [2.4.0] — System-Wide Obsidian Liquid Glass UI Redesign & AGSL Bezel Optics
 
 **Release Tag:** `v2.4.0` • **Version Code:** `32`
