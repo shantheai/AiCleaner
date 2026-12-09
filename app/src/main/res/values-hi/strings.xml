@@ -8,16 +8,33 @@
     <string name="channel_storage_critical_name">गंभीर स्टोरेज चेतावनी</string>
     <string name="channel_storage_critical_desc">जब डिवाइस स्टोरेज 95% से अधिक हो जाए तब उच्च-प्राथमिकता चेतावनी</string>
     <string name="channel_weekly_summary_name">साप्ताहिक स्टोरेज सारांश</string>
-    <string name="channel_weekly_summary_desc">स्टोरेज स्वास्थ्य का वैकल्पिक साप्ताहिक सारांश</string>
+    <string name="channel_weekly_summary_desc">स्टोरेज स्वास्थ्य और डुप्लीकेट वॉच का वैकल्पिक साप्ताहिक सारांश</string>
+    <string name="channel_battery_charging_name">बैटरी और चार्जिंग अलर्ट</string>
+    <string name="channel_battery_charging_desc">ऑफ़लाइन चार्ज लक्ष्य रिमाइंडर, कम बैटरी और धीमी चार्जिंग अलर्ट</string>
+    <string name="channel_battery_thermal_name">बैटरी थर्मल सुरक्षा</string>
+    <string name="channel_battery_thermal_desc">बैटरी तापमान आपकी सीमा से अधिक होने पर उच्च-प्राथमिकता चेतावनी</string>
 
-    <!-- Quick Settings Tile & Widget -->
+    <!-- Quick Settings Tile & Aurora Liquid Glass Widgets -->
     <string name="quick_tile_label">Ai Cleaner स्कैन</string>
-    <string name="widget_storage_description">लाइव डिवाइस स्टोरेज मॉनिटर और 1-टैप स्मार्ट क्लीन लॉन्चर</string>
+    <string name="widget_storage_label">Ai Cleaner · स्टोरेज और क्लीन</string>
+    <string name="widget_storage_description">लाइव डिवाइस स्टोरेज मॉनिटर, 1-टैप स्मार्ट क्लीन और फोटो ट्राइएज</string>
+    <string name="widget_battery_label">Ai Cleaner · बैटरी और चार्जिंग</string>
+    <string name="widget_battery_description">लाइव बैटरी स्तर, चार्जिंग वाट, तापमान और 1-टैप चार्जिंग स्टूडियो</string>
+    <string name="widget_hub_label">Ai Cleaner · क्विक हब</string>
+    <string name="widget_hub_description">क्लीन, बैटरी, चार्जिंग और फोटो ट्राइएज के लिए ऑल-इन-वन ग्लास कमांड डेक</string>
     <string name="widget_status_ready">तैयार</string>
     <string name="widget_default_percent">0% उपयोग</string>
     <string name="widget_status_good">अच्छा</string>
     <string name="widget_tap_to_scan">स्टोरेज स्कैन करने के लिए टैप करें</string>
-    <string name="widget_swipe_clean">स्वाइप क्लीन</string>
+    <string name="widget_swipe_clean">फोटो ट्राइएज</string>
+    <string name="widget_action_clean">क्लीन</string>
+    <string name="widget_action_battery">बैटरी</string>
+    <string name="widget_action_charging">चार्जिंग</string>
+    <string name="widget_action_triage">ट्राइएज</string>
+    <string name="widget_charging_studio_cta">चार्जिंग स्टूडियो</string>
+    <string name="widget_battery_default_pct">--%</string>
+    <string name="widget_battery_default_detail">लाइव बैटरी टेलीमेट्री रिफ्रेश करने के लिए टैप करें</string>
+    <string name="widget_refresh_cd">विजेट रिफ्रेश करें</string>
 
     <!-- Static Launcher Shortcuts & Share Sheet -->
     <string name="share_strip_trackers_label">ट्रैकर हटाएं (Ai Cleaner)</string>

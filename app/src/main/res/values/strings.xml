@@ -19,7 +19,7 @@
     <string name="widget_storage_label">Ai Cleaner · Storage &amp; Clean</string>
     <string name="widget_storage_description">Live device storage monitor with 1-tap Smart Clean and Photo Triage</string>
     <string name="widget_battery_label">Ai Cleaner · Battery &amp; Charging</string>
-    <string name="widget_battery_description">Live battery %, charging wattage, temperature, and 1-tap Charging Studio</string>
+    <string name="widget_battery_description">Live battery level, charging wattage, temperature, and 1-tap Charging Studio</string>
     <string name="widget_hub_label">Ai Cleaner · Quick Hub</string>
     <string name="widget_hub_description">All-in-one glass command deck for Clean, Battery, Charging, and Photo Triage</string>
     <string name="widget_status_ready">Ready</string>
