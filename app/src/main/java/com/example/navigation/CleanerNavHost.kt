@@ -193,7 +193,6 @@ object CleanerRoutes {
         CLEAN,
         CHARGING_STUDIO,
         DEVICE_HEALTH,
-        TRASH_VAULT,
         HARDWARE_LAB,
         THREAT_LAB,
         SWIPE_REVIEW

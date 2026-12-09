@@ -25,15 +25,18 @@ class WidgetAndNotificationConfigTest {
     }
 
     @Test
-    fun externalWidgetRoutes_allowPublicTools_andRejectPrivateVault() {
+    fun externalWidgetRoutes_allowPublicTools_andRejectPrivateAndTrashVaults() {
         assertEquals(CleanerRoutes.CLEAN, CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.CLEAN))
         assertEquals(CleanerRoutes.CHARGING_STUDIO, CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.CHARGING_STUDIO))
         assertEquals(CleanerRoutes.DEVICE_HEALTH, CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.DEVICE_HEALTH))
-        assertEquals(CleanerRoutes.TRASH_VAULT, CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.TRASH_VAULT))
+        assertEquals(CleanerRoutes.HARDWARE_LAB, CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.HARDWARE_LAB))
+        assertEquals(CleanerRoutes.THREAT_LAB, CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.THREAT_LAB))
         assertEquals(CleanerRoutes.SWIPE_REVIEW, CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.SWIPE_REVIEW))
+        assertEquals(6, CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES.size)
 
         // Sensitive destinations must never be directly opened from external widget/shortcut extras
         assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.PRIVATE_VAULT))
+        assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.TRASH_VAULT))
         assertNull(CleanerRoutes.resolveAllowedExternalRoute("arbitrary/malicious_route"))
     }
 

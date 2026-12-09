@@ -395,7 +395,7 @@ class V220FeaturesUnitTest {
 
     @Test
     fun cleanerRoutes_demystifyOtherIsStrictlyInternalOnly() {
-        assertEquals(5, CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES.size)
+        assertEquals(6, CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES.size)
         assertFalse(CleanerRoutes.DEMYSTIFY_OTHER in CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES)
         assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.DEMYSTIFY_OTHER))
     }

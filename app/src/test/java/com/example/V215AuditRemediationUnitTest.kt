@@ -208,13 +208,14 @@ class V215AuditRemediationUnitTest {
 
     @Test
     fun p1_externalShortcutRoutes_acceptOnlyAllowlistedDestinationsAndRejectPrivateOrMalformed() {
-        // Exactly the 5 public launcher shortcut & home widget routes must be accepted
+        // Exactly the 6 public launcher shortcut & home widget routes must be accepted
         assertEquals(CleanerRoutes.CLEAN, CleanerRoutes.resolveAllowedExternalRoute("clean"))
         assertEquals(CleanerRoutes.CHARGING_STUDIO, CleanerRoutes.resolveAllowedExternalRoute("  charging_studio  "))
+        assertEquals(CleanerRoutes.DEVICE_HEALTH, CleanerRoutes.resolveAllowedExternalRoute("device_health"))
         assertEquals(CleanerRoutes.HARDWARE_LAB, CleanerRoutes.resolveAllowedExternalRoute("hardware_lab"))
         assertEquals(CleanerRoutes.THREAT_LAB, CleanerRoutes.resolveAllowedExternalRoute("threat_lab"))
         assertEquals(CleanerRoutes.SWIPE_REVIEW, CleanerRoutes.resolveAllowedExternalRoute("swipe_review"))
-        assertEquals(5, CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES.size)
+        assertEquals(6, CleanerRoutes.ALLOWED_EXTERNAL_SHORTCUT_ROUTES.size)
 
         // Private / sensitive internal screens must be rejected
         assertNull(CleanerRoutes.resolveAllowedExternalRoute(CleanerRoutes.PRIVATE_VAULT))
